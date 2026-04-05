@@ -1,10 +1,10 @@
 # Multi-Provider Authentication System
 
-## Architecture Overview
-
 The Quickspaces control plane implements a provider-agnostic authentication system supporting GitHub, GitLab, and Azure DevOps.
 
-## Architecture Changes
+See [README.md](../README.md) for an overview of the system.
+
+## Architecture Overview
 
 ### 1. Provider Abstraction (`internal/auth/provider.go`)
 

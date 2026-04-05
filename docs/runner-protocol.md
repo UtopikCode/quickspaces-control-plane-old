@@ -2,6 +2,8 @@
 
 This document describes the protocol between the Quickspaces control plane and external runners.
 
+See [README.md](../README.md) for an overview of the system.
+
 ---
 
 ## Overview

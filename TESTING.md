@@ -2,6 +2,8 @@
 
 This document describes the testing practices and strategies used in the Quickspaces Control Plane project.
 
+See [README.md](README.md) for an overview of the system.
+
 ## Overview
 
 The project uses Go's built-in testing framework with comprehensive unit tests, integration tests, and CI/CD automation through GitHub Actions.

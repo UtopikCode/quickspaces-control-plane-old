@@ -9,11 +9,14 @@ type Config struct {
 	// Database configuration
 	DatabaseDSN string
 
-	// GitHub OAuth configuration
+	// GitHub App configuration
+	GitHubAppID            string
+	GitHubAppPrivateKey    string // RSA private key for JWT signing
+	GitHubAppWebhookSecret string
+	// GitHub OAuth for user identity (used with GitHub Apps)
 	GitHubClientID     string
 	GitHubClientSecret string
 	GitHubRedirectURL  string
-
 	// GitLab OAuth configuration
 	GitLabClientID     string
 	GitLabClientSecret string
@@ -38,10 +41,11 @@ func Load() *Config {
 		DatabaseDSN: getEnv("DATABASE_DSN", "postgres://localhost/quickspaces?sslmode=disable"),
 
 		// GitHub
-		GitHubClientID:     getEnv("GITHUB_CLIENT_ID", ""),
+		GitHubAppID:            getEnv("GITHUB_APP_ID", ""),
+		GitHubAppPrivateKey:    getEnv("GITHUB_APP_PRIVATE_KEY", ""),
+		GitHubAppWebhookSecret: getEnv("GITHUB_WEBHOOK_SECRET", ""), GitHubClientID: getEnv("GITHUB_CLIENT_ID", ""),
 		GitHubClientSecret: getEnv("GITHUB_CLIENT_SECRET", ""),
 		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8080/api/v1/auth/github/callback"),
-
 		// GitLab
 		GitLabClientID:     getEnv("GITLAB_CLIENT_ID", ""),
 		GitLabClientSecret: getEnv("GITLAB_CLIENT_SECRET", ""),

@@ -25,10 +25,16 @@ func New(db *sql.DB, cfg *config.Config) *Handler {
 	// Initialize providers
 	providerMap := make(map[auth.ProviderType]auth.RepoProvider)
 
-	if cfg.GitHubClientID != "" {
-		providerMap[auth.ProviderGitHub] = auth.NewGitHubProvider(
+	if cfg.GitHubAppID != "" && cfg.GitHubAppPrivateKey != "" {
+		gap, err := auth.NewGitHubAppProvider(
+			cfg.GitHubAppID, cfg.GitHubAppPrivateKey, cfg.GitHubAppWebhookSecret,
 			cfg.GitHubClientID, cfg.GitHubClientSecret, cfg.GitHubRedirectURL,
 		)
+		if err != nil {
+			log.Printf("Warning: failed to initialize GitHub App provider: %v", err)
+		} else {
+			providerMap[auth.ProviderGitHub] = gap
+		}
 	}
 
 	if cfg.GitLabClientID != "" {

@@ -1,6 +1,6 @@
 # Architecture Decision & Design
 
-This document provides deeper technical context on the Quickspaces control plane architecture. It complements the high-level overview in [README.md](README.md).
+This document provides deeper technical context on the Quickspaces control plane architecture. It complements the high-level overview in [README.md](../README.md).
 
 ---
 

@@ -2,6 +2,8 @@
 
 ## Local Development Setup
 
+See [README.md](README.md) for an overview of the system.
+
 ### Prerequisites
 
 - Go 1.22+

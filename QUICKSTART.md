@@ -2,6 +2,8 @@
 
 ## 5-Minute Local Setup
 
+See [README.md](README.md) for an overview of the system.
+
 ### Prerequisites
 - Go 1.22+
 - PostgreSQL 13+ (or Docker)

@@ -2,6 +2,8 @@
 
 This guide walks through deploying and operating the Quickspaces control plane on your own infrastructure.
 
+See [README.md](../README.md) for an overview of the system.
+
 **Disclaimer:** This is a starting point. Production deployments require hardening, monitoring, and backups.
 
 ---

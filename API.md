@@ -6,6 +6,8 @@ The Quickspaces control plane exposes a REST API (or gRPC in the future) for:
 - **Runners** (external executors) to register, heartbeat, and receive assignments
 - **Admin tools** to manage policy and monitor the system
 
+See [README.md](../README.md) for an overview of the system.
+
 ---
 
 ## Authentication

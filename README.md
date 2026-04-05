@@ -6,6 +6,36 @@ Quickspaces is a GitHub- and VS Code-native alternative to GitHub Codespaces. Th
 
 **Status:** Early-stage, production-oriented. Core APIs and state models are stabilizing.
 
+## Documentation Index
+
+### Getting Started
+- **[QUICKSTART.md](QUICKSTART.md)** - 5-minute local setup guide
+- **[DEVELOPMENT.md](DEVELOPMENT.md)** - Development environment setup
+- **[TESTING.md](TESTING.md)** - Testing practices and guidelines
+
+### Architecture & Design
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical design and data models
+- **[API.md](API.md)** - REST API contracts and examples
+- **[docs/state-machine.md](docs/state-machine.md)** - Workspace lifecycle and transitions
+- **[docs/runner-protocol.md](docs/runner-protocol.md)** - Runner ↔ control plane communication
+
+### Authentication & Authorization
+- **[docs/authorization.md](docs/authorization.md)** - GitHub-based access control
+- **[docs/MULTI_PROVIDER_AUTH.md](docs/MULTI_PROVIDER_AUTH.md)** - Multi-provider authentication system
+
+### Operations & Deployment
+- **[docs/deployment-self-hosted.md](docs/deployment-self-hosted.md)** - Self-hosted deployment guide
+- **[docs/observability.md](docs/observability.md)** - Events, metrics, and logging
+
+### Contributing
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - Contribution guidelines and workflow
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** - Community standards
+
+### Additional Resources
+- **[docs/adr/](docs/adr/)** - Architecture Decision Records
+- **[docs/impl/](docs/impl/)** - Implementation details and change summaries
+- **[LICENSE](LICENSE)** - Apache License 2.0
+
 ---
 
 ## What is the Control Plane?
@@ -85,6 +115,100 @@ These responsibilities belong to **runners** (which execute against user infrast
 
 ---
 
+## Setup & Configuration
+
+### Prerequisites
+
+- Go 1.21+ (for building the control plane)
+- PostgreSQL or SQLite (for metadata storage)
+- A GitHub account with repository access
+
+### 1. Create a GitHub App
+
+Quickspaces uses **GitHub Apps** for modern, secure authentication and repository access. This eliminates the need for broad OAuth scopes and manual organization grants.
+
+1. Go to [GitHub App Settings](https://github.com/settings/apps) (or org settings if creating for an organization).
+2. Click **"New GitHub App"**.
+3. Fill in the form:
+   - **GitHub App name**: `Quickspaces` (or your preferred name)
+   - **Homepage URL**: `http://localhost:8080` (or your deployment URL)
+   - **Description**: `Control plane for Quickspaces workspaces`
+   - **Callback URL**: `http://localhost:8080/api/v1/auth/github/callback`
+4. **Permissions** (expand the section):
+   - **Repository permissions**:
+     - `Contents`: **Read & write** (to clone and manage code)
+     - `Metadata`: **Read-only** (required for repo info)
+     - `Administration`: **Read-only** (for repo settings)
+   - **Organization permissions**:
+     - `Members`: **Read-only** (to verify org membership)
+5. **Where can this GitHub App be installed?**: Select **"Any account"** for broader access.
+6. Click **"Create GitHub App"**.
+
+### 2. Generate Private Key & Client Credentials
+
+After creation:
+
+1. **App ID**: Note the "App ID" (e.g., `123456`).
+2. **Private Key**: Click **"Generate a private key"**. Download the `.pem` file and keep it secure.
+3. **Client ID**: Copy the "Client ID" (starts with `Iv1.`).
+4. **Client Secret**: Click **"Generate a new client secret"**. Copy the secret (shown only once).
+
+### 3. Configure Environment Variables
+
+Create a `.env` file in the project root:
+
+```bash
+# Database
+DATABASE_DSN=postgres://user:password@localhost:5432/quickspaces?sslmode=disable
+
+# GitHub App Configuration
+GITHUB_APP_ID=your_app_id_here
+GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\nYour private key content here\n-----END RSA PRIVATE KEY-----"
+GITHUB_WEBHOOK_SECRET=your_webhook_secret  # Optional, for real-time events
+
+# GitHub OAuth for User Identity
+GITHUB_CLIENT_ID=Iv1.your_client_id
+GITHUB_CLIENT_SECRET=your_client_secret
+GITHUB_REDIRECT_URL=http://localhost:8080/api/v1/auth/github/callback
+
+# Server
+PORT=8080
+DEBUG=true
+```
+
+### 4. Install the GitHub App
+
+For each organization or personal account you want to use:
+
+1. Go to `https://github.com/apps/YOUR_APP_NAME/installations/new`
+2. Select repositories or grant access to all repositories.
+3. Click **"Install"**.
+
+This step replaces the manual "Grant" button in the old OAuth flow.
+
+### 5. Build & Run
+
+```bash
+# Install dependencies
+go mod download
+
+# Run database migrations
+go run ./cmd/control-plane -migrate
+
+# Start the server
+go run ./cmd/control-plane
+```
+
+The control plane will be available at `http://localhost:8080`.
+
+### Troubleshooting
+
+- **"Repository not found"**: Ensure the GitHub App is installed on the organization owning the repository.
+- **Authentication errors**: Verify Client ID, Secret, and Redirect URL match the GitHub App settings.
+- **Permission denied**: Check that the App has the required permissions and is installed on the target account/org.
+
+---
+
 ## Core Responsibilities
 
 ### 1. Identity & Authentication
@@ -144,66 +268,6 @@ Store and expose:
 - **Metrics** – Gauge/counter metrics for operational dashboards
 - **Structured Logging** – Correlation IDs, request paths, decision rationale
 - No internal UI; metrics are meant for external systems (Prometheus, DataDog, etc.)
-
----
-
-## What Is Out of Scope
-
-### ❌ No Docker Orchestration
-
-The control plane does not:
-
-- Build Docker images
-- Push/pull from registries
-- Handle docker-compose files
-- Mount volumes or manage container networking
-- Run `docker run`, `docker build`, or related commands
-
-**Why?** Runners handle this. They have Docker access. The control plane stays agnostic to execution details.
-
-### ❌ No Cloud Provisioning
-
-The control plane does not:
-
-- Create VMs, servers, or instances
-- Configure networks, security groups, or firewalls
-- Provision storage (EBS, PersistentVolumes, etc.)
-- Manage DNS or load balancers
-- Make API calls to AWS, GCP, Azure, or other cloud providers
-
-**Why?** Runners and managed services handle infrastructure. The control plane coordinates at the logical layer.
-
-### ❌ No CI/CD
-
-The control plane does not:
-
-- Trigger or run CI/CD pipelines
-- Execute GitHub Actions workflows
-- Interface with external CI systems (Jenkins, GitLab CI, etc.)
-- Manage secrets or credentials for deployments
-
-**Why?** CI/CD is orthogonal. Quickspaces workspaces are for *development*, not *deployment*.
-
-### ❌ No Kubernetes Orchestration
-
-The control plane does not:
-
-- Create Kubernetes clusters
-- Apply Kubernetes manifests
-- Manage Helm releases or operator deployments
-- Act as a Kubernetes controller
-
-**Why?** Runners may run *on* Kubernetes, but the control plane does not orchestrate it. Runners handle that.
-
-### ❌ No UI Rendering
-
-The control plane does not:
-
-- Serve HTML or CSS
-- Render web dashboards
-- Provide a graphical interface
-
-**Why?** UI is built by separate front-end services. The control plane exposes APIs; UI consumes them.
 
 ---
 
