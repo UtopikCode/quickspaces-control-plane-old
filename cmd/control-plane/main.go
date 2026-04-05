@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"log"
 	"net/http"
@@ -102,17 +103,15 @@ func main() {
 func setupRoutes(apiHandler *api.Handler) http.Handler {
 	mux := http.NewServeMux()
 
-	// Swagger UI - served by swaggo/http-swagger
-	// The docs package is imported which auto-generates the swagger info
-	mux.Handle("GET /swagger/", httpSwagger.Handler(
+	// Swagger UI with dynamic host and CORS headers
+	mux.Handle("GET /swagger/", corsMiddleware(httpSwagger.Handler(
 		httpSwagger.URL("/swagger.json"),
 		httpSwagger.DocExpansion("list"),
-	))
+	)))
 
-	// Serve swagger.json from docs directory
-	mux.HandleFunc("GET /swagger.json", func(w http.ResponseWriter, r *http.Request) {
+	// Serve swagger.json with CORS headers and dynamic host
+	mux.HandleFunc("GET /swagger.json", corsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Access-Control-Allow-Origin", "*")
 
 		// Try multiple paths to find swagger.json
 		paths := []string{
@@ -130,6 +129,23 @@ func setupRoutes(apiHandler *api.Handler) http.Handler {
 		var err error
 		for _, path := range paths {
 			if data, err = os.ReadFile(path); err == nil {
+				// Update the host dynamically based on current request
+				var spec map[string]interface{}
+				if err := json.Unmarshal(data, &spec); err == nil {
+					// Use the request's host (handles localhost, remote hosts, and ports)
+					spec["host"] = r.Host
+					// Determine scheme from request
+					scheme := "http"
+					if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+						scheme = "https"
+					}
+					spec["schemes"] = []string{scheme}
+					if updatedData, err := json.Marshal(spec); err == nil {
+						w.Write(updatedData)
+						return
+					}
+				}
+				// Fallback to original if modification fails
 				w.Write(data)
 				return
 			}
@@ -138,10 +154,27 @@ func setupRoutes(apiHandler *api.Handler) http.Handler {
 		w.WriteHeader(http.StatusInternalServerError)
 		log.Printf("swagger.json not found in: %v", paths)
 		w.Write([]byte(`{"error":"swagger.json not found"}`))
-	})
+	})).ServeHTTP)
 
 	// All other routes go through the API handler
 	mux.Handle("/", apiHandler)
 
 	return mux
+}
+
+// corsMiddleware wraps an HTTP handler to add CORS headers
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle preflight requests
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
