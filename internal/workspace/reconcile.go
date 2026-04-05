@@ -51,14 +51,14 @@ func (r *Reconciler) reconcileAll(ctx context.Context) error {
 
 	for rows.Next() {
 		var workspaceID, desiredState, actualState string
-		var runnerID *string
+		var runnerID sql.NullString
 
 		if err := rows.Scan(&workspaceID, &desiredState, &actualState, &runnerID); err != nil {
 			log.Printf("failed to scan workspace: %v", err)
 			continue
 		}
 
-		if err := r.reconcileOne(ctx, workspaceID, desiredState, actualState, runnerID); err != nil {
+		if err := r.reconcileOne(ctx, workspaceID, desiredState, actualState, &runnerID); err != nil {
 			log.Printf("failed to reconcile workspace %s: %v", workspaceID, err)
 		}
 	}

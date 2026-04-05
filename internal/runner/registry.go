@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"time"
 )
 
@@ -161,7 +160,7 @@ func (r *Registry) SetStatus(ctx context.Context, runnerID, status string) error
 type Runner struct {
 	ID               int
 	RunnerID         string
-	Status           string    // "online", "draining", "offline"
+	Status           string // "online", "draining", "offline"
 	MaxConcurrent    int
 	CurrentCount     int
 	Region           *string

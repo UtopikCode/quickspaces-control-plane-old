@@ -1,6 +1,6 @@
-FROM golang:1.22-alpine
+FROM golang:1.22-alpine AS builder
 
-WORKDIR /workspace
+WORKDIR /app
 
 RUN apk add --no-cache make git
 
@@ -9,6 +9,17 @@ RUN go mod download
 
 COPY . .
 
+RUN go build -o control-plane ./cmd/control-plane/main.go
+
+FROM alpine:latest
+
+RUN apk add --no-cache ca-certificates
+
+WORKDIR /root/
+
+COPY --from=builder /app/control-plane .
+COPY --from=builder /app/docs ./docs
+
 EXPOSE 8080
 
-CMD ["go", "run", "./cmd/control-plane", "-addr", ":8080"]
+CMD ["./control-plane", "-addr", ":8080"]

@@ -465,6 +465,7 @@ func (h *Handler) handleListEvents(w http.ResponseWriter, r *http.Request) {
 // Helper
 
 func writeJSON(w http.ResponseWriter, statusCode int, v interface{}) {
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
 	json.NewEncoder(w).Encode(v)
 }
