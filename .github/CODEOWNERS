@@ -1,0 +1,24 @@
+# CODEOWNERS file
+
+# Global owners of the repository
+* @UtopikCode/maintainers
+
+# API and handler code
+/internal/api/ @UtopikCode/maintainers
+/cmd/control-plane/ @UtopikCode/maintainers
+
+# Authentication related code
+/internal/auth/ @UtopikCode/maintainers
+
+# Database and migrations
+/internal/database/ @UtopikCode/maintainers
+
+# Configuration
+/internal/config/ @UtopikCode/maintainers
+
+# Documentation
+/docs/ @UtopikCode/maintainers
+*.md @UtopikCode/maintainers
+
+# Workflows and CI/CD
+/.github/workflows/ @UtopikCode/maintainers

@@ -42,6 +42,8 @@ Cargo.lock
 
 # Test coverage
 coverage/
+coverage.out
+coverage.html
 *.coverprofile
 .coverage
 htmlcov/

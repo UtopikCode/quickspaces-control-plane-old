@@ -1,0 +1,138 @@
+run:
+  timeout: 5m
+  go: '1.22'
+  tests: true
+  build-tags: []
+  skip-dirs-use-default: true
+  skip-dirs:
+    - docs
+    - bin
+
+output:
+  format: colored-line-number
+  print-issued-lines: true
+  print-linter-name: true
+  uniq-by-line: true
+
+linters:
+  enable:
+    - asasalint
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - contextcheck
+    - dogsled
+    - dupl
+    - errcheck
+    - errname
+    - errorlint
+    - execinquery
+    - exhaustive
+    - exportloopref
+    - forbidigo
+    - forcetypeassert
+    - gci
+    - gochecknoglobals
+    - gochecknoinits
+    - gocritic
+    - gocyclo
+    - godot
+    - godox
+    - goerr113
+    - gofmt
+    - gofumpt
+    - goheader
+    - goimports
+    - gomoddirectives
+    - gomodguard
+    - goprintffuncname
+    - gosec
+    - gosimple
+    - gosmopolitan
+    - govet
+    - grouper
+    - importas
+    - ineffassign
+    - interfacebloat
+    - ireturn
+    - lll
+    - loggercheck
+    - maintidx
+    - makezero
+    - misspell
+    - musttag
+    - nakedret
+    - nilerr
+    - nilnil
+    - noctx
+    - nolintlint
+    - nonamedreturns
+    - nosprintfhostport
+    - prealloc
+    - predeclared
+    - reassign
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - stylecheck
+    - tagalign
+    - tagliatelle
+    - tenv
+    - testableexamples
+    - testpackage
+    - thelper
+    - tparallel
+    - unconvert
+    - unparam
+    - unused
+    - usestdlibvars
+    - varnamelen
+    - wastedassign
+    - whitespace
+    - wrapcheck
+    - wsl
+  disable:
+    - depguard
+    - exhaustivestruct
+    - govet
+
+linters-settings:
+  govet:
+    check-shadowing: true
+    check-unreachable: true
+  gofmt:
+    simplify: true
+  goimports:
+    local-prefixes: github.com/UtopikCode/quickspaces-control-plane
+  golint:
+    min-confidence: 0.8
+  gocyclo:
+    min-complexity: 15
+  dupl:
+    threshold: 100
+  lll:
+    line-length: 120
+  varnamelen:
+    max-distance: 5
+    min-name-length: 3
+  ireturn:
+    allow:
+      - anon
+      - error
+      - empty
+      - stdlib
+      - (or|and)
+
+issues:
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - godot
+        - lll
+        - testpackage
+        - nonamedreturns
+        - goerr113
+    - path: cmd/
+      linters:
+        - forbidigo

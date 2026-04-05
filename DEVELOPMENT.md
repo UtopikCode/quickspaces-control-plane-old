@@ -181,24 +181,119 @@ psql -d quickspaces
 # Run all tests
 make test
 
-# Run with race detector
-go test ./... -race
+# Run tests with verbose output
+make test-verbose
 
-# Run specific package
-go test ./internal/runner -v
+# Run with race detector (detects data races)
+make test-race
 
-# Run with coverage
+# Run with coverage report
 make test-coverage
 ```
 
+### Test Coverage
+
+Coverage reports help identify untested code:
+
+```bash
+# Generate coverage HTML report
+make test-coverage
+
+# View the report
+open coverage.html
+```
+
+Coverage goals:
+- **Main packages**: 80% minimum
+- **Critical packages** (auth, database): 95% target
+- **API handlers**: 90% target
+
 ### Writing Tests
 
-Tests use the standard Go testing package. Place test files next to the code they test:
+See [TESTING.md](TESTING.md) for detailed testing documentation including:
+- Test structure and organization
+- Writing test patterns
+- Using mocks and fixtures
+- Integration testing with PostgreSQL
 
-```go
-// internal/runner/registry.go
-// internal/runner/registry_test.go
+## Code Quality
+
+### Pre-commit Hooks
+
+Automatically run checks before committing:
+
+```bash
+# Install pre-commit if not already installed
+pip install pre-commit
+
+# Install git hooks
+pre-commit install
+
+# Run hooks on all files
+pre-commit run --all-files
 ```
+
+Pre-commit checks:
+- Trailing whitespace
+- YAML/JSON validation
+- Go formatting (gofmt)
+- Go vet analysis
+- Module tidiness (go mod tidy)
+- golangci-lint
+
+### Linting
+
+```bash
+# Run all linters
+make lint
+
+# Run specific linter checks
+golangci-lint run
+
+# Automatically fix formatting issues
+make fmt
+```
+
+### Code Formatting
+
+```bash
+# Format all Go files
+make fmt
+
+# This runs:
+# - gofmt (code formatting)
+# - go mod tidy (dependency management)
+# - goimports (import optimization)
+```
+
+## Continuous Integration
+
+The project uses GitHub Actions for automated testing and building.
+
+### Workflows
+
+**Test Workflow** (`.github/workflows/test.yml`)
+- Runs on: Push to main/develop, PRs
+- Services: PostgreSQL 15
+- Runs: Unit tests with race detector, coverage upload
+
+**Lint Workflow** (`.github/workflows/lint.yml`)
+- Runs on: Push to main/develop, PRs
+- Checks: golangci-lint, gofmt, go mod tidy
+
+**Build Workflow** (`.github/workflows/build.yml`)
+- Runs on: Push to main/develop, tags, PRs
+- Builds: Binary artifacts and Docker images
+
+### PR Requirements
+
+Before submitting a PR, ensure:
+- [ ] All tests pass: `make test-race`
+- [ ] Linting passes: `make lint`
+- [ ] Code is formatted: `make fmt`
+- [ ] Coverage is maintained
+- [ ] New tests added for new features
+- [ ] Documentation updated
 
 ## Project Structure
 
@@ -215,9 +310,15 @@ Tests use the standard Go testing package. Place test files next to the code the
 │   └── config/              # Configuration management
 ├── .devcontainer/           # Dev container config
 ├── .vscode/                 # VS Code settings & debugging
+├── .github/                 # GitHub configuration
+│   ├── workflows/           # CI/CD workflows
+│   ├── pull_request_template.md
+│   └── CODEOWNERS
 ├── docker-compose.yml       # Local development stack
 ├── Makefile                 # Development tasks
 ├── go.mod / go.sum          # Dependencies
+├── TESTING.md               # Testing guide
+├── DEVELOPMENT.md           # This file
 └── README.md                # Project documentation
 ```
 
