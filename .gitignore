@@ -1,0 +1,68 @@
+# Build outputs
+dist/
+build/
+*.o
+*.a
+*.so
+*.exe
+*.dll
+
+# Go
+/bin/
+go.sum
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Rust
+target/
+Cargo.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Make
+.make*
+
+# Test coverage
+coverage/
+*.coverprofile
+.coverage
+htmlcov/
+
+# Logs
+*.log
+logs/
+
+# Temporary
+*.tmp
+*.temp
+.tmp/
+
+# Dependencies (language-specific)
+node_modules/
+vendor/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (never commit)
+.env
+.env.local
+*.pem
+*.key
+secrets/
