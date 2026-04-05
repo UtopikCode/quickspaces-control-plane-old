@@ -8,9 +8,9 @@ import (
 type WorkspaceState string
 
 const (
-	StateRunning   WorkspaceState = "running"
-	StatePaused    WorkspaceState = "paused"
-	StateStopped   WorkspaceState = "stopped"
+	StateRunning    WorkspaceState = "running"
+	StatePaused     WorkspaceState = "paused"
+	StateStopped    WorkspaceState = "stopped"
 	StateTerminated WorkspaceState = "terminated"
 )
 
@@ -30,8 +30,8 @@ func (s WorkspaceState) String() string {
 
 // StateTransition represents a state change for a workspace.
 type StateTransition struct {
-	From WorkspaceState
-	To   WorkspaceState
+	From   WorkspaceState
+	To     WorkspaceState
 	Reason string
 }
 
@@ -39,9 +39,9 @@ type StateTransition struct {
 func ValidateTransition(from, to WorkspaceState) error {
 	// Define valid transitions
 	validTransitions := map[WorkspaceState][]WorkspaceState{
-		StateRunning: {StatePaused, StateStopped, StateTerminated},
-		StatePaused:  {StateRunning, StateStopped, StateTerminated},
-		StateStopped: {StateRunning, StatePaused, StateTerminated},
+		StateRunning:    {StatePaused, StateStopped, StateTerminated},
+		StatePaused:     {StateRunning, StateStopped, StateTerminated},
+		StateStopped:    {StateRunning, StatePaused, StateTerminated},
 		StateTerminated: {}, // Terminal state; no transitions allowed
 	}
 

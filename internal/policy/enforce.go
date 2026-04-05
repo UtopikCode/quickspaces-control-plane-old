@@ -95,9 +95,9 @@ func (pe *PolicyEngine) enforceAbsoluteTimeout(ctx context.Context) error {
 type TTLPolicy string
 
 const (
-	TTLIdleTime    TTLPolicy = "idle-time"
+	TTLIdleTime     TTLPolicy = "idle-time"
 	TTLAbsoluteTime TTLPolicy = "absolute-time"
-	TTLManual      TTLPolicy = "manual"
+	TTLManual       TTLPolicy = "manual"
 )
 
 // IsValid checks if the policy is valid.
