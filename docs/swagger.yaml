@@ -91,49 +91,6 @@ paths:
       summary: OAuth login for any provider
       tags:
       - Authentication
-  /auth/github/callback:
-    get:
-      consumes:
-      - application/json
-      description: Handle GitHub OAuth callback (backwards compatibility - use /auth/github/callback
-        instead)
-      parameters:
-      - description: OAuth code
-        in: query
-        name: code
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Session token
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "400":
-          description: Invalid code
-          schema:
-            $ref: '#/definitions/api.ErrorResponse'
-      summary: GitHub OAuth callback (legacy)
-      tags:
-      - Authentication
-  /auth/github/login:
-    post:
-      consumes:
-      - application/json
-      description: Initiate GitHub OAuth login flow (backwards compatibility - use
-        /auth/github/login instead)
-      produces:
-      - application/json
-      responses:
-        "302":
-          description: Redirect to GitHub OAuth
-          schema:
-            type: string
-      summary: GitHub OAuth login (legacy)
-      tags:
-      - Authentication
   /auth/logout:
     post:
       consumes:

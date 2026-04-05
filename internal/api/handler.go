@@ -59,14 +59,8 @@ func New(db *sql.DB, cfg *config.Config) *Handler {
 	h.mux.HandleFunc("GET /api/v1/status", h.handleStatus)
 
 	// Authentication endpoints - multi-provider support
-	// New generic endpoints: /auth/{provider}/login and /auth/{provider}/callback
 	h.mux.HandleFunc("GET /api/v1/auth/{provider}/login", h.handleProviderLogin)
 	h.mux.HandleFunc("GET /api/v1/auth/{provider}/callback", h.handleProviderCallback)
-
-	// Legacy GitHub endpoints for backward compatibility
-	h.mux.HandleFunc("POST /api/v1/auth/github/login", h.handleGitHubLogin)
-	h.mux.HandleFunc("GET /api/v1/auth/github/callback", h.handleGitHubCallback)
-
 	h.mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
 
 	// Workspace endpoints
@@ -96,6 +90,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// CORS headers
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
+	w.Header().Set("Access-Control-Max-Age", "3600")
+
+	// Handle OPTIONS requests (preflight)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 
 	h.mux.ServeHTTP(w, r)
 }
@@ -279,120 +283,6 @@ func (h *Handler) handleProviderCallback(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Return session token to client
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"token":            token,
-		"provider":         userIdentity.Provider,
-		"username":         userIdentity.Username,
-		"expires_at":       st.ExpiresAt,
-		"provider_user_id": userIdentity.ProviderUserID,
-	})
-}
-
-// Placeholder handlers
-
-// handleGitHubLogin godoc
-// @Summary GitHub OAuth login (legacy)
-// @Description Initiate GitHub OAuth login flow (backwards compatibility - use /auth/github/login instead)
-// @Tags Authentication
-// @Accept json
-// @Produce json
-// @Failure 302 {string} string "Redirect to GitHub OAuth"
-// @Router /auth/github/login [post]
-func (h *Handler) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
-	// Redirect to new multi-provider endpoint for backward compatibility
-	provider, err := h.providers.GetProvider(auth.ProviderGitHub)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "github_not_configured",
-			Code:  http.StatusBadRequest,
-		})
-		return
-	}
-
-	// Generate state token
-	stateToken, err := auth.NewTokenGenerator().Generate(32)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
-			Error: "internal_error",
-			Code:  http.StatusInternalServerError,
-		})
-		return
-	}
-
-	authURL := provider.AuthCodeURL(stateToken)
-	http.Redirect(w, r, authURL, http.StatusFound)
-}
-
-// handleGitHubCallback godoc
-// @Summary GitHub OAuth callback (legacy)
-// @Description Handle GitHub OAuth callback (backwards compatibility - use /auth/github/callback instead)
-// @Tags Authentication
-// @Accept json
-// @Produce json
-// @Param code query string false "OAuth code"
-// @Success 200 {object} map[string]string "Session token"
-// @Failure 400 {object} ErrorResponse "Invalid code"
-// @Router /auth/github/callback [get]
-func (h *Handler) handleGitHubCallback(w http.ResponseWriter, r *http.Request) {
-	// Use the multi-provider callback for GitHub
-	code := r.URL.Query().Get("code")
-	if code == "" {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error:   "invalid_code",
-			Code:    http.StatusBadRequest,
-			Message: "Authorization code not provided",
-		})
-		return
-	}
-
-	provider, err := h.providers.GetProvider(auth.ProviderGitHub)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "github_not_configured",
-			Code:  http.StatusBadRequest,
-		})
-		return
-	}
-
-	// Exchange code for user identity
-	userIdentity, providerToken, err := provider.ExchangeCode(r.Context(), code)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
-			Error: "code_exchange_failed",
-			Code:  http.StatusInternalServerError,
-		})
-		return
-	}
-
-	// Generate session token
-	tokenGen := auth.NewTokenGenerator()
-	token, err := tokenGen.Generate(32)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
-			Error: "internal_error",
-			Code:  http.StatusInternalServerError,
-		})
-		return
-	}
-
-	now := time.Now()
-	st := &auth.SessionToken{
-		Token:          token,
-		Provider:       userIdentity.Provider,
-		ProviderUserID: userIdentity.ProviderUserID,
-		ProviderToken:  providerToken,
-		CreatedAt:      now,
-		ExpiresAt:      now.Add(1 * time.Hour),
-	}
-
-	if err := h.tokenSt.Store(r.Context(), st); err != nil {
-		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
-			Error: "internal_error",
-			Code:  http.StatusInternalServerError,
-		})
-		return
-	}
-
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"token":            token,
 		"provider":         userIdentity.Provider,
