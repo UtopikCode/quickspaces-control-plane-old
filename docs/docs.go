@@ -488,6 +488,14 @@ const docTemplate = `{
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "OAuth2Implicit": {
+            "description": "GitHub OAuth2 authentication",
+            "type": "oauth2",
+            "flow": "implicit",
+            "authorizationUrl": "http://localhost:8080/api/v1/auth/github/login"
+        }
     }
 }`
 

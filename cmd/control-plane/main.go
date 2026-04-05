@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -30,11 +31,29 @@ import (
 // @host localhost:8080
 // @BasePath /api/v1
 // @schemes http https
+//
+// @securityDefinitions.oauth2.implicit OAuth2Implicit
+// @authorizationUrl http://localhost:8080/api/v1/auth/github/login
+// @description GitHub OAuth2 authentication
+// @scopes.read:user Read user info
+// @scopes.repo Access repositories
 
 func main() {
 	// Load .env file for local development (won't fail if missing)
 	// In production, environment variables are set directly
-	godotenv.Load()
+
+	// Try loading from current directory and parent directories
+	envFile := ".env"
+	if err := godotenv.Load(envFile); err != nil {
+		// Try from workspace root (useful when running from different directories)
+		if err := godotenv.Load("../../.env"); err != nil {
+			log.Printf("Warning: .env file not found or failed to load: %v", err)
+		} else {
+			log.Println("Loaded .env file from ../../.env successfully")
+		}
+	} else {
+		log.Printf("Loaded .env file from %s successfully", envFile)
+	}
 
 	var (
 		addr    = flag.String("addr", ":8080", "HTTP listen address")
@@ -74,7 +93,7 @@ func main() {
 	// Create HTTP server
 	srv := &http.Server{
 		Addr:         *addr,
-		Handler:      setupRoutes(handler),
+		Handler:      setupRoutes(handler, cfg),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -105,17 +124,25 @@ func main() {
 }
 
 // setupRoutes configures all routes including Swagger UI
-func setupRoutes(apiHandler *api.Handler) http.Handler {
+func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 	mux := http.NewServeMux()
 
-	// Swagger UI with dynamic host and CORS headers
+	// Swagger UI with pre-populated OAuth clientId
 	mux.Handle("GET /swagger/", corsMiddleware(httpSwagger.Handler(
 		httpSwagger.URL("/swagger.json"),
 		httpSwagger.DocExpansion("list"),
+		httpSwagger.AfterScript(fmt.Sprintf(`
+			window.ui.initOAuth({
+				clientId: %q,
+				appName: "Quickspaces Control Plane",
+				scopeSeparator: " ",
+				realm: "quickspaces"
+			});
+		`, cfg.GitHubClientID)),
 	)))
 
 	// Serve swagger.json with CORS headers and dynamic host
-	mux.HandleFunc("GET /swagger.json", corsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /swagger.json", corsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 
 		// Try multiple paths to find swagger.json
@@ -145,6 +172,7 @@ func setupRoutes(apiHandler *api.Handler) http.Handler {
 						scheme = "https"
 					}
 					spec["schemes"] = []string{scheme}
+
 					if updatedData, err := json.Marshal(spec); err == nil {
 						w.Write(updatedData)
 						return
@@ -159,7 +187,7 @@ func setupRoutes(apiHandler *api.Handler) http.Handler {
 		w.WriteHeader(http.StatusInternalServerError)
 		log.Printf("swagger.json not found in: %v", paths)
 		w.Write([]byte(`{"error":"swagger.json not found"}`))
-	})).ServeHTTP)
+	})))
 
 	// All other routes go through the API handler
 	mux.Handle("/", apiHandler)
