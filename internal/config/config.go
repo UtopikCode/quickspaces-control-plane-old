@@ -14,6 +14,17 @@ type Config struct {
 	GitHubClientSecret string
 	GitHubRedirectURL  string
 
+	// GitLab OAuth configuration
+	GitLabClientID     string
+	GitLabClientSecret string
+	GitLabRedirectURL  string
+	GitLabBaseURL      string // e.g., "https://gitlab.com" or self-hosted instance
+
+	// Azure DevOps OAuth configuration
+	AzureClientID     string
+	AzureClientSecret string
+	AzureRedirectURL  string
+
 	// Control plane configuration
 	Debug bool
 
@@ -24,12 +35,27 @@ type Config struct {
 // Load reads configuration from environment variables.
 func Load() *Config {
 	cfg := &Config{
-		DatabaseDSN:        getEnv("DATABASE_DSN", "postgres://localhost/quickspaces?sslmode=disable"),
+		DatabaseDSN: getEnv("DATABASE_DSN", "postgres://localhost/quickspaces?sslmode=disable"),
+
+		// GitHub
 		GitHubClientID:     getEnv("GITHUB_CLIENT_ID", ""),
 		GitHubClientSecret: getEnv("GITHUB_CLIENT_SECRET", ""),
-		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8080/auth/github/callback"),
-		Debug:              getEnv("DEBUG", "false") == "true",
-		Port:               getEnv("PORT", "8080"),
+		GitHubRedirectURL:  getEnv("GITHUB_REDIRECT_URL", "http://localhost:8080/api/v1/auth/github/callback"),
+
+		// GitLab
+		GitLabClientID:     getEnv("GITLAB_CLIENT_ID", ""),
+		GitLabClientSecret: getEnv("GITLAB_CLIENT_SECRET", ""),
+		GitLabRedirectURL:  getEnv("GITLAB_REDIRECT_URL", "http://localhost:8080/api/v1/auth/gitlab/callback"),
+		GitLabBaseURL:      getEnv("GITLAB_BASE_URL", "https://gitlab.com"),
+
+		// Azure DevOps
+		AzureClientID:     getEnv("AZURE_CLIENT_ID", ""),
+		AzureClientSecret: getEnv("AZURE_CLIENT_SECRET", ""),
+		AzureRedirectURL:  getEnv("AZURE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/azure/callback"),
+
+		// General
+		Debug: getEnv("DEBUG", "false") == "true",
+		Port:  getEnv("PORT", "8080"),
 	}
 	return cfg
 }

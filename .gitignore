@@ -6,6 +6,8 @@ build/
 *.so
 *.exe
 *.dll
+control-plane
+bin/control-plane
 
 # Go
 /bin/

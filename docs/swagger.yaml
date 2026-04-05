@@ -20,11 +20,83 @@ info:
   title: Quickspaces Control Plane API
   version: "1.0"
 paths:
+  /auth/{provider}/callback:
+    get:
+      consumes:
+      - application/json
+      description: Handle OAuth callback from a provider
+      parameters:
+      - description: 'Provider type: github, gitlab, or azure'
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: Authorization code from provider
+        in: query
+        name: code
+        required: true
+        type: string
+      - description: State parameter for CSRF validation
+        in: query
+        name: state
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Session token
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid code or state
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: OAuth callback for any provider
+      tags:
+      - Authentication
+  /auth/{provider}/login:
+    get:
+      consumes:
+      - application/json
+      description: Initiate OAuth login flow for a supported provider (github, gitlab,
+        azure)
+      parameters:
+      - description: 'Provider type: github, gitlab, or azure'
+        in: path
+        name: provider
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "302":
+          description: Redirect to provider OAuth
+          schema:
+            type: string
+        "400":
+          description: Invalid provider or missing config
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: OAuth login for any provider
+      tags:
+      - Authentication
   /auth/github/callback:
     get:
       consumes:
       - application/json
-      description: Handle GitHub OAuth callback
+      description: Handle GitHub OAuth callback (backwards compatibility - use /auth/github/callback
+        instead)
       parameters:
       - description: OAuth code
         in: query
@@ -33,26 +105,33 @@ paths:
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "200":
+          description: Session token
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid code
           schema:
             $ref: '#/definitions/api.ErrorResponse'
-      summary: GitHub OAuth callback
+      summary: GitHub OAuth callback (legacy)
       tags:
       - Authentication
   /auth/github/login:
     post:
       consumes:
       - application/json
-      description: Initiate GitHub OAuth login flow
+      description: Initiate GitHub OAuth login flow (backwards compatibility - use
+        /auth/github/login instead)
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "302":
+          description: Redirect to GitHub OAuth
           schema:
-            $ref: '#/definitions/api.ErrorResponse'
-      summary: GitHub OAuth login
+            type: string
+      summary: GitHub OAuth login (legacy)
       tags:
       - Authentication
   /auth/logout:

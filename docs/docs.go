@@ -23,7 +23,7 @@ const docTemplate = `{
     "paths": {
         "/auth/github/callback": {
             "get": {
-                "description": "Handle GitHub OAuth callback",
+                "description": "Handle GitHub OAuth callback (backwards compatibility - use /auth/github/callback instead)",
                 "consumes": [
                     "application/json"
                 ],
@@ -33,7 +33,7 @@ const docTemplate = `{
                 "tags": [
                     "Authentication"
                 ],
-                "summary": "GitHub OAuth callback",
+                "summary": "GitHub OAuth callback (legacy)",
                 "parameters": [
                     {
                         "type": "string",
@@ -43,8 +43,17 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "200": {
+                        "description": "Session token",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid code",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -54,7 +63,7 @@ const docTemplate = `{
         },
         "/auth/github/login": {
             "post": {
-                "description": "Initiate GitHub OAuth login flow",
+                "description": "Initiate GitHub OAuth login flow (backwards compatibility - use /auth/github/login instead)",
                 "consumes": [
                     "application/json"
                 ],
@@ -64,12 +73,12 @@ const docTemplate = `{
                 "tags": [
                     "Authentication"
                 ],
-                "summary": "GitHub OAuth login",
+                "summary": "GitHub OAuth login (legacy)",
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "302": {
+                        "description": "Redirect to GitHub OAuth",
                         "schema": {
-                            "$ref": "#/definitions/api.ErrorResponse"
+                            "type": "string"
                         }
                     }
                 }
@@ -91,6 +100,111 @@ const docTemplate = `{
                 "responses": {
                     "501": {
                         "description": "Not Implemented",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/callback": {
+            "get": {
+                "description": "Handle OAuth callback from a provider",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "OAuth callback for any provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider type: github, gitlab, or azure",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization code from provider",
+                        "name": "code",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "State parameter for CSRF validation",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Session token",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid code or state",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/{provider}/login": {
+            "get": {
+                "description": "Initiate OAuth login flow for a supported provider (github, gitlab, azure)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "OAuth login for any provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider type: github, gitlab, or azure",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to provider OAuth",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid provider or missing config",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }

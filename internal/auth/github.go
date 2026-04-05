@@ -1,23 +1,26 @@
 package auth
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 )
 
-// GitHubClient manages GitHub authentication and API interactions.
-type GitHubClient struct {
+// GitHubProvider implements RepoProvider for GitHub OAuth.
+type GitHubProvider struct {
 	clientID     string
 	clientSecret string
 	redirectURL  string
 	httpClient   *http.Client
 }
 
-// NewGitHubClient creates a new GitHub API client.
-func NewGitHubClient(clientID, clientSecret, redirectURL string) *GitHubClient {
-	return &GitHubClient{
+// NewGitHubProvider creates a new GitHub OAuth provider.
+func NewGitHubProvider(clientID, clientSecret, redirectURL string) *GitHubProvider {
+	return &GitHubProvider{
 		clientID:     clientID,
 		clientSecret: clientSecret,
 		redirectURL:  redirectURL,
@@ -25,28 +28,85 @@ func NewGitHubClient(clientID, clientSecret, redirectURL string) *GitHubClient {
 	}
 }
 
-// AuthCodeURL returns the GitHub auth URL for user redirects.
-// In production, add proper state parameter handling.
-func (gc *GitHubClient) AuthCodeURL(state string) string {
+// Type returns the provider type.
+func (gp *GitHubProvider) Type() ProviderType {
+	return ProviderGitHub
+}
+
+// AuthCodeURL returns the GitHub OAuth authorization URL.
+func (gp *GitHubProvider) AuthCodeURL(state string) string {
 	return fmt.Sprintf(
 		"https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=%s&state=%s",
-		gc.clientID, gc.redirectURL, "read:user user:email repo", state,
+		gp.clientID, gp.redirectURL, "read:user user:email repo", state,
 	)
 }
 
-// ExchangeCode exchanges an authorization code for an access token.
-// This requires a server-side exchange (not implemented here).
-// See: https://docs.github.com/en/developers/apps/building-oauth-apps/authorizing-oauth-apps
-func (gc *GitHubClient) ExchangeCode(code string) (string, error) {
-	// TODO: Implement token exchange
-	// POST to https://github.com/login/oauth/access_token with client_id, client_secret, code
-	return "", fmt.Errorf("not implemented")
+// ExchangeCode exchanges an authorization code for user identity and access token.
+// Returns the UserIdentity, short-lived access token, and error.
+func (gp *GitHubProvider) ExchangeCode(ctx context.Context, code string) (*UserIdentity, string, error) {
+	// Exchange code for access token
+	accessToken, err := gp.exchangeCodeForToken(ctx, code)
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: %v", ErrCodeExchange, err)
+	}
+
+	// Fetch user identity using the access token
+	identity, err := gp.GetUser(ctx, accessToken)
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: %v", ErrUserFetch, err)
+	}
+
+	return identity, accessToken, nil
 }
 
-// GetUser retrieves the authenticated user's GitHub profile.
-// Requires a valid GitHub access token.
-func (gc *GitHubClient) GetUser(accessToken string) (*GitHubUser, error) {
-	req, err := http.NewRequest("GET", "https://api.github.com/user", nil)
+// exchangeCodeForToken performs the server-side token exchange with GitHub.
+func (gp *GitHubProvider) exchangeCodeForToken(ctx context.Context, code string) (string, error) {
+	body := url.Values{
+		"client_id":     {gp.clientID},
+		"client_secret": {gp.clientSecret},
+		"code":          {code},
+		"redirect_uri":  {gp.redirectURL},
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://github.com/login/oauth/access_token", bytes.NewBufferString(body.Encode()))
+	if err != nil {
+		return "", fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := gp.httpClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to exchange code: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		AccessToken string `json:"access_token"`
+		TokenType   string `json:"token_type"`
+		Error       string `json:"error"`
+		ErrorDesc   string `json:"error_description"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", fmt.Errorf("failed to decode token response: %w", err)
+	}
+
+	if result.Error != "" {
+		return "", fmt.Errorf("github error: %s (%s)", result.Error, result.ErrorDesc)
+	}
+
+	if result.AccessToken == "" {
+		return "", fmt.Errorf("no access token in response")
+	}
+
+	return result.AccessToken, nil
+}
+
+// GetUser retrieves user identity from GitHub using an access token.
+func (gp *GitHubProvider) GetUser(ctx context.Context, accessToken string) (*UserIdentity, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/user", nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -54,7 +114,7 @@ func (gc *GitHubClient) GetUser(accessToken string) (*GitHubUser, error) {
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 
-	resp, err := gc.httpClient.Do(req)
+	resp, err := gp.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)
 	}
@@ -65,71 +125,73 @@ func (gc *GitHubClient) GetUser(accessToken string) (*GitHubUser, error) {
 		return nil, fmt.Errorf("github API error: status %d: %s", resp.StatusCode, string(body))
 	}
 
-	var user GitHubUser
+	var user struct {
+		ID        int    `json:"id"`
+		Login     string `json:"login"`
+		Email     string `json:"email"`
+		Name      string `json:"name"`
+		AvatarURL string `json:"avatar_url"`
+		Bio       string `json:"bio"`
+	}
+
 	if err := json.NewDecoder(resp.Body).Decode(&user); err != nil {
 		return nil, fmt.Errorf("failed to decode user response: %w", err)
 	}
 
-	return &user, nil
+	return &UserIdentity{
+		Provider:       ProviderGitHub,
+		ProviderUserID: fmt.Sprintf("%d", user.ID),
+		Username:       user.Login,
+		Email:          user.Email,
+		Name:           user.Name,
+		AvatarURL:      user.AvatarURL,
+		Bio:            user.Bio,
+	}, nil
 }
 
-// GitHubUser represents a GitHub user profile.
-type GitHubUser struct {
-	ID        int    `json:"id"`
-	Login     string `json:"login"`
-	Email     string `json:"email"`
-	Name      string `json:"name"`
-	AvatarURL string `json:"avatar_url"`
-	Bio       string `json:"bio"`
-}
-
-// IsUserMemberOfOrg checks if a user is a member of a GitHub organization.
-// Requires a valid GitHub access token with org:read scope.
-func (gc *GitHubClient) IsUserMemberOfOrg(accessToken, org, username string) (bool, error) {
-	req, err := http.NewRequest("GET", fmt.Sprintf("https://api.github.com/orgs/%s/members/%s", org, username), nil)
+// CheckRepositoryAccess checks if a user has permission to access a repository.
+// Returns permission details or error if access check fails.
+func (gp *GitHubProvider) CheckRepositoryAccess(ctx context.Context, accessToken string, owner, repo string) (*RepositoryPermission, error) {
+	// For GitHub, check both repo visibility and user permissions
+	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("https://api.github.com/repos/%s/%s", owner, repo), nil)
 	if err != nil {
-		return false, fmt.Errorf("failed to create request: %w", err)
+		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+accessToken)
-	resp, err := gc.httpClient.Do(req)
+	req.Header.Set("Accept", "application/vnd.github.v3+json")
+
+	resp, err := gp.httpClient.Do(req)
 	if err != nil {
-		return false, fmt.Errorf("failed to check org membership: %w", err)
+		return nil, fmt.Errorf("%w: failed to check access: %v", ErrRepositoryAccessCheck, err)
 	}
 	defer resp.Body.Close()
 
-	switch resp.StatusCode {
-	case http.StatusNoContent, http.StatusOK:
-		return true, nil
-	case http.StatusNotFound:
-		return false, nil
-	default:
+	if resp.StatusCode != http.StatusOK {
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {
+			return nil, ErrUnauthorized
+		}
 		body, _ := io.ReadAll(resp.Body)
-		return false, fmt.Errorf("github API error: status %d: %s", resp.StatusCode, string(body))
-	}
-}
-
-// CanUserAccessRepo checks if a user has access to a repository.
-func (gc *GitHubClient) CanUserAccessRepo(accessToken, owner, repo string) (bool, error) {
-	req, err := http.NewRequest("GET", fmt.Sprintf("https://api.github.com/repos/%s/%s", owner, repo), nil)
-	if err != nil {
-		return false, fmt.Errorf("failed to create request: %w", err)
+		return nil, fmt.Errorf("%w: status %d: %s", ErrRepositoryAccessCheck, resp.StatusCode, string(body))
 	}
 
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	resp, err := gc.httpClient.Do(req)
-	if err != nil {
-		return false, fmt.Errorf("failed to check repo access: %w", err)
+	var repoData struct {
+		Permissions struct {
+			Admin bool `json:"admin"`
+			Push  bool `json:"push"`
+			Pull  bool `json:"pull"`
+		} `json:"permissions"`
 	}
-	defer resp.Body.Close()
 
-	switch resp.StatusCode {
-	case http.StatusOK:
-		return true, nil
-	case http.StatusNotFound, http.StatusForbidden:
-		return false, nil
-	default:
-		body, _ := io.ReadAll(resp.Body)
-		return false, fmt.Errorf("github API error: status %d: %s", resp.StatusCode, string(body))
+	if err := json.NewDecoder(resp.Body).Decode(&repoData); err != nil {
+		return nil, fmt.Errorf("failed to decode repo response: %w", err)
 	}
+
+	return &RepositoryPermission{
+		Owner: owner,
+		Name:  repo,
+		Admin: repoData.Permissions.Admin,
+		Push:  repoData.Permissions.Push,
+		Pull:  repoData.Permissions.Pull,
+	}, nil
 }

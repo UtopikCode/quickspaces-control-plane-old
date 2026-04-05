@@ -10,6 +10,7 @@ func Migrate(db *sql.DB) error {
 	migrations := []string{
 		schemaMigration001,
 		schemaMigration002,
+		schemaMigration003,
 	}
 
 	// Create migrations table if it doesn't exist
@@ -136,4 +137,33 @@ CREATE INDEX IF NOT EXISTS idx_events_event_type ON events(event_type);
 CREATE INDEX IF NOT EXISTS idx_events_timestamp ON events(timestamp);
 CREATE INDEX IF NOT EXISTS idx_events_workspace_id ON events(workspace_id);
 CREATE INDEX IF NOT EXISTS idx_events_user_id ON events(user_id);
+`
+
+const schemaMigration003 = `
+-- Add provider support to users table
+ALTER TABLE users ADD COLUMN IF NOT EXISTS provider VARCHAR(50) DEFAULT 'github' NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS provider_user_id VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(255);
+
+-- Migrate existing GitHub users to provider model
+UPDATE users SET provider = 'github', provider_user_id = github_id, username = github_username WHERE provider_user_id IS NULL AND github_id IS NOT NULL;
+
+-- Add composite unique constraint for provider + provider_user_id
+ALTER TABLE users ADD CONSTRAINT IF NOT EXISTS unique_provider_user UNIQUE (provider, provider_user_id);
+
+-- Drop old GitHub-specific columns after migration (optional, can be kept for backward compatibility)
+-- ALTER TABLE users DROP COLUMN github_token;
+-- ALTER TABLE users DROP COLUMN token_expires_at;
+
+-- Add provider support to workspaces table
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS owner_provider VARCHAR(50) DEFAULT 'github' NOT NULL;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS owner_provider_id VARCHAR(255);
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS repo_provider VARCHAR(50) DEFAULT 'github' NOT NULL;
+
+-- Create index for provider lookups
+CREATE INDEX IF NOT EXISTS idx_users_provider_id ON users(provider, provider_user_id);
+CREATE INDEX IF NOT EXISTS idx_workspaces_owner_provider_id ON workspaces(owner_provider, owner_provider_id);
+CREATE INDEX IF NOT EXISTS idx_workspaces_repo_provider ON workspaces(repo_provider);
 `

@@ -7,58 +7,63 @@ import (
 	"time"
 )
 
-// User represents a GitHub user in the system.
+// User represents an authenticated user in the system.
+// Supports multiple repository providers (GitHub, GitLab, Azure DevOps).
 type User struct {
-	id               int
-	GitHubID         string
-	GitHubUsername   string
-	GitHubToken      string
-	TokenExpiresAt   *time.Time
-	PreferredRegion  *string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID              int
+	Provider        string  // "github", "gitlab", "azure"
+	ProviderUserID  string  // Provider-specific user ID
+	Username        string  // Human-readable username
+	Email           string  // Email address
+	Name            string  // Display name
+	PreferredRegion *string // Preferred region for workspace execution
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Runner represents a compute node registered with the control plane.
 type Runner struct {
-	ID                int
-	RunnerID          string
-	Status            string // "online", "draining", "offline"
-	MaxConcurrent     int
-	CurrentCount      int
-	Region            *string
-	CostTier          *string
-	ContainerRuntime  *string
-	LastHeartbeat     *time.Time
-	CertFingerprint   *string
-	PublicKey         *string
-	Operator          *string
-	RegisteredAt      time.Time
-	UpdatedAt         time.Time
-	Capabilities      []string // Features this runner supports
+	ID               int
+	RunnerID         string
+	Status           string // "online", "draining", "offline"
+	MaxConcurrent    int
+	CurrentCount     int
+	Region           *string
+	CostTier         *string
+	ContainerRuntime *string
+	LastHeartbeat    *time.Time
+	CertFingerprint  *string
+	PublicKey        *string
+	Operator         *string
+	RegisteredAt     time.Time
+	UpdatedAt        time.Time
+	Capabilities     []string // Features this runner supports
 }
 
 // Workspace represents a workspace in the system.
+// Workspaces reference repositories from any supported provider.
 type Workspace struct {
-	ID                  int
-	WorkspaceID         string
-	OwnerID             string
-	RepoOwner           string
-	RepoName            string
-	RepoURL             string
-	Ref                 string
-	DevcontainerConfig  *json.RawMessage
-	WorkspaceSettings   *json.RawMessage
-	DesiredState        string // "running", "paused", "stopped", "terminated"
-	ActualState         string // Runner-reported state
-	RunnerID            *string
-	ConnectionURL       *string
-	InitialStartup      *time.Time
-	PausedAt            *time.Time
-	TTLPolicy           *string
-	Labels              *json.RawMessage
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	ID                 int
+	WorkspaceID        string
+	OwnerProvider      string // "github", "gitlab", "azure"
+	OwnerProviderID    string // Provider-specific owner user ID (not username)
+	RepoProvider       string // "github", "gitlab", "azure"
+	RepoOwner          string // Owner/org identifier on the provider
+	RepoName           string // Repository name on the provider
+	RepoURL            string // Full repository URL
+	Ref                string // Branch, tag, or commit ref
+	DevcontainerConfig *json.RawMessage
+	WorkspaceSettings  *json.RawMessage
+	DesiredState       string // "running", "paused", "stopped", "terminated"
+	ActualState        string // Runner-reported state
+	RunnerID           *string
+	ConnectionURL      *string
+	InitialStartup     *time.Time
+	PausedAt           *time.Time
+	TTLPolicy          *string
+	Labels             *json.RawMessage
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // Event represents an audit/observability event.
