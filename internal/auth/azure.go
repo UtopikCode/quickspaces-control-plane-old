@@ -64,10 +64,10 @@ func (ap *AzureDevOpsProvider) ExchangeCode(ctx context.Context, code string) (*
 // exchangeCodeForToken performs the server-side token exchange with Azure DevOps.
 func (ap *AzureDevOpsProvider) exchangeCodeForToken(ctx context.Context, code string) (string, error) {
 	body := url.Values{
-		"client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},
-		"client_assertion":      {ap.clientSecret},
-		"assertion":             {code},
-		"grant_type":            {"urn:ietf:params:oauth:grant-type:jwt-bearer"},
+		"client_assertion_type": []string{"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},
+		"client_assertion":      []string{ap.clientSecret},
+		"assertion":             []string{code},
+		"grant_type":            []string{"urn:ietf:params:oauth:grant-type:jwt-bearer"},
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", "https://app.vssps.visualstudio.com/oauth2/token", bytes.NewBufferString(body.Encode()))

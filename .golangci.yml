@@ -1,15 +1,29 @@
+version: 2
 run:
   timeout: 5m
-  go: '1.22'
+  go: '1.25'
   tests: true
   build-tags: []
-  skip-dirs-use-default: true
-  skip-dirs:
+
+issues:
+  exclude-dirs:
     - docs
     - bin
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - godot
+        - lll
+        - testpackage
+        - nonamedreturns
+        - err113
+    - path: cmd/
+      linters:
+        - forbidigo
 
 output:
-  format: colored-line-number
+  formats:
+    colored-line-number: {}
   print-issued-lines: true
   print-linter-name: true
   uniq-by-line: true
@@ -26,28 +40,21 @@ linters:
     - errcheck
     - errname
     - errorlint
-    - execinquery
     - exhaustive
-    - exportloopref
     - forbidigo
     - forcetypeassert
-    - gci
     - gochecknoglobals
     - gochecknoinits
     - gocritic
     - gocyclo
     - godot
     - godox
-    - goerr113
-    - gofmt
-    - gofumpt
+    - err113
     - goheader
-    - goimports
     - gomoddirectives
     - gomodguard
     - goprintffuncname
     - gosec
-    - gosimple
     - gosmopolitan
     - govet
     - grouper
@@ -75,10 +82,8 @@ linters:
     - rowserrcheck
     - sqlclosecheck
     - staticcheck
-    - stylecheck
     - tagalign
     - tagliatelle
-    - tenv
     - testableexamples
     - testpackage
     - thelper
@@ -94,11 +99,10 @@ linters:
     - wsl
   disable:
     - depguard
-    - exhaustivestruct
 
 linters-settings:
   govet:
-    check-shadowing: true
+    shadow: true
     check-unreachable: true
   gofmt:
     simplify: true
@@ -122,16 +126,3 @@ linters-settings:
       - empty
       - stdlib
       - (or|and)
-
-issues:
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - godot
-        - lll
-        - testpackage
-        - nonamedreturns
-        - goerr113
-    - path: cmd/
-      linters:
-        - forbidigo

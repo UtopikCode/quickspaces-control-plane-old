@@ -62,10 +62,10 @@ func (gp *GitHubProvider) ExchangeCode(ctx context.Context, code string) (*UserI
 // exchangeCodeForToken performs the server-side token exchange with GitHub.
 func (gp *GitHubProvider) exchangeCodeForToken(ctx context.Context, code string) (string, error) {
 	body := url.Values{
-		"client_id":     {gp.clientID},
-		"client_secret": {gp.clientSecret},
-		"code":          {code},
-		"redirect_uri":  {gp.redirectURL},
+		"client_id":     []string{gp.clientID},
+		"client_secret": []string{gp.clientSecret},
+		"code":          []string{code},
+		"redirect_uri":  []string{gp.redirectURL},
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", "https://github.com/login/oauth/access_token", bytes.NewBufferString(body.Encode()))

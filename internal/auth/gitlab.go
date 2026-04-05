@@ -67,11 +67,11 @@ func (gp *GitLabProvider) ExchangeCode(ctx context.Context, code string) (*UserI
 // exchangeCodeForToken performs the server-side token exchange with GitLab.
 func (gp *GitLabProvider) exchangeCodeForToken(ctx context.Context, code string) (string, error) {
 	body := url.Values{
-		"client_id":     {gp.clientID},
-		"client_secret": {gp.clientSecret},
-		"code":          {code},
-		"grant_type":    {"authorization_code"},
-		"redirect_uri":  {gp.redirectURL},
+		"client_id":     []string{gp.clientID},
+		"client_secret": []string{gp.clientSecret},
+		"code":          []string{code},
+		"grant_type":    []string{"authorization_code"},
+		"redirect_uri":  []string{gp.redirectURL},
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", gp.baseURL+"/oauth/token", bytes.NewBufferString(body.Encode()))

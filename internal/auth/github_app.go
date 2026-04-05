@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
+	jwtv5 "github.com/golang-jwt/jwt/v5"
 	"github.com/google/go-github/v60/github"
 )
 
@@ -20,7 +20,7 @@ type GitHubAppProvider struct {
 
 // NewGitHubAppProvider creates a new GitHub App provider.
 func NewGitHubAppProvider(appID, privateKeyStr, webhookSecret, clientID, clientSecret, redirectURL string) (*GitHubAppProvider, error) {
-	pk, err := jwt.ParseRSAPrivateKeyFromPEM([]byte(privateKeyStr))
+	pk, err := jwtv5.ParseRSAPrivateKeyFromPEM([]byte(privateKeyStr))
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse private key: %w", err)
 	}
@@ -36,13 +36,13 @@ func NewGitHubAppProvider(appID, privateKeyStr, webhookSecret, clientID, clientS
 // GenerateAppJWT generates a JWT to authenticate as the GitHub App.
 func (gap *GitHubAppProvider) GenerateAppJWT() (string, error) {
 	now := time.Now()
-	claims := jwt.RegisteredClaims{
+	claims := jwtv5.RegisteredClaims{
 		Issuer:    gap.appID,
-		IssuedAt:  jwt.NewNumericDate(now.Add(-60 * time.Second)),
-		ExpiresAt: jwt.NewNumericDate(now.Add(10 * time.Minute)),
+		IssuedAt:  jwtv5.NewNumericDate(now.Add(-60 * time.Second)),
+		ExpiresAt: jwtv5.NewNumericDate(now.Add(10 * time.Minute)),
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+	token := jwtv5.NewWithClaims(jwtv5.SigningMethodRS256, claims)
 	return token.SignedString(gap.privateKey)
 }
 
