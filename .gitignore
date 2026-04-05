@@ -1,3 +1,7 @@
+# Secrets & Environment
+.env
+.env.local
+
 # Build outputs
 dist/
 build/

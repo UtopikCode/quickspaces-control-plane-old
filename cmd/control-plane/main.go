@@ -17,6 +17,7 @@ import (
 	"github.com/UtopikCode/quickspaces-control-plane/internal/api"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
+	"github.com/joho/godotenv"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
@@ -31,6 +32,10 @@ import (
 // @schemes http https
 
 func main() {
+	// Load .env file for local development (won't fail if missing)
+	// In production, environment variables are set directly
+	godotenv.Load()
+
 	var (
 		addr    = flag.String("addr", ":8080", "HTTP listen address")
 		dbDSN   = flag.String("db", "", "Database DSN (PostgreSQL or SQLite)")

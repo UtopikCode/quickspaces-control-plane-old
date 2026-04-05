@@ -23,6 +23,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: quickspaces-control-plane
+    env_file: .env
     environment:
       DATABASE_DSN: postgres://postgres:postgres@postgres:5432/quickspaces?sslmode=disable
       DEBUG: "true"
