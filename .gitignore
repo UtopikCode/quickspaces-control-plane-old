@@ -15,7 +15,6 @@ bin/control-plane
 
 # Go
 /bin/
-go.sum
 __debug_bin*
 
 # Python
