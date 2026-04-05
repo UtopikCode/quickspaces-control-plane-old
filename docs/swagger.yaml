@@ -1,0 +1,275 @@
+swagger: '2.0'
+info:
+  title: Quickspaces Control Plane API
+  version: '1.0'
+  description: Control plane API for managing workspaces and runners
+  termsOfService: http://swagger.io/terms/
+  contact:
+    name: API Support
+  license:
+    name: Apache 2.0
+host: localhost:8080
+basePath: /api/v1
+schemes:
+  - http
+  - https
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Get health status
+      operationId: health
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: object
+            properties:
+              status:
+                type: string
+                example: healthy
+        '503':
+          description: Service Unavailable
+
+  /status:
+    get:
+      tags:
+        - Health
+      summary: Server status
+      description: Get server status
+      operationId: status
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: object
+            properties:
+              status:
+                type: string
+                example: ok
+              version:
+                type: string
+                example: 0.1.0
+              debug:
+                type: boolean
+
+  /auth/github/login:
+    post:
+      tags:
+        - Authentication
+      summary: GitHub login
+      description: Initiate GitHub OAuth login
+      operationId: github-login
+      produces:
+        - application/json
+      responses:
+        '501':
+          description: Not Implemented
+
+  /auth/github/callback:
+    get:
+      tags:
+        - Authentication
+      summary: GitHub callback
+      description: GitHub OAuth callback
+      operationId: github-callback
+      produces:
+        - application/json
+      responses:
+        '501':
+          description: Not Implemented
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout
+      description: Logout
+      operationId: logout
+      produces:
+        - application/json
+      responses:
+        '501':
+          description: Not Implemented
+
+  /workspaces:
+    get:
+      tags:
+        - Workspaces
+      summary: List workspaces
+      description: List all workspaces
+      operationId: list-workspaces
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented
+
+    post:
+      tags:
+        - Workspaces
+      summary: Create workspace
+      description: Create a new workspace
+      operationId: create-workspace
+      produces:
+        - application/json
+      responses:
+        '201':
+          description: Created
+        '501':
+          description: Not Implemented
+
+  /workspaces/{id}:
+    get:
+      tags:
+        - Workspaces
+      summary: Get workspace
+      description: Get workspace by ID
+      operationId: get-workspace
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: Workspace ID
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented
+
+    patch:
+      tags:
+        - Workspaces
+      summary: Update workspace
+      description: Update workspace
+      operationId: update-workspace
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: Workspace ID
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented
+
+    delete:
+      tags:
+        - Workspaces
+      summary: Delete workspace
+      description: Delete workspace
+      operationId: delete-workspace
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: Workspace ID
+      responses:
+        '204':
+          description: No Content
+        '501':
+          description: Not Implemented
+
+  /runners:
+    get:
+      tags:
+        - Runners
+      summary: List runners
+      description: List all runners
+      operationId: list-runners
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented
+
+    post:
+      tags:
+        - Runners
+      summary: Register runner
+      description: Register a new runner
+      operationId: register-runner
+      produces:
+        - application/json
+      responses:
+        '201':
+          description: Created
+        '501':
+          description: Not Implemented
+
+  /runners/{id}:
+    get:
+      tags:
+        - Runners
+      summary: Get runner
+      description: Get runner by ID
+      operationId: get-runner
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: Runner ID
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented
+
+  /runners/{id}/heartbeat:
+    post:
+      tags:
+        - Runners
+      summary: Runner heartbeat
+      description: Runner heartbeat
+      operationId: runner-heartbeat
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: Runner ID
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented
+
+  /events:
+    get:
+      tags:
+        - Events
+      summary: List events
+      description: List events
+      operationId: list-events
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: OK
+        '501':
+          description: Not Implemented

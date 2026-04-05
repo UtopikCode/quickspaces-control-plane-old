@@ -1,4 +1,4 @@
-.PHONY: help build run test test-coverage clean
+.PHONY: help build run test test-coverage clean swagger
 
 help:
 	@echo "Usage:"
@@ -6,6 +6,7 @@ help:
 	@echo "  make run           - Run locally (requires postgres running via docker-compose)"
 	@echo "  make test          - Run tests"
 	@echo "  make test-coverage - Run tests with coverage report"
+	@echo "  make swagger       - Generate Swagger documentation"
 	@echo "  make clean         - Clean build artifacts"
 
 run:
@@ -24,3 +25,6 @@ test-coverage:
 
 clean:
 	rm -f ./bin/control-plane coverage.out coverage.html
+
+swagger:
+	swag init -g cmd/control-plane/main.go --output docs

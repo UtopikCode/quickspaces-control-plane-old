@@ -10,16 +10,28 @@ import (
 	"syscall"
 	"time"
 
+	_ "github.com/UtopikCode/quickspaces-control-plane/docs"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/api"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
+	httpSwagger "github.com/swaggo/http-swagger"
 )
+
+// @title Quickspaces Control Plane API
+// @version 1.0
+// @description Control plane API for managing workspaces and runners
+// @termsOfService http://swagger.io/terms/
+// @contact.name API Support
+// @license.name Apache 2.0
+// @host localhost:8080
+// @BasePath /api/v1
+// @schemes http https
 
 func main() {
 	var (
-		addr   = flag.String("addr", ":8080", "HTTP listen address")
-		dbDSN  = flag.String("db", "", "Database DSN (PostgreSQL or SQLite)")
-		debug  = flag.Bool("debug", false, "Enable debug logging")
+		addr    = flag.String("addr", ":8080", "HTTP listen address")
+		dbDSN   = flag.String("db", "", "Database DSN (PostgreSQL or SQLite)")
+		debug   = flag.Bool("debug", false, "Enable debug logging")
 		migrate = flag.Bool("migrate", false, "Run database migrations on startup")
 	)
 	flag.Parse()
@@ -54,7 +66,7 @@ func main() {
 	// Create HTTP server
 	srv := &http.Server{
 		Addr:         *addr,
-		Handler:      handler,
+		Handler:      setupRoutes(handler),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -82,4 +94,20 @@ func main() {
 		log.Printf("server shutdown error: %v", err)
 	}
 	log.Println("server stopped")
+}
+
+// setupRoutes configures all routes including Swagger UI
+func setupRoutes(apiHandler *api.Handler) http.Handler {
+	mux := http.NewServeMux()
+
+	// Swagger UI routes
+	mux.HandleFunc("GET /swagger/", httpSwagger.Handler(
+		httpSwagger.URL("http://localhost:8080/swagger/doc.json"),
+		httpSwagger.DocExpansion("list"),
+	))
+
+	// All other routes go through the API handler
+	mux.Handle("/", apiHandler)
+
+	return mux
 }
