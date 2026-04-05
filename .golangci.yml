@@ -83,7 +83,7 @@ linters:
     - wastedassign
     - whitespace
     - wrapcheck
-    - wsl
+    - wsl_v5
   exclusions:
     paths:
       - docs
@@ -122,6 +122,10 @@ linters:
         - empty
         - stdlib
         - (or|and)
+    wsl_v5:
+      allow-first-in-block: true
+      allow-whole-block: false
+      branch-max-lines: 2
 
 formatters:
   settings:
