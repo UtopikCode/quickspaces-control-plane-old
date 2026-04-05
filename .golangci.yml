@@ -37,9 +37,7 @@ linters:
     - godot
     - godox
     - err113
-    - gofmt
     - goheader
-    - goimports
     - gomoddirectives
     - gomodguard
     - goprintffuncname
