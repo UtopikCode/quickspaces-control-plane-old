@@ -73,6 +73,15 @@ type ErrorResponse struct {
 
 // Health
 
+// handleHealth godoc
+// @Summary Health check
+// @Description Get health status of the service and database connectivity
+// @Tags Health
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]string "Healthy"
+// @Failure 503 {object} ErrorResponse "Service Unavailable"
+// @Router /health [get]
 func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	// Check database connectivity
 	if err := h.db.Ping(); err != nil {
@@ -88,6 +97,14 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
 }
 
+// handleStatus godoc
+// @Summary Get server status
+// @Description Get server status, version, and debug mode
+// @Tags Health
+// @Accept json
+// @Produce json
+// @Success 200 {object} map[string]interface{} "Server status"
+// @Router /status [get]
 func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -99,6 +116,14 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 // Placeholder handlers
 
+// handleGitHubLogin godoc
+// @Summary GitHub OAuth login
+// @Description Initiate GitHub OAuth login flow
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /auth/github/login [post]
 func (h *Handler) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -106,6 +131,15 @@ func (h *Handler) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleGitHubCallback godoc
+// @Summary GitHub OAuth callback
+// @Description Handle GitHub OAuth callback
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Param code query string false "OAuth code"
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /auth/github/callback [get]
 func (h *Handler) handleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -113,6 +147,14 @@ func (h *Handler) handleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleLogout godoc
+// @Summary Logout
+// @Description Logout current user
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /auth/logout [post]
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -120,6 +162,14 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleCreateWorkspace godoc
+// @Summary Create workspace
+// @Description Create a new workspace
+// @Tags Workspaces
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /workspaces [post]
 func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -127,6 +177,14 @@ func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// handleListWorkspaces godoc
+// @Summary List workspaces
+// @Description List all workspaces
+// @Tags Workspaces
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /workspaces [get]
 func (h *Handler) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -134,6 +192,15 @@ func (h *Handler) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleGetWorkspace godoc
+// @Summary Get workspace
+// @Description Get workspace by ID
+// @Tags Workspaces
+// @Accept json
+// @Produce json
+// @Param id path string true "Workspace ID"
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /workspaces/{id} [get]
 func (h *Handler) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -141,6 +208,15 @@ func (h *Handler) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleUpdateWorkspace godoc
+// @Summary Update workspace
+// @Description Update workspace by ID
+// @Tags Workspaces
+// @Accept json
+// @Produce json
+// @Param id path string true "Workspace ID"
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /workspaces/{id} [patch]
 func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -148,6 +224,15 @@ func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// handleDeleteWorkspace godoc
+// @Summary Delete workspace
+// @Description Delete workspace by ID
+// @Tags Workspaces
+// @Accept json
+// @Produce json
+// @Param id path string true "Workspace ID"
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /workspaces/{id} [delete]
 func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -155,6 +240,14 @@ func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// handleRegisterRunner godoc
+// @Summary Register runner
+// @Description Register a new runner
+// @Tags Runners
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /runners [post]
 func (h *Handler) handleRegisterRunner(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -162,6 +255,14 @@ func (h *Handler) handleRegisterRunner(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleListRunners godoc
+// @Summary List runners
+// @Description List all registered runners
+// @Tags Runners
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /runners [get]
 func (h *Handler) handleListRunners(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -169,6 +270,15 @@ func (h *Handler) handleListRunners(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleGetRunner godoc
+// @Summary Get runner
+// @Description Get runner by ID
+// @Tags Runners
+// @Accept json
+// @Produce json
+// @Param id path string true "Runner ID"
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /runners/{id} [get]
 func (h *Handler) handleGetRunner(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -176,6 +286,15 @@ func (h *Handler) handleGetRunner(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleRunnerHeartbeat godoc
+// @Summary Runner heartbeat
+// @Description Runner heartbeat/keep-alive
+// @Tags Runners
+// @Accept json
+// @Produce json
+// @Param id path string true "Runner ID"
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /runners/{id}/heartbeat [post]
 func (h *Handler) handleRunnerHeartbeat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
@@ -183,6 +302,14 @@ func (h *Handler) handleRunnerHeartbeat(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// handleListEvents godoc
+// @Summary List events
+// @Description List all events and audit logs
+// @Tags Events
+// @Accept json
+// @Produce json
+// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Router /events [get]
 func (h *Handler) handleListEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",

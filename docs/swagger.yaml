@@ -1,275 +1,289 @@
-swagger: '2.0'
+basePath: /api/v1
+definitions:
+  api.ErrorResponse:
+    properties:
+      code:
+        type: integer
+      error:
+        type: string
+      message:
+        type: string
+    type: object
+host: localhost:8080
 info:
-  title: Quickspaces Control Plane API
-  version: '1.0'
-  description: Control plane API for managing workspaces and runners
-  termsOfService: http://swagger.io/terms/
   contact:
     name: API Support
+  description: REST API for Quickspaces control plane - manages workspaces and runners
   license:
     name: Apache 2.0
-host: localhost:8080
-basePath: /api/v1
-schemes:
-  - http
-  - https
+  termsOfService: http://swagger.io/terms/
+  title: Quickspaces Control Plane API
+  version: "1.0"
 paths:
-  /health:
-    get:
-      tags:
-        - Health
-      summary: Health check
-      description: Get health status
-      operationId: health
-      produces:
-        - application/json
-      responses:
-        '200':
-          description: OK
-          schema:
-            type: object
-            properties:
-              status:
-                type: string
-                example: healthy
-        '503':
-          description: Service Unavailable
-
-  /status:
-    get:
-      tags:
-        - Health
-      summary: Server status
-      description: Get server status
-      operationId: status
-      produces:
-        - application/json
-      responses:
-        '200':
-          description: OK
-          schema:
-            type: object
-            properties:
-              status:
-                type: string
-                example: ok
-              version:
-                type: string
-                example: 0.1.0
-              debug:
-                type: boolean
-
-  /auth/github/login:
-    post:
-      tags:
-        - Authentication
-      summary: GitHub login
-      description: Initiate GitHub OAuth login
-      operationId: github-login
-      produces:
-        - application/json
-      responses:
-        '501':
-          description: Not Implemented
-
   /auth/github/callback:
     get:
-      tags:
-        - Authentication
-      summary: GitHub callback
-      description: GitHub OAuth callback
-      operationId: github-callback
+      consumes:
+      - application/json
+      description: Handle GitHub OAuth callback
+      parameters:
+      - description: OAuth code
+        in: query
+        name: code
+        type: string
       produces:
-        - application/json
+      - application/json
       responses:
-        '501':
+        "501":
           description: Not Implemented
-
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: GitHub OAuth callback
+      tags:
+      - Authentication
+  /auth/github/login:
+    post:
+      consumes:
+      - application/json
+      description: Initiate GitHub OAuth login flow
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: GitHub OAuth login
+      tags:
+      - Authentication
   /auth/logout:
     post:
-      tags:
-        - Authentication
+      consumes:
+      - application/json
+      description: Logout current user
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
       summary: Logout
-      description: Logout
-      operationId: logout
-      produces:
-        - application/json
-      responses:
-        '501':
-          description: Not Implemented
-
-  /workspaces:
-    get:
       tags:
-        - Workspaces
-      summary: List workspaces
-      description: List all workspaces
-      operationId: list-workspaces
-      produces:
-        - application/json
-      responses:
-        '200':
-          description: OK
-        '501':
-          description: Not Implemented
-
-    post:
-      tags:
-        - Workspaces
-      summary: Create workspace
-      description: Create a new workspace
-      operationId: create-workspace
-      produces:
-        - application/json
-      responses:
-        '201':
-          description: Created
-        '501':
-          description: Not Implemented
-
-  /workspaces/{id}:
-    get:
-      tags:
-        - Workspaces
-      summary: Get workspace
-      description: Get workspace by ID
-      operationId: get-workspace
-      produces:
-        - application/json
-      parameters:
-        - name: id
-          in: path
-          required: true
-          type: string
-          description: Workspace ID
-      responses:
-        '200':
-          description: OK
-        '501':
-          description: Not Implemented
-
-    patch:
-      tags:
-        - Workspaces
-      summary: Update workspace
-      description: Update workspace
-      operationId: update-workspace
-      produces:
-        - application/json
-      parameters:
-        - name: id
-          in: path
-          required: true
-          type: string
-          description: Workspace ID
-      responses:
-        '200':
-          description: OK
-        '501':
-          description: Not Implemented
-
-    delete:
-      tags:
-        - Workspaces
-      summary: Delete workspace
-      description: Delete workspace
-      operationId: delete-workspace
-      produces:
-        - application/json
-      parameters:
-        - name: id
-          in: path
-          required: true
-          type: string
-          description: Workspace ID
-      responses:
-        '204':
-          description: No Content
-        '501':
-          description: Not Implemented
-
-  /runners:
-    get:
-      tags:
-        - Runners
-      summary: List runners
-      description: List all runners
-      operationId: list-runners
-      produces:
-        - application/json
-      responses:
-        '200':
-          description: OK
-        '501':
-          description: Not Implemented
-
-    post:
-      tags:
-        - Runners
-      summary: Register runner
-      description: Register a new runner
-      operationId: register-runner
-      produces:
-        - application/json
-      responses:
-        '201':
-          description: Created
-        '501':
-          description: Not Implemented
-
-  /runners/{id}:
-    get:
-      tags:
-        - Runners
-      summary: Get runner
-      description: Get runner by ID
-      operationId: get-runner
-      produces:
-        - application/json
-      parameters:
-        - name: id
-          in: path
-          required: true
-          type: string
-          description: Runner ID
-      responses:
-        '200':
-          description: OK
-        '501':
-          description: Not Implemented
-
-  /runners/{id}/heartbeat:
-    post:
-      tags:
-        - Runners
-      summary: Runner heartbeat
-      description: Runner heartbeat
-      operationId: runner-heartbeat
-      produces:
-        - application/json
-      parameters:
-        - name: id
-          in: path
-          required: true
-          type: string
-          description: Runner ID
-      responses:
-        '200':
-          description: OK
-        '501':
-          description: Not Implemented
-
+      - Authentication
   /events:
     get:
-      tags:
-        - Events
-      summary: List events
-      description: List events
-      operationId: list-events
+      consumes:
+      - application/json
+      description: List all events and audit logs
       produces:
-        - application/json
+      - application/json
       responses:
-        '200':
-          description: OK
-        '501':
+        "501":
           description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: List events
+      tags:
+      - Events
+  /health:
+    get:
+      consumes:
+      - application/json
+      description: Get health status of the service and database connectivity
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Healthy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Health check
+      tags:
+      - Health
+  /runners:
+    get:
+      consumes:
+      - application/json
+      description: List all registered runners
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: List runners
+      tags:
+      - Runners
+    post:
+      consumes:
+      - application/json
+      description: Register a new runner
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Register runner
+      tags:
+      - Runners
+  /runners/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Get runner by ID
+      parameters:
+      - description: Runner ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Get runner
+      tags:
+      - Runners
+  /runners/{id}/heartbeat:
+    post:
+      consumes:
+      - application/json
+      description: Runner heartbeat/keep-alive
+      parameters:
+      - description: Runner ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Runner heartbeat
+      tags:
+      - Runners
+  /status:
+    get:
+      consumes:
+      - application/json
+      description: Get server status, version, and debug mode
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Server status
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get server status
+      tags:
+      - Health
+  /workspaces:
+    get:
+      consumes:
+      - application/json
+      description: List all workspaces
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: List workspaces
+      tags:
+      - Workspaces
+    post:
+      consumes:
+      - application/json
+      description: Create a new workspace
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Create workspace
+      tags:
+      - Workspaces
+  /workspaces/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Delete workspace by ID
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Delete workspace
+      tags:
+      - Workspaces
+    get:
+      consumes:
+      - application/json
+      description: Get workspace by ID
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Get workspace
+      tags:
+      - Workspaces
+    patch:
+      consumes:
+      - application/json
+      description: Update workspace by ID
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Update workspace
+      tags:
+      - Workspaces
+schemes:
+- http
+- https
+swagger: "2.0"

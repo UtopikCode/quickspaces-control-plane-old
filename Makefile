@@ -27,4 +27,4 @@ clean:
 	rm -f ./bin/control-plane coverage.out coverage.html
 
 swagger:
-	swag init -g cmd/control-plane/main.go --output docs
+	go run github.com/swaggo/swag/cmd/swag@latest init -g cmd/control-plane/main.go --output docs

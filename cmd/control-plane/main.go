@@ -6,7 +6,9 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -19,7 +21,7 @@ import (
 
 // @title Quickspaces Control Plane API
 // @version 1.0
-// @description Control plane API for managing workspaces and runners
+// @description REST API for Quickspaces control plane - manages workspaces and runners
 // @termsOfService http://swagger.io/terms/
 // @contact.name API Support
 // @license.name Apache 2.0
@@ -100,11 +102,43 @@ func main() {
 func setupRoutes(apiHandler *api.Handler) http.Handler {
 	mux := http.NewServeMux()
 
-	// Swagger UI routes
-	mux.HandleFunc("GET /swagger/", httpSwagger.Handler(
-		httpSwagger.URL("http://localhost:8080/swagger/doc.json"),
+	// Swagger UI - served by swaggo/http-swagger
+	// The docs package is imported which auto-generates the swagger info
+	mux.Handle("GET /swagger/", httpSwagger.Handler(
+		httpSwagger.URL("/swagger.json"),
 		httpSwagger.DocExpansion("list"),
 	))
+
+	// Serve swagger.json from docs directory
+	mux.HandleFunc("GET /swagger.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+
+		// Try multiple paths to find swagger.json
+		paths := []string{
+			"docs/swagger.json",
+			"./docs/swagger.json",
+			filepath.Join(os.Getenv("PWD"), "docs/swagger.json"),
+		}
+
+		// Try to find the project root from git
+		if gitRoot, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
+			paths = append(paths, filepath.Join(string(gitRoot[:len(gitRoot)-1]), "docs/swagger.json"))
+		}
+
+		var data []byte
+		var err error
+		for _, path := range paths {
+			if data, err = os.ReadFile(path); err == nil {
+				w.Write(data)
+				return
+			}
+		}
+
+		w.WriteHeader(http.StatusInternalServerError)
+		log.Printf("swagger.json not found in: %v", paths)
+		w.Write([]byte(`{"error":"swagger.json not found"}`))
+	})
 
 	// All other routes go through the API handler
 	mux.Handle("/", apiHandler)
