@@ -1,8 +1,10 @@
+// Package main starts the Quickspaces control plane server.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -61,6 +63,7 @@ func main() {
 		debug   = flag.Bool("debug", false, "Enable debug logging")
 		migrate = flag.Bool("migrate", false, "Run database migrations on startup")
 	)
+
 	flag.Parse()
 
 	// Load configuration from environment or flags
@@ -68,27 +71,33 @@ func main() {
 	if *dbDSN != "" {
 		cfg.DatabaseDSN = *dbDSN
 	}
+
 	if *debug {
 		cfg.Debug = true
 	}
 
 	// Initialize database
-	db, err := database.Open(cfg.DatabaseDSN)
+	databaseConn, err := database.Open(cfg.DatabaseDSN)
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		_ = databaseConn.Close()
+	}()
 
-	// Run migrations if requested
+	// Run migrations if requested.
 	if *migrate {
-		if err := database.Migrate(db); err != nil {
-			log.Fatalf("failed to run migrations: %v", err)
+		if err := database.Migrate(databaseConn); err != nil {
+			_ = databaseConn.Close()
+			log.Printf("failed to run migrations: %v", err)
+			return
 		}
+
 		log.Println("migrations completed successfully")
 	}
 
 	// Initialize API handler
-	handler := api.New(db, cfg)
+	handler := api.New(databaseConn, cfg)
 
 	// Create HTTP server
 	srv := &http.Server{
@@ -102,7 +111,7 @@ func main() {
 	// Start server in a goroutine
 	go func() {
 		log.Printf("starting server on %s", *addr)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server error: %v", err)
 		}
 	}()
@@ -123,7 +132,7 @@ func main() {
 	log.Println("server stopped")
 }
 
-// setupRoutes configures all routes including Swagger UI
+// setupRoutes configures all routes including Swagger UI.
 func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 	mux := http.NewServeMux()
 
@@ -141,61 +150,97 @@ func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 		`, cfg.GitHubClientID)),
 	)))
 
-	// Serve swagger.json with CORS headers and dynamic host
-	mux.Handle("GET /swagger.json", corsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+	// Serve swagger.json with CORS headers and dynamic host.
+	mux.Handle("GET /swagger.json", corsMiddleware(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
 
-		// Try multiple paths to find swagger.json
-		paths := []string{
-			"docs/swagger.json",
-			"./docs/swagger.json",
-			filepath.Join(os.Getenv("PWD"), "docs/swagger.json"),
-		}
+		data, err := loadSwaggerJSON(request.Context())
+		if err != nil {
+			writer.WriteHeader(http.StatusInternalServerError)
+			log.Printf("swagger.json not found")
 
-		// Try to find the project root from git
-		if gitRoot, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
-			paths = append(paths, filepath.Join(string(gitRoot[:len(gitRoot)-1]), "docs/swagger.json"))
-		}
-
-		var data []byte
-		var err error
-		for _, path := range paths {
-			if data, err = os.ReadFile(path); err == nil {
-				// Update the host dynamically based on current request
-				var spec map[string]interface{}
-				if err := json.Unmarshal(data, &spec); err == nil {
-					// Use the request's host (handles localhost, remote hosts, and ports)
-					spec["host"] = r.Host
-					// Determine scheme from request
-					scheme := "http"
-					if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-						scheme = "https"
-					}
-					spec["schemes"] = []string{scheme}
-
-					if updatedData, err := json.Marshal(spec); err == nil {
-						w.Write(updatedData)
-						return
-					}
-				}
-				// Fallback to original if modification fails
-				w.Write(data)
-				return
+			if _, err := writer.Write([]byte(`{"error":"swagger.json not found"}`)); err != nil {
+				log.Printf("failed to write swagger error response: %v", err)
 			}
+			return
 		}
 
-		w.WriteHeader(http.StatusInternalServerError)
-		log.Printf("swagger.json not found in: %v", paths)
-		w.Write([]byte(`{"error":"swagger.json not found"}`))
+		updatedData, err := updateSwaggerSpec(data, request)
+		if err != nil {
+			if _, err := writer.Write(data); err != nil {
+				log.Printf("failed to write swagger response: %v", err)
+			}
+			return
+		}
+
+		if _, err := writer.Write(updatedData); err != nil {
+			log.Printf("failed to write swagger response: %v", err)
+		}
 	})))
 
-	// All other routes go through the API handler
+	// All other routes go through the API handler.
 	mux.Handle("/", apiHandler)
 
 	return mux
 }
 
-// corsMiddleware wraps an HTTP handler to add CORS headers
+var errSwaggerJSONNotFound = errors.New("swagger.json not found")
+
+func loadSwaggerJSON(ctx context.Context) ([]byte, error) {
+	paths := []string{
+		"docs/swagger.json",
+		"./docs/swagger.json",
+		filepath.Join(os.Getenv("PWD"), "docs/swagger.json"),
+	}
+
+	if gitRoot, err := exec.CommandContext(
+		ctx,
+		"git",
+		"rev-parse",
+		"--show-toplevel",
+	).Output(); err == nil {
+		paths = append(paths, filepath.Join(string(gitRoot[:len(gitRoot)-1]), "docs/swagger.json"))
+	}
+
+	for _, path := range paths {
+		cleanPath := filepath.Clean(path)
+		if filepath.Base(cleanPath) != "swagger.json" {
+			continue
+		}
+
+		data, err := os.ReadFile(cleanPath)
+		if err == nil {
+			return data, nil
+		}
+	}
+
+	return nil, errSwaggerJSONNotFound
+}
+
+func updateSwaggerSpec(data []byte, request *http.Request) ([]byte, error) {
+	var spec map[string]interface{}
+	if err := json.Unmarshal(data, &spec); err != nil {
+		return nil, fmt.Errorf("unmarshal swagger spec: %w", err)
+	}
+
+	spec["host"] = request.Host
+
+	scheme := "http"
+	if request.TLS != nil || request.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+
+	spec["schemes"] = []string{scheme}
+
+	updatedData, err := json.Marshal(spec)
+	if err != nil {
+		return nil, fmt.Errorf("marshal swagger spec: %w", err)
+	}
+
+	return updatedData, nil
+}
+
+// corsMiddleware wraps an HTTP handler to add CORS headers.
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")

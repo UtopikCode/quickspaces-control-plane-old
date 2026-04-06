@@ -1,8 +1,10 @@
+// Package runner provides runner registry and scheduling support.
 package runner
 
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 )
 
@@ -19,34 +21,43 @@ func NewRegistry(db *sql.DB) *Registry {
 // Register registers a new runner with the control plane.
 func (r *Registry) Register(ctx context.Context, runnerID string, maxConcurrent int, tags map[string]string) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO runners (runner_id, status, max_concurrent, region, cost_tier, container_runtime, registered_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
-		ON CONFLICT (runner_id) DO UPDATE
-		SET status = $2, max_concurrent = $3, region = $4, cost_tier = $5, container_runtime = $6, updated_at = NOW()
-	`,
+INSERT INTO runners (runner_id, status, max_concurrent, region, cost_tier, container_runtime, registered_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+ON CONFLICT (runner_id) DO UPDATE
+SET status = $2, max_concurrent = $3, region = $4, cost_tier = $5, container_runtime = $6, updated_at = NOW()
+`,
 		runnerID, "online", maxConcurrent,
 		tags["region"], tags["cost_tier"], tags["container_runtime"],
 	)
-	return err
+	if err != nil {
+		return fmt.Errorf("register runner %q: %w", runnerID, err)
+	}
+
+	return nil
 }
 
 // Heartbeat records a heartbeat from a runner.
 func (r *Registry) Heartbeat(ctx context.Context, runnerID string, currentCount int) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE runners
-		SET last_heartbeat = NOW(), current_count = $1, updated_at = NOW()
-		WHERE runner_id = $2
-	`, currentCount, runnerID)
-	return err
+UPDATE runners
+SET last_heartbeat = NOW(), current_count = $1, updated_at = NOW()
+WHERE runner_id = $2
+`, currentCount, runnerID)
+	if err != nil {
+		return fmt.Errorf("heartbeat runner %q: %w", runnerID, err)
+	}
+
+	return nil
 }
 
 // GetRunner retrieves a runner by ID.
 func (r *Registry) GetRunner(ctx context.Context, runnerID string) (*Runner, error) {
 	row := r.db.QueryRowContext(ctx, `
-		SELECT id, runner_id, status, max_concurrent, current_count, region, cost_tier, container_runtime, last_heartbeat, cert_fingerprint, public_key, operator, registered_at, updated_at
-		FROM runners
-		WHERE runner_id = $1
-	`, runnerID)
+		SELECT id, runner_id, status, max_concurrent, current_count,
+		       region, cost_tier, container_runtime, last_heartbeat,
+		       cert_fingerprint, public_key, operator, registered_at, updated_at
+WHERE runner_id = $1
+`, runnerID)
 
 	var runner Runner
 	var region, costTier, containerRuntime, certFingerprint, publicKey, operator sql.NullString
@@ -58,7 +69,7 @@ func (r *Registry) GetRunner(ctx context.Context, runnerID string) (*Runner, err
 		&certFingerprint, &publicKey, &operator, &runner.RegisteredAt, &runner.UpdatedAt,
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get runner %q: %w", runnerID, err)
 	}
 
 	if region.Valid {
@@ -86,25 +97,48 @@ func (r *Registry) GetRunner(ctx context.Context, runnerID string) (*Runner, err
 	return &runner, nil
 }
 
+const (
+	listRunnersQuery = `
+SELECT id, runner_id, status, max_concurrent, current_count,
+       region, cost_tier, container_runtime, last_heartbeat,
+       cert_fingerprint, public_key, operator,
+       registered_at, updated_at
+FROM runners
+ORDER BY registered_at DESC
+`
+	listRunnersStatusQuery = `
+SELECT id, runner_id, status, max_concurrent, current_count,
+       region, cost_tier, container_runtime, last_heartbeat,
+       cert_fingerprint, public_key, operator,
+       registered_at, updated_at
+FROM runners
+WHERE status = $1
+ORDER BY registered_at DESC
+`
+)
+
 // ListRunners lists all runners with the given status.
 func (r *Registry) ListRunners(ctx context.Context, status string) ([]*Runner, error) {
 	var query string
 	var args []interface{}
 
 	if status == "" {
-		query = `SELECT id, runner_id, status, max_concurrent, current_count, region, cost_tier, container_runtime, last_heartbeat, cert_fingerprint, public_key, operator, registered_at, updated_at FROM runners ORDER BY registered_at DESC`
+		query = listRunnersQuery
 	} else {
-		query = `SELECT id, runner_id, status, max_concurrent, current_count, region, cost_tier, container_runtime, last_heartbeat, cert_fingerprint, public_key, operator, registered_at, updated_at FROM runners WHERE status = $1 ORDER BY registered_at DESC`
+		query = listRunnersStatusQuery
 		args = []interface{}{status}
 	}
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list runners query (status=%q): %w", status, err)
 	}
-	defer rows.Close()
+	defer func() {
+		_ = rows.Close()
+	}()
 
 	var runners []*Runner
+
 	for rows.Next() {
 		var runner Runner
 		var region, costTier, containerRuntime, certFingerprint, publicKey, operator sql.NullString
@@ -115,7 +149,7 @@ func (r *Registry) ListRunners(ctx context.Context, status string) ([]*Runner, e
 			&region, &costTier, &containerRuntime, &lastHeartbeat,
 			&certFingerprint, &publicKey, &operator, &runner.RegisteredAt, &runner.UpdatedAt,
 		); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list runners scan: %w", err)
 		}
 
 		if region.Valid {
@@ -143,17 +177,25 @@ func (r *Registry) ListRunners(ctx context.Context, status string) ([]*Runner, e
 		runners = append(runners, &runner)
 	}
 
-	return runners, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list runners rows: %w", err)
+	}
+
+	return runners, nil
 }
 
 // SetStatus changes the status of a runner.
 func (r *Registry) SetStatus(ctx context.Context, runnerID, status string) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE runners
-		SET status = $1, updated_at = NOW()
-		WHERE runner_id = $2
-	`, status, runnerID)
-	return err
+UPDATE runners
+SET status = $1, updated_at = NOW()
+WHERE runner_id = $2
+`, status, runnerID)
+	if err != nil {
+		return fmt.Errorf("set runner %q status to %q: %w", runnerID, status, err)
+	}
+
+	return nil
 }
 
 // Runner represents a compute node in the system.
@@ -189,5 +231,6 @@ func (r *Runner) IsHealthy(maxHeartbeatAge time.Duration) bool {
 	if r.LastHeartbeat == nil {
 		return false
 	}
+
 	return time.Since(*r.LastHeartbeat) < maxHeartbeatAge
 }

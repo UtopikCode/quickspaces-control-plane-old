@@ -1,24 +1,26 @@
+// Package policy contains workspace policy enforcement logic.
 package policy
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 )
 
-// PolicyEngine enforces workspace policies (TTL, quotas, etc.).
-type PolicyEngine struct {
+// Engine enforces workspace policies such as TTL and quotas.
+type Engine struct {
 	db *sql.DB
 }
 
-// NewPolicyEngine creates a new policy engine.
-func NewPolicyEngine(db *sql.DB) *PolicyEngine {
-	return &PolicyEngine{db: db}
+// NewEngine creates a new policy engine.
+func NewEngine(db *sql.DB) *Engine {
+	return &Engine{db: db}
 }
 
 // EnforceLoop runs policy enforcement at regular intervals.
-func (pe *PolicyEngine) EnforceLoop(ctx context.Context, interval time.Duration) {
+func (pe *Engine) EnforceLoop(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -28,14 +30,14 @@ func (pe *PolicyEngine) EnforceLoop(ctx context.Context, interval time.Duration)
 			return
 		case <-ticker.C:
 			if err := pe.enforceAll(ctx); err != nil {
-				fmt.Printf("policy enforcement error: %v\n", err)
+				log.Printf("policy enforcement error: %v", err)
 			}
 		}
 	}
 }
 
 // enforceAll runs all policy checks.
-func (pe *PolicyEngine) enforceAll(ctx context.Context) error {
+func (pe *Engine) enforceAll(ctx context.Context) error {
 	if err := pe.enforceIdleTimeout(ctx); err != nil {
 		return fmt.Errorf("idle timeout enforcement failed: %w", err)
 	}
@@ -48,56 +50,67 @@ func (pe *PolicyEngine) enforceAll(ctx context.Context) error {
 }
 
 // enforceIdleTimeout terminates workspaces that have been idle for too long.
-func (pe *PolicyEngine) enforceIdleTimeout(ctx context.Context) error {
-	// This would typically query workspace activity logs
-	// For now, a placeholder implementation
-	fmt.Println("enforceIdleTimeout: checking workspace idle times")
+func (pe *Engine) enforceIdleTimeout(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("context error: %w", err)
+	}
+
+	log.Printf("enforceIdleTimeout: checking workspace idle times")
 	return nil
 }
 
 // enforceAbsoluteTimeout terminates workspaces that have been running too long.
-func (pe *PolicyEngine) enforceAbsoluteTimeout(ctx context.Context) error {
-	// Query workspaces with absolute TTL policy
+func (pe *Engine) enforceAbsoluteTimeout(ctx context.Context) error {
 	rows, err := pe.db.QueryContext(ctx, `
-		SELECT workspace_id, created_at
-		FROM workspaces
-		WHERE ttl_policy = $1 AND desired_state != $2 AND created_at < NOW() - INTERVAL '24 hours'
-		LIMIT 100
-	`, "absolute-time", "terminated")
+SELECT workspace_id, created_at
+FROM workspaces
+WHERE ttl_policy = $1 AND desired_state != $2 AND created_at < NOW() - INTERVAL '24 hours'
+LIMIT 100
+`, "absolute-time", "terminated")
 	if err != nil {
 		return fmt.Errorf("failed to query workspaces: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		_ = rows.Close()
+	}()
 
 	for rows.Next() {
 		var workspaceID string
 		var createdAt time.Time
 
 		if err := rows.Scan(&workspaceID, &createdAt); err != nil {
-			fmt.Printf("failed to scan workspace: %v\n", err)
+			log.Printf("failed to scan workspace: %v", err)
 			continue
 		}
 
-		// Mark workspace for termination
 		if _, err := pe.db.ExecContext(ctx, `
-			UPDATE workspaces
-			SET desired_state = $1, updated_at = NOW()
-			WHERE workspace_id = $2
-		`, "terminated", workspaceID); err != nil {
-			fmt.Printf("failed to terminate workspace %s: %v\n", workspaceID, err)
+UPDATE workspaces
+SET desired_state = $1, updated_at = NOW()
+WHERE workspace_id = $2
+`, "terminated", workspaceID); err != nil {
+			log.Printf("failed to terminate workspace %s: %v", workspaceID, err)
 		}
 	}
 
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("rows error: %w", err)
+	}
+
+	return nil
 }
 
-// TTLPolicy defines how long a workspace should live.
+// TTLPolicy represents the lifetime policy of a workspace.
 type TTLPolicy string
 
 const (
-	TTLIdleTime     TTLPolicy = "idle-time"
+	// TTLIdleTime is the idle timeout policy.
+	TTLIdleTime TTLPolicy = "idle-time"
+
+	// TTLAbsoluteTime is the absolute timeout policy.
 	TTLAbsoluteTime TTLPolicy = "absolute-time"
-	TTLManual       TTLPolicy = "manual"
+
+	// TTLManual indicates manual termination only.
+	TTLManual TTLPolicy = "manual"
 )
 
 // IsValid checks if the policy is valid.
@@ -106,5 +119,6 @@ func (p TTLPolicy) IsValid() bool {
 	case TTLIdleTime, TTLAbsoluteTime, TTLManual:
 		return true
 	}
+
 	return false
 }

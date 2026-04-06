@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -17,19 +18,19 @@ func NewScheduler(registry *Registry) *Scheduler {
 }
 
 // Schedule finds an appropriate runner for a workspace and assigns it.
-func (s *Scheduler) Schedule(ctx context.Context, workspaceID string, constraints ScheduleConstraints) (*Runner, error) {
-	// Get all online runners
+func (s *Scheduler) Schedule(ctx context.Context, _ string, constraints ScheduleConstraints) (*Runner, error) {
+	// Get all online runners.
 	runners, err := s.registry.ListRunners(ctx, "online")
 	if err != nil {
 		return nil, fmt.Errorf("failed to list runners: %w", err)
 	}
 
 	if len(runners) == 0 {
-		return nil, fmt.Errorf("no runners available")
+		return nil, ErrNoRunnersAvailable
 	}
 
-	// Filter runners by constraints and capacity
 	var candidates []*Runner
+
 	for _, runner := range runners {
 		if !runner.HasCapacity() {
 			continue
@@ -47,10 +48,9 @@ func (s *Scheduler) Schedule(ctx context.Context, workspaceID string, constraint
 	}
 
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("no suitable runners found")
+		return nil, ErrNoSuitableRunnersFound
 	}
 
-	// Simple round-robin: select the runner with the lowest current count
 	best := candidates[0]
 	for _, candidate := range candidates[1:] {
 		if candidate.CurrentCount < best.CurrentCount {
@@ -72,10 +72,8 @@ func (s *Scheduler) matchesConstraints(runner *Runner, constraints ScheduleConst
 	}
 
 	if len(constraints.RequiredFeatures) > 0 && runner.ContainerRuntime != nil {
-		// This is a simplified check; in production, match against runner capabilities
 		for _, feature := range constraints.RequiredFeatures {
 			if feature == "gpu" && *runner.ContainerRuntime == "docker" {
-				// Example: assume docker runners can handle GPU
 				continue
 			}
 		}
@@ -90,6 +88,14 @@ type ScheduleConstraints struct {
 	MinCostTier      string
 	RequiredFeatures []string
 }
+
+var (
+	// ErrNoRunnersAvailable is returned when no runners are online.
+	ErrNoRunnersAvailable = errors.New("no runners available")
+
+	// ErrNoSuitableRunnersFound is returned when no online runner satisfies the request constraints.
+	ErrNoSuitableRunnersFound = errors.New("no suitable runners found")
+)
 
 // DefaultScheduleConstraints returns default constraints.
 func DefaultScheduleConstraints() ScheduleConstraints {
