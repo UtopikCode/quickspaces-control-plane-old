@@ -10,8 +10,11 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -138,7 +141,7 @@ func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 	mux := http.NewServeMux()
 
 	// Swagger UI with pre-populated OAuth clientId
-	mux.Handle("GET /swagger/", corsMiddleware(httpSwagger.Handler(
+	mux.Handle("/swagger/", corsMiddleware(httpSwagger.Handler(
 		httpSwagger.URL("/swagger.json"),
 		httpSwagger.DocExpansion("list"),
 		httpSwagger.AfterScript(fmt.Sprintf(`
@@ -178,7 +181,7 @@ func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 			log.Printf("failed to write swagger response: %v", err)
 		}
 	})
-	mux.Handle("GET /swagger.json", corsMiddleware(swaggerHandler))
+	mux.Handle("/swagger.json", corsMiddleware(swaggerHandler))
 
 	// All other routes go through the API handler.
 	mux.Handle("/", apiHandler)
@@ -192,10 +195,23 @@ func loadSwaggerJSON() ([]byte, error) {
 	paths := []string{
 		"docs/swagger.json",
 		"./docs/swagger.json",
-		filepath.Join(os.Getenv("PWD"), "docs/swagger.json"),
 	}
 
-	// Skip git root discovery in CI and use common docs paths.
+	if cwd, err := os.Getwd(); err == nil {
+		paths = append(paths, filepath.Join(cwd, "docs/swagger.json"))
+	}
+
+	if gomod, err := exec.Command("go", "env", "GOMOD").Output(); err == nil {
+		moduleRoot := filepath.Dir(strings.TrimSpace(string(gomod)))
+		paths = append(paths, filepath.Join(moduleRoot, "docs/swagger.json"))
+	}
+
+	if _, sourceFile, _, ok := runtime.Caller(0); ok {
+		sourceDir := filepath.Dir(sourceFile)
+		paths = append(paths,
+			filepath.Join(sourceDir, "../../docs/swagger.json"),
+		)
+	}
 
 	for _, path := range paths {
 		cleanPath := filepath.Clean(path)
