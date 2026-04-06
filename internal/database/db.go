@@ -1,10 +1,12 @@
+// Package database provides database connection helpers and access to migrations.
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 
-	_ "github.com/lib/pq"
+	_ "github.com/lib/pq" // register PostgreSQL driver
 )
 
 // Open opens a connection to the database.
@@ -17,7 +19,7 @@ func Open(dsn string) (*sql.DB, error) {
 	}
 
 	// Test the connection
-	if err := db.Ping(); err != nil {
+	if err := db.PingContext(context.Background()); err != nil {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 

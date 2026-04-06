@@ -10,7 +10,7 @@ import (
 	"github.com/google/go-github/v60/github"
 )
 
-// GitHubAppProvider extends GitHubProvider with GitHub App specific capabilities
+// GitHubAppProvider extends GitHubProvider with GitHub App specific capabilities.
 type GitHubAppProvider struct {
 	*GitHubProvider
 	appID         string
@@ -19,7 +19,9 @@ type GitHubAppProvider struct {
 }
 
 // NewGitHubAppProvider creates a new GitHub App provider.
-func NewGitHubAppProvider(appID, privateKeyStr, webhookSecret, clientID, clientSecret, redirectURL string) (*GitHubAppProvider, error) {
+func NewGitHubAppProvider(
+	appID, privateKeyStr, webhookSecret, clientID, clientSecret, redirectURL string,
+) (*GitHubAppProvider, error) {
 	pk, err := jwtv5.ParseRSAPrivateKeyFromPEM([]byte(privateKeyStr))
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse private key: %w", err)
@@ -43,7 +45,11 @@ func (gap *GitHubAppProvider) GenerateAppJWT() (string, error) {
 	}
 
 	token := jwtv5.NewWithClaims(jwtv5.SigningMethodRS256, claims)
-	return token.SignedString(gap.privateKey)
+	tokenStr, err := token.SignedString(gap.privateKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to sign GitHub App JWT: %w", err)
+	}
+	return tokenStr, nil
 }
 
 // GetInstallationToken retrieves an installation access token for a specific installation ID.
@@ -60,12 +66,14 @@ func (gap *GitHubAppProvider) GetInstallationToken(ctx context.Context, installa
 		return "", fmt.Errorf("failed to create installation token: %w", err)
 	}
 
+	if token == nil {
+		return "", fmt.Errorf("%w", ErrInstallationTokenEmpty)
+	}
+
 	return token.GetToken(), nil
 }
 
-// Note: GitHubAppProvider still implements RepoProvider by embedding GitHubProvider.
-// It uses OAuth for user login (identifying the user) and Installation Tokens for
-// performing actions on repositories.
+// AuthCodeURL returns the OAuth authorization URL for GitHub App user login.
 func (gap *GitHubAppProvider) AuthCodeURL(state string) string {
 	// For GitHub Apps, we use the same OAuth flow to identify the user,
 	// but we don't necessarily need the 'repo' scope anymore if we use installation tokens.

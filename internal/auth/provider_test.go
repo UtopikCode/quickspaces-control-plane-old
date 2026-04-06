@@ -111,7 +111,7 @@ func (m *mockProvider) AuthCodeURL(state string) string {
 	return "https://mock.provider/oauth?state=" + state
 }
 
-func (m *mockProvider) ExchangeCode(ctx context.Context, code string) (*UserIdentity, string, error) {
+func (m *mockProvider) ExchangeCode(_ context.Context, _ string) (*UserIdentity, string, error) {
 	return &UserIdentity{
 		Provider:       m.providerType,
 		ProviderUserID: "mock-user-123",
@@ -120,7 +120,7 @@ func (m *mockProvider) ExchangeCode(ctx context.Context, code string) (*UserIden
 	}, "mock-token", nil
 }
 
-func (m *mockProvider) GetUser(ctx context.Context, accessToken string) (*UserIdentity, error) {
+func (m *mockProvider) GetUser(_ context.Context, _ string) (*UserIdentity, error) {
 	return &UserIdentity{
 		Provider:       m.providerType,
 		ProviderUserID: "mock-user-123",
@@ -129,7 +129,7 @@ func (m *mockProvider) GetUser(ctx context.Context, accessToken string) (*UserId
 	}, nil
 }
 
-func (m *mockProvider) CheckRepositoryAccess(ctx context.Context, accessToken string, owner, repo string) (*RepositoryPermission, error) {
+func (m *mockProvider) CheckRepositoryAccess(_ context.Context, _ string, owner, repo string) (*RepositoryPermission, error) {
 	return &RepositoryPermission{
 		Owner: owner,
 		Name:  repo,

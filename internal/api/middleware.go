@@ -43,6 +43,8 @@ func SetProvider(r *http.Request, provider auth.RepoProvider) *http.Request {
 }
 
 // GetProvider retrieves a provider from context.
+//
+//nolint:ireturn
 func GetProvider(r *http.Request) auth.RepoProvider {
 	provider, ok := r.Context().Value(contextProvider).(auth.RepoProvider)
 	if !ok {
@@ -150,13 +152,13 @@ func NewInMemoryTokenStore() *InMemoryTokenStore {
 }
 
 // Store saves a token.
-func (ts *InMemoryTokenStore) Store(ctx context.Context, token *auth.SessionToken) error {
+func (ts *InMemoryTokenStore) Store(_ context.Context, token *auth.SessionToken) error {
 	ts.tokens[token.Token] = token
 	return nil
 }
 
 // Get retrieves a token.
-func (ts *InMemoryTokenStore) Get(ctx context.Context, tokenStr string) (*auth.SessionToken, error) {
+func (ts *InMemoryTokenStore) Get(_ context.Context, tokenStr string) (*auth.SessionToken, error) {
 	token, ok := ts.tokens[tokenStr]
 	if !ok {
 		return nil, auth.ErrInvalidToken
@@ -165,7 +167,7 @@ func (ts *InMemoryTokenStore) Get(ctx context.Context, tokenStr string) (*auth.S
 }
 
 // Delete removes a token.
-func (ts *InMemoryTokenStore) Delete(ctx context.Context, tokenStr string) error {
+func (ts *InMemoryTokenStore) Delete(_ context.Context, tokenStr string) error {
 	delete(ts.tokens, tokenStr)
 	return nil
 }

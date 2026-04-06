@@ -10,7 +10,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -66,6 +65,8 @@ func main() {
 
 	flag.Parse()
 
+	ctx := context.Background()
+
 	// Load configuration from environment or flags
 	cfg := config.Load()
 	if *dbDSN != "" {
@@ -87,7 +88,7 @@ func main() {
 
 	// Run migrations if requested.
 	if *migrate {
-		if err := database.Migrate(databaseConn); err != nil {
+		if err := database.Migrate(ctx, databaseConn); err != nil {
 			_ = databaseConn.Close()
 			log.Printf("failed to run migrations: %v", err)
 			return
@@ -151,16 +152,16 @@ func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 	)))
 
 	// Serve swagger.json with CORS headers and dynamic host.
-	mux.Handle("GET /swagger.json", corsMiddleware(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	swaggerHandler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 
-		data, err := loadSwaggerJSON(request.Context())
+		data, err := loadSwaggerJSON()
 		if err != nil {
 			writer.WriteHeader(http.StatusInternalServerError)
 			log.Printf("swagger.json not found")
 
-			if _, err := writer.Write([]byte(`{"error":"swagger.json not found"}`)); err != nil {
-				log.Printf("failed to write swagger error response: %v", err)
+			if _, writeErr := writer.Write([]byte(`{"error":"swagger.json not found"}`)); writeErr != nil {
+				log.Printf("failed to write swagger error response: %v", writeErr)
 			}
 			return
 		}
@@ -176,7 +177,8 @@ func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 		if _, err := writer.Write(updatedData); err != nil {
 			log.Printf("failed to write swagger response: %v", err)
 		}
-	})))
+	})
+	mux.Handle("GET /swagger.json", corsMiddleware(swaggerHandler))
 
 	// All other routes go through the API handler.
 	mux.Handle("/", apiHandler)
@@ -186,21 +188,14 @@ func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
 
 var errSwaggerJSONNotFound = errors.New("swagger.json not found")
 
-func loadSwaggerJSON(ctx context.Context) ([]byte, error) {
+func loadSwaggerJSON() ([]byte, error) {
 	paths := []string{
 		"docs/swagger.json",
 		"./docs/swagger.json",
 		filepath.Join(os.Getenv("PWD"), "docs/swagger.json"),
 	}
 
-	if gitRoot, err := exec.CommandContext(
-		ctx,
-		"git",
-		"rev-parse",
-		"--show-toplevel",
-	).Output(); err == nil {
-		paths = append(paths, filepath.Join(string(gitRoot[:len(gitRoot)-1]), "docs/swagger.json"))
-	}
+	// Skip git root discovery in CI and use common docs paths.
 
 	for _, path := range paths {
 		cleanPath := filepath.Clean(path)

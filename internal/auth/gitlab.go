@@ -52,13 +52,13 @@ func (gp *GitLabProvider) ExchangeCode(ctx context.Context, code string) (*UserI
 	// Exchange code for access token
 	accessToken, err := gp.exchangeCodeForToken(ctx, code)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %v", ErrCodeExchange, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrCodeExchange, err)
 	}
 
 	// Fetch user identity using the access token
 	identity, err := gp.GetUser(ctx, accessToken)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %v", ErrUserFetch, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrUserFetch, err)
 	}
 
 	return identity, accessToken, nil
@@ -74,7 +74,12 @@ func (gp *GitLabProvider) exchangeCodeForToken(ctx context.Context, code string)
 		"redirect_uri":  []string{gp.redirectURL},
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", gp.baseURL+"/oauth/token", bytes.NewBufferString(body.Encode()))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		gp.baseURL+"/oauth/token",
+		bytes.NewBufferString(body.Encode()),
+	)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %w", err)
 	}
@@ -86,13 +91,15 @@ func (gp *GitLabProvider) exchangeCodeForToken(ctx context.Context, code string)
 	if err != nil {
 		return "", fmt.Errorf("failed to exchange code: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	var result struct {
-		AccessToken string `json:"access_token"`
-		TokenType   string `json:"token_type"`
+		AccessToken string `json:"access_token"` //nolint:tagliatelle
+		TokenType   string `json:"token_type"`   //nolint:tagliatelle
 		Error       string `json:"error"`
-		ErrorDesc   string `json:"error_description"`
+		ErrorDesc   string `json:"error_description"` //nolint:tagliatelle
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
@@ -112,7 +119,7 @@ func (gp *GitLabProvider) exchangeCodeForToken(ctx context.Context, code string)
 
 // GetUser retrieves user identity from GitLab using an access token.
 func (gp *GitLabProvider) GetUser(ctx context.Context, accessToken string) (*UserIdentity, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", gp.baseURL+"/api/v4/user", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gp.baseURL+"/api/v4/user", nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -124,7 +131,9 @@ func (gp *GitLabProvider) GetUser(ctx context.Context, accessToken string) (*Use
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -136,7 +145,7 @@ func (gp *GitLabProvider) GetUser(ctx context.Context, accessToken string) (*Use
 		Username  string `json:"username"`
 		Email     string `json:"email"`
 		Name      string `json:"name"`
-		AvatarURL string `json:"avatar_url"`
+		AvatarURL string `json:"avatar_url"` //nolint:tagliatelle
 		Bio       string `json:"bio"`
 	}
 
@@ -158,11 +167,20 @@ func (gp *GitLabProvider) GetUser(ctx context.Context, accessToken string) (*Use
 // CheckRepositoryAccess checks if a user has permission to access a repository.
 // For GitLab, owner is the project path or ID, repo is typically not used separately.
 // The full project path is usually "owner/repo" or provided as a single ID.
-func (gp *GitLabProvider) CheckRepositoryAccess(ctx context.Context, accessToken string, owner, repo string) (*RepositoryPermission, error) {
+func (gp *GitLabProvider) CheckRepositoryAccess(
+	ctx context.Context,
+	accessToken string,
+	owner, repo string,
+) (*RepositoryPermission, error) {
 	// Build project path: "owner/repo"
 	projectPath := owner + "/" + repo
 
-	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v4/projects/%s", gp.baseURL, url.QueryEscape(projectPath)), nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		fmt.Sprintf("%s/api/v4/projects/%s", gp.baseURL, url.QueryEscape(projectPath)),
+		nil,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -172,9 +190,11 @@ func (gp *GitLabProvider) CheckRepositoryAccess(ctx context.Context, accessToken
 
 	resp, err := gp.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: failed to check access: %v", ErrRepositoryAccessCheck, err)
+		return nil, fmt.Errorf("%w: failed to check access: %w", ErrRepositoryAccessCheck, err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {
@@ -187,8 +207,8 @@ func (gp *GitLabProvider) CheckRepositoryAccess(ctx context.Context, accessToken
 	var projectData struct {
 		Permissions struct {
 			ProjectAccess struct {
-				Level int `json:"access_level"`
-			} `json:"project_access"`
+				Level int `json:"access_level"` //nolint:tagliatelle
+			} `json:"project_access"` //nolint:tagliatelle
 		} `json:"permissions"`
 	}
 

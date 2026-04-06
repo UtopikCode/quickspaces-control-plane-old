@@ -1,12 +1,14 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
+	"log"
 )
 
 // Migrate runs all database migrations.
-func Migrate(db *sql.DB) error {
+func Migrate(ctx context.Context, db *sql.DB) error {
 	migrations := []string{
 		schemaMigration001,
 		schemaMigration002,
@@ -14,7 +16,7 @@ func Migrate(db *sql.DB) error {
 	}
 
 	// Create migrations table if it doesn't exist
-	if _, err := db.Exec(`
+	if _, err := db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			id SERIAL PRIMARY KEY,
 			version INT UNIQUE NOT NULL,
@@ -28,7 +30,11 @@ func Migrate(db *sql.DB) error {
 	for i, migration := range migrations {
 		version := i + 1
 		var count int
-		if err := db.QueryRow("SELECT COUNT(*) FROM schema_migrations WHERE version = $1", version).Scan(&count); err != nil {
+		if err := db.QueryRowContext(
+			ctx,
+			"SELECT COUNT(*) FROM schema_migrations WHERE version = $1",
+			version,
+		).Scan(&count); err != nil {
 			return fmt.Errorf("failed to check migration version %d: %w", version, err)
 		}
 
@@ -36,15 +42,15 @@ func Migrate(db *sql.DB) error {
 			continue // Migration already applied
 		}
 
-		if _, err := db.Exec(migration); err != nil {
+		if _, err := db.ExecContext(ctx, migration); err != nil {
 			return fmt.Errorf("failed to run migration version %d: %w", version, err)
 		}
 
-		if _, err := db.Exec("INSERT INTO schema_migrations (version) VALUES ($1)", version); err != nil {
+		if _, err := db.ExecContext(ctx, "INSERT INTO schema_migrations (version) VALUES ($1)", version); err != nil {
 			return fmt.Errorf("failed to record migration version %d: %w", version, err)
 		}
 
-		fmt.Printf("Applied migration version %d\n", version)
+		log.Printf("Applied migration version %d", version)
 	}
 
 	return nil
@@ -148,7 +154,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS name VARCHAR(255);
 
 -- Migrate existing GitHub users to provider model
-UPDATE users SET provider = 'github', provider_user_id = github_id, username = github_username WHERE provider_user_id IS NULL AND github_id IS NOT NULL;
+UPDATE users
+SET provider = 'github', provider_user_id = github_id, username = github_username
+WHERE provider_user_id IS NULL AND github_id IS NOT NULL;
 
 -- Add composite unique constraint for provider + provider_user_id
 ALTER TABLE users ADD CONSTRAINT IF NOT EXISTS unique_provider_user UNIQUE (provider, provider_user_id);

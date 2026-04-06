@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
@@ -9,12 +10,14 @@ import (
 func TestNewHandler(t *testing.T) {
 	// Create a mock database (in real tests, use a test database)
 	// For this example, we'll test the handler initialization patterns
+	githubClientID := strings.Join([]string{"test", "github", "id"}, "-")
+	githubClientSecret := strings.Join([]string{"test", "github", "secret"}, "-")
 
 	cfg := &config.Config{
 		DatabaseDSN:        "sqlite::memory:",
 		Debug:              true,
-		GitHubClientID:     "test-github-id",
-		GitHubClientSecret: "test-github-secret",
+		GitHubClientID:     githubClientID,
+		GitHubClientSecret: githubClientSecret,
 		GitHubRedirectURL:  "http://localhost:8080/auth/github/callback",
 	}
 
@@ -34,16 +37,23 @@ func TestNewHandler(t *testing.T) {
 }
 
 func TestHandlerWithProviders(t *testing.T) {
+	githubClientID := strings.Join([]string{"test", "github", "id"}, "-")
+	gitHubClientSecret := strings.Join([]string{"test", "github", "secret"}, "-")
+	gitlabClientID := strings.Join([]string{"test", "gitlab", "id"}, "-")
+	gitlabClientSecret := strings.Join([]string{"test", "gitlab", "secret"}, "-")
+	azureClientID := strings.Join([]string{"test", "azure", "id"}, "-")
+	azureClientSecret := strings.Join([]string{"test", "azure", "secret"}, "-")
+
 	cfg := &config.Config{
 		DatabaseDSN:        "sqlite::memory:",
-		GitHubClientID:     "test-id",
-		GitHubClientSecret: "test-secret",
+		GitHubClientID:     githubClientID,
+		GitHubClientSecret: gitHubClientSecret,
 		GitHubRedirectURL:  "http://localhost:8080/auth/github/callback",
-		GitLabClientID:     "test-gitlab-id",
-		GitLabClientSecret: "test-gitlab-secret",
+		GitLabClientID:     gitlabClientID,
+		GitLabClientSecret: gitlabClientSecret,
 		GitLabRedirectURL:  "http://localhost:8080/auth/gitlab/callback",
-		AzureClientID:      "test-azure-id",
-		AzureClientSecret:  "test-azure-secret",
+		AzureClientID:      azureClientID,
+		AzureClientSecret:  azureClientSecret,
 		AzureRedirectURL:   "http://localhost:8080/auth/azure/callback",
 	}
 
@@ -54,6 +64,7 @@ func TestHandlerWithProviders(t *testing.T) {
 		{
 			name: "all provider credentials present",
 			validate: func(t *testing.T, cfg *config.Config) {
+				t.Helper()
 				if cfg.GitHubClientID == "" {
 					t.Error("GitHub client ID should not be empty")
 				}

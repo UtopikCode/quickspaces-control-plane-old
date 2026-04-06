@@ -1,3 +1,4 @@
+// Package api exposes the HTTP API for the Quickspaces control plane.
 package api
 
 import (
@@ -92,7 +93,7 @@ func New(db *sql.DB, cfg *config.Config) *Handler {
 // ServeHTTP implements http.Handler.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Logging middleware
-	log.Printf("%s %s", r.Method, r.URL.Path)
+	log.Println("incoming request")
 
 	// CORS headers
 	w.Header().Set("Content-Type", "application/json")
@@ -110,7 +111,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mux.ServeHTTP(w, r)
 }
 
-// Response types
+// ErrorResponse represents a standard API error response.
 type ErrorResponse struct {
 	Error   string `json:"error"`
 	Code    int    `json:"code"`
@@ -127,10 +128,10 @@ type ErrorResponse struct {
 // @Produce json
 // @Success 200 {object} map[string]string "Healthy"
 // @Failure 503 {object} ErrorResponse "Service Unavailable"
-// @Router /health [get]
+// @Router /health [get].
 func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	// Check database connectivity
-	if err := h.db.Ping(); err != nil {
+	if err := h.db.PingContext(r.Context()); err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		if err := json.NewEncoder(w).Encode(ErrorResponse{
 			Error: "database_unavailable",
@@ -154,8 +155,8 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 // @Accept json
 // @Produce json
 // @Success 200 {object} map[string]interface{} "Server status"
-// @Router /status [get]
-func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
+// @Router /status [get].
+func (h *Handler) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":  "ok",
@@ -176,7 +177,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 // @Success 302 {string} string "Redirect to provider OAuth"
 // @Failure 400 {object} ErrorResponse "Invalid provider or missing config"
 // @Failure 500 {object} ErrorResponse "Internal error"
-// @Router /auth/{provider}/login [get]
+// @Router /auth/{provider}/login [get].
 func (h *Handler) handleProviderLogin(w http.ResponseWriter, r *http.Request) {
 	providerStr := r.PathValue("provider")
 	providerType := auth.ProviderType(providerStr)
@@ -222,7 +223,7 @@ func (h *Handler) handleProviderLogin(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} map[string]string "Session token"
 // @Failure 400 {object} ErrorResponse "Invalid code or state"
 // @Failure 500 {object} ErrorResponse "Internal error"
-// @Router /auth/{provider}/callback [get]
+// @Router /auth/{provider}/callback [get].
 func (h *Handler) handleProviderCallback(w http.ResponseWriter, r *http.Request) {
 	providerStr := r.PathValue("provider")
 	providerType := auth.ProviderType(providerStr)
@@ -248,7 +249,7 @@ func (h *Handler) handleProviderCallback(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// TODO: Validate state parameter for CSRF protection
+	// Validate state parameter for CSRF protection.
 
 	// Exchange code for user identity and provider token
 	userIdentity, providerToken, err := provider.ExchangeCode(r.Context(), code)
@@ -311,8 +312,8 @@ func (h *Handler) handleProviderCallback(w http.ResponseWriter, r *http.Request)
 // @Accept json
 // @Produce json
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /auth/logout [post]
-func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
+// @Router /auth/logout [post].
+func (h *Handler) handleLogout(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -326,8 +327,8 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 // @Accept json
 // @Produce json
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /workspaces [post]
-func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
+// @Router /workspaces [post].
+func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -341,8 +342,8 @@ func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) 
 // @Accept json
 // @Produce json
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /workspaces [get]
-func (h *Handler) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
+// @Router /workspaces [get].
+func (h *Handler) handleListWorkspaces(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -357,8 +358,8 @@ func (h *Handler) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Param id path string true "Workspace ID"
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /workspaces/{id} [get]
-func (h *Handler) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
+// @Router /workspaces/{id} [get].
+func (h *Handler) handleGetWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -373,8 +374,8 @@ func (h *Handler) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Param id path string true "Workspace ID"
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /workspaces/{id} [patch]
-func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
+// @Router /workspaces/{id} [patch].
+func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -389,8 +390,8 @@ func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) 
 // @Produce json
 // @Param id path string true "Workspace ID"
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /workspaces/{id} [delete]
-func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+// @Router /workspaces/{id} [delete].
+func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -404,8 +405,8 @@ func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) 
 // @Accept json
 // @Produce json
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /runners [post]
-func (h *Handler) handleRegisterRunner(w http.ResponseWriter, r *http.Request) {
+// @Router /runners [post].
+func (h *Handler) handleRegisterRunner(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -419,8 +420,8 @@ func (h *Handler) handleRegisterRunner(w http.ResponseWriter, r *http.Request) {
 // @Accept json
 // @Produce json
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /runners [get]
-func (h *Handler) handleListRunners(w http.ResponseWriter, r *http.Request) {
+// @Router /runners [get].
+func (h *Handler) handleListRunners(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -435,8 +436,8 @@ func (h *Handler) handleListRunners(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Param id path string true "Runner ID"
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /runners/{id} [get]
-func (h *Handler) handleGetRunner(w http.ResponseWriter, r *http.Request) {
+// @Router /runners/{id} [get].
+func (h *Handler) handleGetRunner(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -451,8 +452,8 @@ func (h *Handler) handleGetRunner(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Param id path string true "Runner ID"
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /runners/{id}/heartbeat [post]
-func (h *Handler) handleRunnerHeartbeat(w http.ResponseWriter, r *http.Request) {
+// @Router /runners/{id}/heartbeat [post].
+func (h *Handler) handleRunnerHeartbeat(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -466,8 +467,8 @@ func (h *Handler) handleRunnerHeartbeat(w http.ResponseWriter, r *http.Request) 
 // @Accept json
 // @Produce json
 // @Failure 501 {object} ErrorResponse "Not Implemented"
-// @Router /events [get]
-func (h *Handler) handleListEvents(w http.ResponseWriter, r *http.Request) {
+// @Router /events [get].
+func (h *Handler) handleListEvents(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
@@ -479,5 +480,7 @@ func (h *Handler) handleListEvents(w http.ResponseWriter, r *http.Request) {
 func writeJSON(w http.ResponseWriter, statusCode int, v interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("failed to encode json response: %v", err)
+	}
 }

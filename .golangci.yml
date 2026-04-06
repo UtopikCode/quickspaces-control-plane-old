@@ -101,6 +101,9 @@ linters:
           - forbidigo
   disable:
     - depguard
+    - ireturn
+    - varnamelen
+    - wsl_v5
   settings:
     govet:
       enable:

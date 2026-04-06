@@ -3,6 +3,7 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"time"
 )
 
@@ -18,7 +19,7 @@ func NewTokenGenerator() *TokenGenerator {
 func (tg *TokenGenerator) Generate(length int) (string, error) {
 	b := make([]byte, length)
 	if _, err := rand.Read(b); err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to generate random token: %w", err)
 	}
 	return hex.EncodeToString(b), nil
 }

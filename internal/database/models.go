@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -85,12 +86,19 @@ type NullTime sql.NullTime
 
 // Scan implements sql.Scanner.
 func (nt *NullTime) Scan(value interface{}) error {
-	return (*sql.NullTime)(nt).Scan(value)
+	if err := (*sql.NullTime)(nt).Scan(value); err != nil {
+		return fmt.Errorf("failed to scan NullTime: %w", err)
+	}
+	return nil
 }
 
 // Value implements driver.Valuer.
 func (nt NullTime) Value() (driver.Value, error) {
-	return (sql.NullTime)(nt).Value()
+	value, err := (sql.NullTime)(nt).Value()
+	if err != nil {
+		return nil, fmt.Errorf("failed to value NullTime: %w", err)
+	}
+	return value, nil
 }
 
 // NullString is a nullable string.
@@ -98,10 +106,17 @@ type NullString sql.NullString
 
 // Scan implements sql.Scanner.
 func (ns *NullString) Scan(value interface{}) error {
-	return (*sql.NullString)(ns).Scan(value)
+	if err := (*sql.NullString)(ns).Scan(value); err != nil {
+		return fmt.Errorf("failed to scan NullString: %w", err)
+	}
+	return nil
 }
 
 // Value implements driver.Valuer.
 func (ns NullString) Value() (driver.Value, error) {
-	return (sql.NullString)(ns).Value()
+	value, err := (sql.NullString)(ns).Value()
+	if err != nil {
+		return nil, fmt.Errorf("failed to value NullString: %w", err)
+	}
+	return value, nil
 }

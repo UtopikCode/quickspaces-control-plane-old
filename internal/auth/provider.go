@@ -6,9 +6,12 @@ import "context"
 type ProviderType string
 
 const (
+	// ProviderGitHub is the GitHub provider type.
 	ProviderGitHub ProviderType = "github"
+	// ProviderGitLab is the GitLab provider type.
 	ProviderGitLab ProviderType = "gitlab"
-	ProviderAzure  ProviderType = "azure"
+	// ProviderAzure is the Azure DevOps provider type.
+	ProviderAzure ProviderType = "azure"
 )
 
 // UserIdentity represents a normalized user from any provider.
@@ -72,7 +75,7 @@ func NewManager(providers map[ProviderType]RepoProvider) *Manager {
 }
 
 // GetProvider returns the provider for the given type, or an error if not found.
-func (m *Manager) GetProvider(providerType ProviderType) (RepoProvider, error) {
+func (m *Manager) GetProvider(providerType ProviderType) (RepoProvider, error) { //nolint:ireturn
 	if provider, ok := m.providers[providerType]; ok {
 		return provider, nil
 	}
@@ -84,7 +87,7 @@ func (m *Manager) GetProvider(providerType ProviderType) (RepoProvider, error) {
 }
 
 // DefaultProvider returns the default provider (GitHub for backward compatibility).
-func (m *Manager) DefaultProvider() RepoProvider {
+func (m *Manager) DefaultProvider() RepoProvider { //nolint:ireturn
 	provider, _ := m.GetProvider(ProviderGitHub)
 	return provider
 }

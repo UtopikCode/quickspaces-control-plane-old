@@ -5,15 +5,23 @@ import (
 	"fmt"
 )
 
+// ErrInvalidTransition is returned when a requested state transition is not allowed.
 var ErrInvalidTransition = errors.New("invalid state transition")
 
 // WorkspaceState represents the desired state of a workspace.
+// It is used to determine allowed state transitions for workspaces.
+//
+//nolint:revive
 type WorkspaceState string
 
 const (
-	StateRunning    WorkspaceState = "running"
-	StatePaused     WorkspaceState = "paused"
-	StateStopped    WorkspaceState = "stopped"
+	// StateRunning means the workspace is currently running.
+	StateRunning WorkspaceState = "running"
+	// StatePaused means the workspace is paused.
+	StatePaused WorkspaceState = "paused"
+	// StateStopped means the workspace is stopped.
+	StateStopped WorkspaceState = "stopped"
+	// StateTerminated means the workspace is terminated.
 	StateTerminated WorkspaceState = "terminated"
 )
 
@@ -61,14 +69,17 @@ func ValidateTransition(from, to WorkspaceState) error {
 // ActualState represents the observed state of a workspace (as reported by runner).
 type ActualState string
 
+// ActualState values represent the observed workspace state reported by the runner.
 const (
+	// ActualInitializing means the workspace is starting.
 	ActualInitializing ActualState = "initializing"
-	ActualRunning      ActualState = "running"
-	ActualPaused       ActualState = "paused"
-	ActualStopping     ActualState = "stopping"
-	ActualStopped      ActualState = "stopped"
-	ActualError        ActualState = "error"
-	ActualUnknown      ActualState = "unknown"
+	// ActualRunning means the workspace is currently running.
+	ActualRunning  ActualState = "running"
+	ActualPaused   ActualState = "paused"
+	ActualStopping ActualState = "stopping"
+	ActualStopped  ActualState = "stopped"
+	ActualError    ActualState = "error"
+	ActualUnknown  ActualState = "unknown"
 )
 
 // IsValid checks if the state is valid.

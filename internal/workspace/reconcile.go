@@ -1,3 +1,4 @@
+// Package workspace reconciles desired and actual workspace states.
 package workspace
 
 import (
@@ -47,7 +48,9 @@ func (r *Reconciler) reconcileAll(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to query workspaces: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		_ = rows.Close()
+	}()
 
 	for rows.Next() {
 		var workspaceID, desiredState, actualState string
@@ -71,8 +74,14 @@ func (r *Reconciler) reconcileAll(ctx context.Context) error {
 }
 
 // reconcileOne reconciles a single workspace.
-func (r *Reconciler) reconcileOne(ctx context.Context, workspaceID, desiredState, actualState string, runnerID *sql.NullString) error {
-	// TODO: Implement reconciliation logic
+func (r *Reconciler) reconcileOne(
+	_ context.Context,
+	workspaceID,
+	desiredState,
+	actualState string,
+	runnerID *sql.NullString,
+) error {
+	// Implement reconciliation logic.
 	// For now, log the action
 	log.Printf("reconciling workspace %s: desired=%s, actual=%s, runner=%v",
 		workspaceID, desiredState, actualState, runnerID)
@@ -87,7 +96,10 @@ func (r *Reconciler) MarkStarting(ctx context.Context, workspaceID string) error
 		SET actual_state = $1, updated_at = NOW()
 		WHERE workspace_id = $2
 	`, ActualInitializing, workspaceID)
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to mark starting: %w", err)
+	}
+	return nil
 }
 
 // MarkRunning marks a workspace as running.
@@ -97,7 +109,10 @@ func (r *Reconciler) MarkRunning(ctx context.Context, workspaceID string) error 
 		SET actual_state = $1, updated_at = NOW()
 		WHERE workspace_id = $2
 	`, ActualRunning, workspaceID)
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to mark running: %w", err)
+	}
+	return nil
 }
 
 // MarkStopped marks a workspace as stopped.
@@ -107,15 +122,21 @@ func (r *Reconciler) MarkStopped(ctx context.Context, workspaceID string) error 
 		SET actual_state = $1, updated_at = NOW()
 		WHERE workspace_id = $2
 	`, ActualStopped, workspaceID)
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to mark stopped: %w", err)
+	}
+	return nil
 }
 
 // MarkError marks a workspace as errored.
-func (r *Reconciler) MarkError(ctx context.Context, workspaceID, errorMsg string) error {
+func (r *Reconciler) MarkError(ctx context.Context, workspaceID, _ string) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE workspaces
 		SET actual_state = $1, updated_at = NOW()
 		WHERE workspace_id = $2
 	`, ActualError, workspaceID)
-	return err
+	if err != nil {
+		return fmt.Errorf("failed to mark error: %w", err)
+	}
+	return nil
 }

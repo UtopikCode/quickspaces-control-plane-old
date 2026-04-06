@@ -1,3 +1,4 @@
+// Package auth implements repository provider authentication and authorization.
 package auth
 
 import (
@@ -39,8 +40,12 @@ func (ap *AzureDevOpsProvider) Type() ProviderType {
 // See: https://docs.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate
 func (ap *AzureDevOpsProvider) AuthCodeURL(state string) string {
 	return fmt.Sprintf(
-		"https://app.vssps.visualstudio.com/oauth2/authorize?client_id=%s&response_type=Assertion&scope=%s&redirect_uri=%s&state=%s",
-		ap.clientID, url.QueryEscape("vso.code identity"), ap.redirectURL, state,
+		"https://app.vssps.visualstudio.com/oauth2/authorize?client_id=%s&response_type=Assertion&"+
+			"scope=%s&redirect_uri=%s&state=%s",
+		ap.clientID,
+		url.QueryEscape("vso.code identity"),
+		ap.redirectURL,
+		state,
 	)
 }
 
@@ -49,13 +54,13 @@ func (ap *AzureDevOpsProvider) ExchangeCode(ctx context.Context, code string) (*
 	// Exchange code for access token
 	accessToken, err := ap.exchangeCodeForToken(ctx, code)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %v", ErrCodeExchange, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrCodeExchange, err)
 	}
 
 	// Fetch user identity using the access token
 	identity, err := ap.GetUser(ctx, accessToken)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %v", ErrUserFetch, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrUserFetch, err)
 	}
 
 	return identity, accessToken, nil
@@ -70,7 +75,12 @@ func (ap *AzureDevOpsProvider) exchangeCodeForToken(ctx context.Context, code st
 		"grant_type":            []string{"urn:ietf:params:oauth:grant-type:jwt-bearer"},
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://app.vssps.visualstudio.com/oauth2/token", bytes.NewBufferString(body.Encode()))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"https://app.vssps.visualstudio.com/oauth2/token",
+		bytes.NewBufferString(body.Encode()),
+	)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %w", err)
 	}
@@ -87,9 +97,9 @@ func (ap *AzureDevOpsProvider) exchangeCodeForToken(ctx context.Context, code st
 	}()
 
 	var result struct {
-		AccessToken string `json:"access_token"`
+		AccessToken string `json:"access_token"` //nolint:tagliatelle
 		Error       string `json:"error"`
-		ErrorDesc   string `json:"error_description"`
+		ErrorDesc   string `json:"error_description"` //nolint:tagliatelle
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
@@ -109,7 +119,12 @@ func (ap *AzureDevOpsProvider) exchangeCodeForToken(ctx context.Context, code st
 
 // GetUser retrieves user identity from Azure DevOps using an access token.
 func (ap *AzureDevOpsProvider) GetUser(ctx context.Context, accessToken string) (*UserIdentity, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=1.0", nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		"https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=1.0",
+		nil,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -155,10 +170,18 @@ func (ap *AzureDevOpsProvider) GetUser(ctx context.Context, accessToken string) 
 
 // CheckRepositoryAccess checks if a user has permission to access a repository.
 // For Azure DevOps, owner is the organization, repo is the project/repo.
-func (ap *AzureDevOpsProvider) CheckRepositoryAccess(ctx context.Context, accessToken string, owner, repo string) (*RepositoryPermission, error) {
+func (ap *AzureDevOpsProvider) CheckRepositoryAccess(
+	ctx context.Context,
+	accessToken string,
+	owner, repo string,
+) (*RepositoryPermission, error) {
 	// Get repository information
-	req, err := http.NewRequestWithContext(ctx, "GET",
-		fmt.Sprintf("https://dev.azure.com/%s/_apis/git/repositories/%s?api-version=6.0", owner, repo), nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		fmt.Sprintf("https://dev.azure.com/%s/_apis/git/repositories/%s?api-version=6.0", owner, repo),
+		nil,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -170,7 +193,7 @@ func (ap *AzureDevOpsProvider) CheckRepositoryAccess(ctx context.Context, access
 
 	resp, err := ap.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: failed to check access: %v", ErrRepositoryAccessCheck, err)
+		return nil, fmt.Errorf("%w: failed to check access: %w", ErrRepositoryAccessCheck, err)
 	}
 	defer func() {
 		_ = resp.Body.Close()
