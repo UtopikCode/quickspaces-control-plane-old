@@ -22,7 +22,8 @@
     "customizations": {
         "vscode": {
             "extensions": [
-                "golang.go"
+                "golang.go",
+                "ms-vscode.live-server"
             ],
             "settings": {
                 "go.useLanguageServer": true,
