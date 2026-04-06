@@ -27,7 +27,9 @@ func TestMarkStateMethodsExecuteUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create sqlmock: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		_ = db.Close()
+	}()
 
 	r := NewReconciler(db)
 

@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"testing"
 	"time"
@@ -10,13 +11,15 @@ import (
 )
 
 func newMockRegistry(t *testing.T) (*Registry, sqlmock.Sqlmock, func()) {
+	t.Helper()
+
 	db, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatalf("failed to create sqlmock: %v", err)
 	}
 
 	return &Registry{db: db}, mock, func() {
-		db.Close()
+		_ = db.Close()
 	}
 }
 
@@ -30,7 +33,7 @@ func TestScheduleReturnsNoRunnersAvailable(t *testing.T) {
 
 	scheduler := NewScheduler(reg)
 	_, err := scheduler.Schedule(context.Background(), "workspace", ScheduleConstraints{})
-	if err != ErrNoRunnersAvailable {
+	if !errors.Is(err, ErrNoRunnersAvailable) {
 		t.Fatalf("expected ErrNoRunnersAvailable, got %v", err)
 	}
 }

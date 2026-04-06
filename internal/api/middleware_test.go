@@ -19,7 +19,7 @@ func TestProviderMiddlewareAndContextHelpers(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "http://example.com", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com", nil)
 	w := httptest.NewRecorder()
 
 	ProviderMiddleware(pm)(next).ServeHTTP(w, req)
@@ -34,7 +34,7 @@ func TestAuthMiddlewareRejectsMissingAuthorization(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "http://example.com", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com", nil)
 	w := httptest.NewRecorder()
 
 	AuthMiddleware(ts)(next).ServeHTTP(w, req)
@@ -60,7 +60,7 @@ func TestAuthMiddlewareAcceptsValidToken(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "http://example.com", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
 

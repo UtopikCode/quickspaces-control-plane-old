@@ -19,6 +19,7 @@ help:
 install-tools:
 	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 	go install github.com/swaggo/swag/cmd/swag@latest
+	go install golang.org/x/tools/cmd/goimports@latest
 
 run:
 	go run ./cmd/control-plane -addr :8080 -migrate
@@ -49,7 +50,7 @@ lint:
 fmt:
 	go fmt ./...
 	go mod tidy
-	goimports -w .
+	go run golang.org/x/tools/cmd/goimports@latest -w .
 
 clean:
 	rm -f ./bin/control-plane coverage.out coverage.html

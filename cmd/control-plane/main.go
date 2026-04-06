@@ -10,11 +10,9 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"syscall"
 	"time"
 
@@ -199,11 +197,9 @@ func loadSwaggerJSON() ([]byte, error) {
 
 	if cwd, err := os.Getwd(); err == nil {
 		paths = append(paths, filepath.Join(cwd, "docs/swagger.json"))
-	}
-
-	if gomod, err := exec.Command("go", "env", "GOMOD").Output(); err == nil {
-		moduleRoot := filepath.Dir(strings.TrimSpace(string(gomod)))
-		paths = append(paths, filepath.Join(moduleRoot, "docs/swagger.json"))
+		if moduleRoot := findModuleRoot(cwd); moduleRoot != "" {
+			paths = append(paths, filepath.Join(moduleRoot, "docs/swagger.json"))
+		}
 	}
 
 	if _, sourceFile, _, ok := runtime.Caller(0); ok {
@@ -226,6 +222,19 @@ func loadSwaggerJSON() ([]byte, error) {
 	}
 
 	return nil, errSwaggerJSONNotFound
+}
+
+func findModuleRoot(dir string) string {
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
 
 func updateSwaggerSpec(data []byte, request *http.Request) ([]byte, error) {

@@ -13,7 +13,9 @@ func TestMigrateAppliesMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create sqlmock: %v", err)
 	}
-	defer db.Close()
+	defer func() {
+		_ = db.Close()
+	}()
 
 	mock.ExpectExec(regexp.QuoteMeta(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -28,13 +30,14 @@ func TestMigrateAppliesMigrations(t *testing.T) {
 			WithArgs(version).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 
-		if version == 1 {
+		switch version {
+		case 1:
 			mock.ExpectExec(regexp.QuoteMeta(schemaMigration001)).
 				WillReturnResult(sqlmock.NewResult(1, 1))
-		} else if version == 2 {
+		case 2:
 			mock.ExpectExec(regexp.QuoteMeta(schemaMigration002)).
 				WillReturnResult(sqlmock.NewResult(1, 1))
-		} else {
+		default:
 			mock.ExpectExec(regexp.QuoteMeta(schemaMigration003)).
 				WillReturnResult(sqlmock.NewResult(1, 1))
 		}
