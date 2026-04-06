@@ -1,8 +1,11 @@
 package workspace
 
 import (
+	"errors"
 	"fmt"
 )
+
+var ErrInvalidTransition = errors.New("invalid state transition")
 
 // WorkspaceState represents the desired state of a workspace.
 type WorkspaceState string
@@ -52,7 +55,7 @@ func ValidateTransition(from, to WorkspaceState) error {
 		}
 	}
 
-	return fmt.Errorf("invalid transition from %s to %s", from, to)
+	return fmt.Errorf("%w: from %s to %s", ErrInvalidTransition, from, to)
 }
 
 // ActualState represents the observed state of a workspace (as reported by runner).

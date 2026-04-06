@@ -100,11 +100,11 @@ func (gp *GitLabProvider) exchangeCodeForToken(ctx context.Context, code string)
 	}
 
 	if result.Error != "" {
-		return "", fmt.Errorf("gitlab error: %s (%s)", result.Error, result.ErrorDesc)
+		return "", fmt.Errorf("%w: %s (%s)", ErrGitLabError, result.Error, result.ErrorDesc)
 	}
 
 	if result.AccessToken == "" {
-		return "", fmt.Errorf("no access token in response")
+		return "", ErrNoAccessToken
 	}
 
 	return result.AccessToken, nil
@@ -128,7 +128,7 @@ func (gp *GitLabProvider) GetUser(ctx context.Context, accessToken string) (*Use
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("gitlab API error: status %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("%w: status %d: %s", ErrGitLabAPIError, resp.StatusCode, string(body))
 	}
 
 	var user struct {

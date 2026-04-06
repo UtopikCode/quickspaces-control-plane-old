@@ -94,11 +94,11 @@ func (gp *GitHubProvider) exchangeCodeForToken(ctx context.Context, code string)
 	}
 
 	if result.Error != "" {
-		return "", fmt.Errorf("github error: %s (%s)", result.Error, result.ErrorDesc)
+		return "", fmt.Errorf("%w: %s (%s)", ErrGitHubError, result.Error, result.ErrorDesc)
 	}
 
 	if result.AccessToken == "" {
-		return "", fmt.Errorf("no access token in response")
+		return "", ErrNoAccessToken
 	}
 
 	return result.AccessToken, nil
@@ -122,7 +122,7 @@ func (gp *GitHubProvider) GetUser(ctx context.Context, accessToken string) (*Use
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("github API error: status %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("%w: status %d: %s", ErrGitHubAPIError, resp.StatusCode, string(body))
 	}
 
 	var user struct {

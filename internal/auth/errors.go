@@ -10,4 +10,12 @@ var (
 	ErrUserFetch             = errors.New("failed to fetch user information")
 	ErrRepositoryAccessCheck = errors.New("failed to check repository access")
 	ErrUnauthorized          = errors.New("unauthorized")
+
+	ErrNoAccessToken       = errors.New("no access token in response")
+	ErrGitHubError         = errors.New("github error")
+	ErrGitHubAPIError      = errors.New("github API error")
+	ErrGitLabError         = errors.New("gitlab error")
+	ErrGitLabAPIError      = errors.New("gitlab API error")
+	ErrAzureDevOpsError    = errors.New("azure devops error")
+	ErrAzureDevOpsAPIError = errors.New("azure devops API error")
 )
