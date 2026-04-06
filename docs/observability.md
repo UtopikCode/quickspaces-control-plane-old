@@ -2,6 +2,8 @@
 
 The control plane emits structured events, metrics, and logs for operational visibility and debugging.
 
+See [README.md](../README.md) for an overview of the system.
+
 ---
 
 ## Events

@@ -1,3 +1,7 @@
+# Secrets & Environment
+.env
+.env.local
+
 # Build outputs
 dist/
 build/
@@ -6,10 +10,12 @@ build/
 *.so
 *.exe
 *.dll
+control-plane
+bin/control-plane
 
 # Go
 /bin/
-go.sum
+__debug_bin*
 
 # Python
 __pycache__/
@@ -39,6 +45,8 @@ Cargo.lock
 
 # Test coverage
 coverage/
+coverage.out
+coverage.html
 *.coverprofile
 .coverage
 htmlcov/

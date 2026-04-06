@@ -2,6 +2,8 @@
 
 The Quickspaces control plane uses **GitHub as the source of truth** for all authorization decisions. No ACLs or permissions are stored in the control plane itself.
 
+See [README.md](../README.md) for an overview of the system.
+
 ---
 
 ## Principles

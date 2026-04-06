@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  devcontainer:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    image: quickspaces-devcontainer
+    container_name: quickspaces-devcontainer
+    volumes:
+      - ..:/workspaces/quickspaces-control-plane
+      - /var/run/docker.sock:/var/run/docker.sock
+    working_dir: /workspaces/quickspaces-control-plane
+    environment:
+      DATABASE_DSN: postgres://quickspaces:quickspaces@postgres:5432/quickspaces?sslmode=disable
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - quickspaces
+    command: sleep infinity
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: quickspaces-postgres
+    environment:
+      POSTGRES_USER: quickspaces
+      POSTGRES_PASSWORD: quickspaces
+      POSTGRES_DB: quickspaces
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - quickspaces
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quickspaces"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-adminer:
+    image: adminer:latest
+    container_name: quickspaces-adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - quickspaces
+
+volumes:
+  postgres_data:
+
+networks:
+  quickspaces:
+    driver: bridge

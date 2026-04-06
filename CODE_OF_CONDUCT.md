@@ -4,6 +4,8 @@
 
 We are committed to providing a welcoming and inspiring community for all. Quickspaces is dedicated to fostering an open, safe, and harassment-free community.
 
+See [README.md](README.md) for an overview of the system.
+
 ---
 
 ## Our Standards

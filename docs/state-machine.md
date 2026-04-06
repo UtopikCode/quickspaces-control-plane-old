@@ -2,6 +2,8 @@
 
 Workspaces transition through well-defined states, managed by the control plane and reported by runners.
 
+See [README.md](../README.md) for an overview of the system.
+
 ---
 
 ## State Diagram

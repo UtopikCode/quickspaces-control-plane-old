@@ -1,0 +1,331 @@
+basePath: /api/v1
+definitions:
+  api.ErrorResponse:
+    properties:
+      code:
+        type: integer
+      error:
+        type: string
+      message:
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact:
+    name: API Support
+  description: REST API for Quickspaces control plane - manages workspaces and runners
+  license:
+    name: Apache 2.0
+  termsOfService: http://swagger.io/terms/
+  title: Quickspaces Control Plane API
+  version: "1.0"
+paths:
+  /auth/{provider}/callback:
+    get:
+      consumes:
+      - application/json
+      description: Handle OAuth callback from a provider
+      parameters:
+      - description: 'Provider type: github, gitlab, or azure'
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: Authorization code from provider
+        in: query
+        name: code
+        required: true
+        type: string
+      - description: State parameter for CSRF validation
+        in: query
+        name: state
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Session token
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid code or state
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: OAuth callback for any provider
+      tags:
+      - Authentication
+  /auth/{provider}/login:
+    get:
+      consumes:
+      - application/json
+      description: Initiate OAuth login flow for a supported provider (github, gitlab,
+        azure)
+      parameters:
+      - description: 'Provider type: github, gitlab, or azure'
+        in: path
+        name: provider
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "302":
+          description: Redirect to provider OAuth
+          schema:
+            type: string
+        "400":
+          description: Invalid provider or missing config
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: OAuth login for any provider
+      tags:
+      - Authentication
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Logout current user
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Logout
+      tags:
+      - Authentication
+  /events:
+    get:
+      consumes:
+      - application/json
+      description: List all events and audit logs
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: List events
+      tags:
+      - Events
+  /health:
+    get:
+      consumes:
+      - application/json
+      description: Get health status of the service and database connectivity
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Healthy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Health check
+      tags:
+      - Health
+  /runners:
+    get:
+      consumes:
+      - application/json
+      description: List all registered runners
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: List runners
+      tags:
+      - Runners
+    post:
+      consumes:
+      - application/json
+      description: Register a new runner
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Register runner
+      tags:
+      - Runners
+  /runners/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Get runner by ID
+      parameters:
+      - description: Runner ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Get runner
+      tags:
+      - Runners
+  /runners/{id}/heartbeat:
+    post:
+      consumes:
+      - application/json
+      description: Runner heartbeat/keep-alive
+      parameters:
+      - description: Runner ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Runner heartbeat
+      tags:
+      - Runners
+  /status:
+    get:
+      consumes:
+      - application/json
+      description: Get server status, version, and debug mode
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Server status
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get server status
+      tags:
+      - Health
+  /workspaces:
+    get:
+      consumes:
+      - application/json
+      description: List all workspaces
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: List workspaces
+      tags:
+      - Workspaces
+    post:
+      consumes:
+      - application/json
+      description: Create a new workspace
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Create workspace
+      tags:
+      - Workspaces
+  /workspaces/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Delete workspace by ID
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Delete workspace
+      tags:
+      - Workspaces
+    get:
+      consumes:
+      - application/json
+      description: Get workspace by ID
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Get workspace
+      tags:
+      - Workspaces
+    patch:
+      consumes:
+      - application/json
+      description: Update workspace by ID
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "501":
+          description: Not Implemented
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      summary: Update workspace
+      tags:
+      - Workspaces
+schemes:
+- http
+- https
+securityDefinitions:
+  OAuth2Implicit:
+    authorizationUrl: http://localhost:8080/api/v1/auth/github/login
+    description: GitHub OAuth2 authentication
+    flow: implicit
+    type: oauth2
+swagger: "2.0"

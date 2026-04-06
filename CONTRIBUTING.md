@@ -2,6 +2,8 @@
 
 Thank you for considering a contribution to the Quickspaces control plane! This document outlines how to get involved, what kinds of contributions are welcome, and our development process.
 
+See [README.md](README.md) for an overview of the system.
+
 ---
 
 ## Getting Started

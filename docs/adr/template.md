@@ -2,6 +2,8 @@
 
 Use this template for Architecture Decision Records. Save as `docs/adr/NNNN-title.md` where NNNN is the next number.
 
+See [README.md](../../README.md) for an overview of the system.
+
 ---
 
 # ADR-NNNN: Brief Decision Title
