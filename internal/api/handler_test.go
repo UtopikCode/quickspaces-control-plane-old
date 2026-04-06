@@ -1,9 +1,14 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/UtopikCode/quickspaces-control-plane/internal/auth"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
 )
 
@@ -84,3 +89,55 @@ func TestHandlerWithProviders(t *testing.T) {
 		})
 	}
 }
+
+func TestHandleAuthProviders(t *testing.T) {
+	cfg := &config.Config{}
+	handler := &Handler{
+		cfg: cfg,
+		providers: auth.NewManager(map[auth.ProviderType]auth.RepoProvider{
+			auth.ProviderGitHub: &authmockProvider{providerType: auth.ProviderGitHub},
+			auth.ProviderGitLab: &authmockProvider{providerType: auth.ProviderGitLab},
+		}),
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil)
+	w := httptest.NewRecorder()
+
+	handler.handleAuthProviders(w, req)
+
+	resp := w.Result()
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+
+	var providers []string
+	if err := json.NewDecoder(resp.Body).Decode(&providers); err != nil {
+		t.Fatalf("failed to decode response body: %v", err)
+	}
+
+	if len(providers) != 2 {
+		t.Fatalf("expected 2 providers, got %d", len(providers))
+	}
+	if providers[0] != "github" || providers[1] != "gitlab" {
+		t.Errorf("expected [github gitlab], got %v", providers)
+	}
+}
+
+// authmockProvider is a minimal provider implementation for handler tests.
+type authmockProvider struct {
+	providerType auth.ProviderType
+}
+
+func (m *authmockProvider) AuthCodeURL(state string) string { return "" }
+func (m *authmockProvider) ExchangeCode(_ context.Context, _ string) (*auth.UserIdentity, string, error) {
+	return nil, "", nil
+}
+func (m *authmockProvider) GetUser(_ context.Context, _ string) (*auth.UserIdentity, error) {
+	return nil, nil
+}
+func (m *authmockProvider) CheckRepositoryAccess(_ context.Context, _ string, _, _ string) (*auth.RepositoryPermission, error) {
+	return nil, nil
+}
+func (m *authmockProvider) Type() auth.ProviderType { return m.providerType }

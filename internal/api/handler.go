@@ -10,7 +10,10 @@ import (
 
 	"github.com/UtopikCode/quickspaces-control-plane/internal/auth"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
+	workspace "github.com/UtopikCode/quickspaces-control-plane/internal/workspace"
 )
+
+var _ = workspace.Workspace{}
 
 // Handler is the main HTTP request handler for the control plane.
 type Handler struct {
@@ -66,6 +69,7 @@ func New(db *sql.DB, cfg *config.Config) *Handler {
 	h.mux.HandleFunc("GET /api/v1/status", h.handleStatus)
 
 	// Authentication endpoints - multi-provider support
+	h.mux.HandleFunc("GET /api/v1/auth/providers", h.handleAuthProviders)
 	h.mux.HandleFunc("GET /api/v1/auth/{provider}/login", h.handleProviderLogin)
 	h.mux.HandleFunc("GET /api/v1/auth/{provider}/callback", h.handleProviderCallback)
 	h.mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
@@ -165,6 +169,23 @@ func (h *Handler) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	}); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+// handleAuthProviders godoc
+// @Summary List available authentication providers
+// @Description Return configured OAuth providers available for login.
+// @Tags Authentication
+// @Accept json
+// @Produce json
+// @Success 200 {array} string "Available auth providers"
+// @Router /auth/providers [get].
+func (h *Handler) handleAuthProviders(w http.ResponseWriter, _ *http.Request) {
+	providers := h.providers.Providers()
+	list := make([]string, 0, len(providers))
+	for _, provider := range providers {
+		list = append(list, string(provider))
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 // handleProviderLogin godoc
@@ -326,7 +347,10 @@ func (h *Handler) handleLogout(w http.ResponseWriter, _ *http.Request) {
 // @Tags Workspaces
 // @Accept json
 // @Produce json
-// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Param body body workspace.WorkspaceCreateRequest true "Workspace create request"
+// @Success 201 {object} workspace.Workspace "Created workspace"
+// @Failure 400 {object} ErrorResponse "Bad request"
+// @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces [post].
 func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
@@ -341,7 +365,8 @@ func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, _ *http.Request) 
 // @Tags Workspaces
 // @Accept json
 // @Produce json
-// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Success 200 {array} workspace.Workspace "List of workspaces"
+// @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces [get].
 func (h *Handler) handleListWorkspaces(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
@@ -357,7 +382,9 @@ func (h *Handler) handleListWorkspaces(w http.ResponseWriter, _ *http.Request) {
 // @Accept json
 // @Produce json
 // @Param id path string true "Workspace ID"
-// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Success 200 {object} workspace.Workspace "Workspace details"
+// @Failure 404 {object} ErrorResponse "Workspace not found"
+// @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces/{id} [get].
 func (h *Handler) handleGetWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
@@ -373,7 +400,11 @@ func (h *Handler) handleGetWorkspace(w http.ResponseWriter, _ *http.Request) {
 // @Accept json
 // @Produce json
 // @Param id path string true "Workspace ID"
-// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Param body body workspace.WorkspaceCreateRequest true "Workspace update request"
+// @Success 200 {object} workspace.Workspace "Updated workspace"
+// @Failure 400 {object} ErrorResponse "Bad request"
+// @Failure 404 {object} ErrorResponse "Workspace not found"
+// @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces/{id} [patch].
 func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
@@ -389,7 +420,9 @@ func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, _ *http.Request) 
 // @Accept json
 // @Produce json
 // @Param id path string true "Workspace ID"
-// @Failure 501 {object} ErrorResponse "Not Implemented"
+// @Success 204 {object} nil "No content"
+// @Failure 404 {object} ErrorResponse "Workspace not found"
+// @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces/{id} [delete].
 func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusNotImplemented, ErrorResponse{

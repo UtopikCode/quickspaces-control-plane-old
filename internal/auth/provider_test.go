@@ -102,6 +102,22 @@ func TestManagerDefaultProviderEmpty(t *testing.T) {
 	}
 }
 
+func TestManagerProviders(t *testing.T) {
+	providers := map[ProviderType]RepoProvider{
+		ProviderGitHub: &mockProvider{providerType: ProviderGitHub},
+		ProviderAzure:  &mockProvider{providerType: ProviderAzure},
+	}
+	manager := NewManager(providers)
+
+	list := manager.Providers()
+	if len(list) != 2 {
+		t.Fatalf("expected 2 providers, got %d", len(list))
+	}
+	if list[0] != ProviderAzure || list[1] != ProviderGitHub {
+		t.Errorf("expected sorted providers [azure github], got %v", list)
+	}
+}
+
 // mockProvider is a mock implementation of RepoProvider for testing
 type mockProvider struct {
 	providerType ProviderType

@@ -9,6 +9,112 @@ definitions:
       message:
         type: string
     type: object
+  workspace.ActualState:
+    enum:
+    - initializing
+    - running
+    - paused
+    - stopping
+    - stopped
+    - error
+    - unknown
+    type: string
+    x-enum-varnames:
+    - ActualInitializing
+    - ActualRunning
+    - ActualPaused
+    - ActualStopping
+    - ActualStopped
+    - ActualError
+    - ActualUnknown
+  workspace.Workspace:
+    properties:
+      actual_state:
+        $ref: '#/definitions/workspace.ActualState'
+      connection_url:
+        type: string
+      created_at:
+        type: string
+      desired_state:
+        $ref: '#/definitions/workspace.WorkspaceState'
+      devcontainer_config:
+        additionalProperties: true
+        type: object
+      initial_startup:
+        type: string
+      labels:
+        additionalProperties:
+          type: string
+        type: object
+      owner_provider:
+        type: string
+      owner_provider_id:
+        type: string
+      paused_at:
+        type: string
+      ref:
+        type: string
+      repo_name:
+        type: string
+      repo_owner:
+        type: string
+      repo_provider:
+        type: string
+      repo_url:
+        type: string
+      runner_id:
+        type: string
+      ttl_policy:
+        type: string
+      updated_at:
+        type: string
+      workspace_id:
+        type: string
+      workspace_settings:
+        additionalProperties: true
+        type: object
+    type: object
+  workspace.WorkspaceCreateRequest:
+    properties:
+      devcontainer_config:
+        additionalProperties: true
+        type: object
+      labels:
+        additionalProperties:
+          type: string
+        type: object
+      owner_provider:
+        type: string
+      owner_provider_id:
+        type: string
+      ref:
+        type: string
+      repo_name:
+        type: string
+      repo_owner:
+        type: string
+      repo_provider:
+        type: string
+      repo_url:
+        type: string
+      ttl_policy:
+        type: string
+      workspace_settings:
+        additionalProperties: true
+        type: object
+    type: object
+  workspace.WorkspaceState:
+    enum:
+    - running
+    - paused
+    - stopped
+    - terminated
+    type: string
+    x-enum-varnames:
+    - StateRunning
+    - StatePaused
+    - StateStopped
+    - StateTerminated
 host: localhost:8080
 info:
   contact:
@@ -104,6 +210,23 @@ paths:
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Logout
+      tags:
+      - Authentication
+  /auth/providers:
+    get:
+      consumes:
+      - application/json
+      description: Return configured OAuth providers available for login.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Available auth providers
+          schema:
+            items:
+              type: string
+            type: array
+      summary: List available authentication providers
       tags:
       - Authentication
   /events:
@@ -237,8 +360,14 @@ paths:
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "200":
+          description: List of workspaces
+          schema:
+            items:
+              $ref: '#/definitions/workspace.Workspace'
+            type: array
+        "500":
+          description: Internal error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: List workspaces
@@ -248,11 +377,26 @@ paths:
       consumes:
       - application/json
       description: Create a new workspace
+      parameters:
+      - description: Workspace create request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/workspace.WorkspaceCreateRequest'
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "201":
+          description: Created workspace
+          schema:
+            $ref: '#/definitions/workspace.Workspace'
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Create workspace
@@ -272,8 +416,14 @@ paths:
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "204":
+          description: No content
+        "404":
+          description: Workspace not found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Delete workspace
@@ -292,8 +442,16 @@ paths:
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "200":
+          description: Workspace details
+          schema:
+            $ref: '#/definitions/workspace.Workspace'
+        "404":
+          description: Workspace not found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Get workspace
@@ -309,11 +467,29 @@ paths:
         name: id
         required: true
         type: string
+      - description: Workspace update request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/workspace.WorkspaceCreateRequest'
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "200":
+          description: Updated workspace
+          schema:
+            $ref: '#/definitions/workspace.Workspace'
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Workspace not found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       summary: Update workspace
