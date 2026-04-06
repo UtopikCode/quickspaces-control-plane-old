@@ -44,6 +44,32 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/providers": {
+            "get": {
+                "description": "Return configured OAuth providers available for login.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "List available authentication providers",
+                "responses": {
+                    "200": {
+                        "description": "Available auth providers",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/auth/{provider}/callback": {
             "get": {
                 "description": "Handle OAuth callback from a provider",
@@ -350,8 +376,17 @@ const docTemplate = `{
                 ],
                 "summary": "List workspaces",
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "200": {
+                        "description": "List of workspaces",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/workspace.Workspace"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -370,9 +405,32 @@ const docTemplate = `{
                     "Workspaces"
                 ],
                 "summary": "Create workspace",
+                "parameters": [
+                    {
+                        "description": "Workspace create request",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/workspace.WorkspaceCreateRequest"
+                        }
+                    }
+                ],
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "201": {
+                        "description": "Created workspace",
+                        "schema": {
+                            "$ref": "#/definitions/workspace.Workspace"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -403,8 +461,20 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "200": {
+                        "description": "Workspace details",
+                        "schema": {
+                            "$ref": "#/definitions/workspace.Workspace"
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -433,8 +503,17 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "204": {
+                        "description": "No content"
+                    },
+                    "404": {
+                        "description": "Workspace not found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -460,11 +539,38 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "Workspace update request",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/workspace.WorkspaceCreateRequest"
+                        }
                     }
                 ],
                 "responses": {
-                    "501": {
-                        "description": "Not Implemented",
+                    "200": {
+                        "description": "Updated workspace",
+                        "schema": {
+                            "$ref": "#/definitions/workspace.Workspace"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Workspace not found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -487,6 +593,155 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "workspace.ActualState": {
+            "type": "string",
+            "enum": [
+                "initializing",
+                "running",
+                "paused",
+                "stopping",
+                "stopped",
+                "error",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "ActualInitializing",
+                "ActualRunning",
+                "ActualPaused",
+                "ActualStopping",
+                "ActualStopped",
+                "ActualError",
+                "ActualUnknown"
+            ]
+        },
+        "workspace.Workspace": {
+            "type": "object",
+            "properties": {
+                "actual_state": {
+                    "$ref": "#/definitions/workspace.ActualState"
+                },
+                "connection_url": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "desired_state": {
+                    "$ref": "#/definitions/workspace.WorkspaceState"
+                },
+                "devcontainer_config": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "initial_startup": {
+                    "type": "string"
+                },
+                "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "owner_provider": {
+                    "type": "string"
+                },
+                "owner_provider_id": {
+                    "type": "string"
+                },
+                "paused_at": {
+                    "type": "string"
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "repo_name": {
+                    "type": "string"
+                },
+                "repo_owner": {
+                    "type": "string"
+                },
+                "repo_provider": {
+                    "type": "string"
+                },
+                "repo_url": {
+                    "type": "string"
+                },
+                "runner_id": {
+                    "type": "string"
+                },
+                "ttl_policy": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "workspace_id": {
+                    "type": "string"
+                },
+                "workspace_settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            }
+        },
+        "workspace.WorkspaceCreateRequest": {
+            "type": "object",
+            "properties": {
+                "devcontainer_config": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "owner_provider": {
+                    "type": "string"
+                },
+                "owner_provider_id": {
+                    "type": "string"
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "repo_name": {
+                    "type": "string"
+                },
+                "repo_owner": {
+                    "type": "string"
+                },
+                "repo_provider": {
+                    "type": "string"
+                },
+                "repo_url": {
+                    "type": "string"
+                },
+                "ttl_policy": {
+                    "type": "string"
+                },
+                "workspace_settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            }
+        },
+        "workspace.WorkspaceState": {
+            "type": "string",
+            "enum": [
+                "running",
+                "paused",
+                "stopped",
+                "terminated"
+            ],
+            "x-enum-varnames": [
+                "StateRunning",
+                "StatePaused",
+                "StateStopped",
+                "StateTerminated"
+            ]
         }
     },
     "securityDefinitions": {

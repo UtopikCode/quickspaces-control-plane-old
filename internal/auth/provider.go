@@ -1,6 +1,9 @@
 package auth
 
-import "context"
+import (
+	"context"
+	"sort"
+)
 
 // ProviderType identifies the OAuth provider.
 type ProviderType string
@@ -90,4 +93,16 @@ func (m *Manager) GetProvider(providerType ProviderType) (RepoProvider, error) {
 func (m *Manager) DefaultProvider() RepoProvider { //nolint:ireturn
 	provider, _ := m.GetProvider(ProviderGitHub)
 	return provider
+}
+
+// Providers returns the configured provider types in stable order.
+func (m *Manager) Providers() []ProviderType {
+	providerTypes := make([]ProviderType, 0, len(m.providers))
+	for providerType := range m.providers {
+		providerTypes = append(providerTypes, providerType)
+	}
+	sort.Slice(providerTypes, func(i, j int) bool {
+		return providerTypes[i] < providerTypes[j]
+	})
+	return providerTypes
 }
