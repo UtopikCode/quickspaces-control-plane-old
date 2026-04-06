@@ -82,7 +82,9 @@ func (ap *AzureDevOpsProvider) exchangeCodeForToken(ctx context.Context, code st
 	if err != nil {
 		return "", fmt.Errorf("failed to exchange code: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	var result struct {
 		AccessToken string `json:"access_token"`
@@ -120,7 +122,9 @@ func (ap *AzureDevOpsProvider) GetUser(ctx context.Context, accessToken string) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -168,7 +172,9 @@ func (ap *AzureDevOpsProvider) CheckRepositoryAccess(ctx context.Context, access
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to check access: %v", ErrRepositoryAccessCheck, err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {

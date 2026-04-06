@@ -132,15 +132,19 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	// Check database connectivity
 	if err := h.db.Ping(); err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(ErrorResponse{
+		if err := json.NewEncoder(w).Encode(ErrorResponse{
 			Error: "database_unavailable",
 			Code:  http.StatusServiceUnavailable,
-		})
+		}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 		return
 	}
 
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
+	if err := json.NewEncoder(w).Encode(map[string]string{"status": "healthy"}); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 // handleStatus godoc
@@ -153,11 +157,13 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 // @Router /status [get]
 func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":  "ok",
 		"version": "0.1.0",
 		"debug":   h.cfg.Debug,
-	})
+	}); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 // handleProviderLogin godoc

@@ -107,18 +107,26 @@ func TestLoad(t *testing.T) {
 			}
 			defer func() {
 				for key := range tt.envVars {
-					os.Unsetenv(key)
+					if err := os.Unsetenv(key); err != nil {
+						t.Fatalf("failed to unset env %s: %v", key, err)
+					}
 				}
 				for key, val := range oldEnv {
-					os.Setenv(key, val)
+					if err := os.Setenv(key, val); err != nil {
+						t.Fatalf("failed to restore env %s: %v", key, err)
+					}
 				}
 			}()
 
 			for key, val := range tt.envVars {
+				var err error
 				if val == "" {
-					os.Unsetenv(key)
+					err = os.Unsetenv(key)
 				} else {
-					os.Setenv(key, val)
+					err = os.Setenv(key, val)
+				}
+				if err != nil {
+					t.Fatalf("failed to set env %s: %v", key, err)
 				}
 			}
 
