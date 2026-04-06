@@ -1,4 +1,4 @@
-.PHONY: help build run test test-coverage lint fmt clean swagger install-tools
+.PHONY: help build run test test-api test-e2e test-coverage lint fmt clean swagger install-tools
 
 help:
 	@echo "Usage:"
@@ -6,6 +6,8 @@ help:
 	@echo "  make build         - Build binary"
 	@echo "  make run           - Run locally (requires postgres running via docker-compose)"
 	@echo "  make test          - Run tests"
+	@echo "  make test-api       - Run API package tests"
+	@echo "  make test-e2e       - Run API end-to-end tests"
 	@echo "  make test-verbose  - Run tests with verbose output"
 	@echo "  make test-race     - Run tests with race detector"
 	@echo "  make test-coverage - Run tests with coverage report"
@@ -27,10 +29,13 @@ build:
 test:
 	go test ./... -timeout 30s
 
-test-verbose:
-	go test ./... -v -timeout 30s
+test-api:
+	go test ./internal/api -timeout 30s
 
-test-race:
+test-e2e:
+	go test ./internal/api -run TestHandlerE2EHealthAndStatus -v -timeout 30s
+
+test-verbose:
 	go test ./... -v -race -timeout 30s
 
 test-coverage:

@@ -10,6 +10,9 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
     services:
       postgres:
         image: postgres:15-alpine
@@ -27,6 +30,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -35,15 +41,19 @@ jobs:
           cache: true
           cache-dependency-path: go.mod
 
-      - name: Run tests
-        run: go test ./... -v -race -timeout 30s
+      - name: Run tests and collect coverage
+        run: |
+          go test ./... -v -race -coverprofile=coverage.out -covermode=atomic -timeout 30s
         env:
           DATABASE_DSN: "postgres://postgres:postgres@localhost/quickspaces_test?sslmode=disable"
 
-      - name: Generate coverage report
-        run: go test ./... -v -race -coverprofile=coverage.out -covermode=atomic
-        env:
-          DATABASE_DSN: "postgres://postgres:postgres@localhost/quickspaces_test?sslmode=disable"
+      - name: Install govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
+
+      - name: Run vulnerability scan
+        run: govulncheck ./...
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v6
