@@ -1,7 +1,7 @@
 name: Pull Request
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types:
       - opened
@@ -17,11 +17,9 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout PR head
+      - name: Checkout code
         uses: actions/checkout@v6
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -45,11 +43,9 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout PR head
+      - name: Checkout code
         uses: actions/checkout@v6
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -95,11 +91,9 @@ jobs:
           - 5432:5432
 
     steps:
-      - name: Checkout PR head
+      - name: Checkout code
         uses: actions/checkout@v6
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -141,11 +135,9 @@ jobs:
       packages: write
 
     steps:
-      - name: Checkout PR head
+      - name: Checkout code
         uses: actions/checkout@v6
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 1
           persist-credentials: false
 
