@@ -8,9 +8,17 @@ on:
       - reopened
       - synchronize
       - ready_for_review
+  pull_request:
+    branches: [main]
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
 
 jobs:
   lint:
+    if: github.event_name == 'pull_request'
     name: Lint
     runs-on: ubuntu-latest
     permissions:
@@ -37,6 +45,7 @@ jobs:
           args: --timeout=5m
 
   fmt:
+    if: github.event_name == 'pull_request'
     name: Format Check
     runs-on: ubuntu-latest
     permissions:
@@ -71,6 +80,7 @@ jobs:
           git diff --exit-code go.mod go.sum || (echo "go.mod/go.sum not tidied" && exit 1)
 
   test:
+    if: github.event_name == 'pull_request'
     name: Test
     runs-on: ubuntu-latest
     permissions:
@@ -127,6 +137,7 @@ jobs:
           fail_ci_if_error: false
 
   build-pr-image:
+    if: github.event_name == 'pull_request_target'
     name: Build PR Docker image
     runs-on: ubuntu-latest
     needs: [lint, fmt, test]
