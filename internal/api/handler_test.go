@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -90,6 +91,8 @@ func TestHandlerWithProviders(t *testing.T) {
 	}
 }
 
+var errNotImplemented = errors.New("not implemented")
+
 func TestHandleAuthProviders(t *testing.T) {
 	cfg := &config.Config{}
 	handler := &Handler{
@@ -100,13 +103,15 @@ func TestHandleAuthProviders(t *testing.T) {
 		}),
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/auth/providers", nil)
 	w := httptest.NewRecorder()
 
 	handler.handleAuthProviders(w, req)
 
 	resp := w.Result()
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected status 200, got %d", resp.StatusCode)
@@ -130,14 +135,14 @@ type authmockProvider struct {
 	providerType auth.ProviderType
 }
 
-func (m *authmockProvider) AuthCodeURL(state string) string { return "" }
+func (m *authmockProvider) AuthCodeURL(_ string) string { return "" }
 func (m *authmockProvider) ExchangeCode(_ context.Context, _ string) (*auth.UserIdentity, string, error) {
-	return nil, "", nil
+	return nil, "", errNotImplemented
 }
 func (m *authmockProvider) GetUser(_ context.Context, _ string) (*auth.UserIdentity, error) {
-	return nil, nil
+	return nil, errNotImplemented
 }
 func (m *authmockProvider) CheckRepositoryAccess(_ context.Context, _ string, _, _ string) (*auth.RepositoryPermission, error) {
-	return nil, nil
+	return nil, errNotImplemented
 }
 func (m *authmockProvider) Type() auth.ProviderType { return m.providerType }
