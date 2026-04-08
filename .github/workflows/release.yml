@@ -12,11 +12,16 @@ jobs:
   release:
     name: Release Docker image
     runs-on: ubuntu-latest
-    if: ${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' }}
     permissions:
       contents: read
 
     steps:
+      - name: Fail if Docker credentials are missing
+        if: ${{ secrets.DOCKER_USERNAME == '' || secrets.DOCKER_PASSWORD == '' }}
+        run: |
+          echo 'DOCKER_USERNAME and DOCKER_PASSWORD secrets are required for the release workflow.'
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
