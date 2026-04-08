@@ -16,16 +16,6 @@ jobs:
       contents: read
 
     steps:
-      - name: Set Docker credentials environment
-        env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          if [ -z "$DOCKER_USERNAME" ] || [ -z "$DOCKER_PASSWORD" ]; then
-            echo 'DOCKER_USERNAME and DOCKER_PASSWORD secrets are required for the release workflow.'
-            exit 1
-          fi
-
       - name: Checkout code
         uses: actions/checkout@v6
         with:
