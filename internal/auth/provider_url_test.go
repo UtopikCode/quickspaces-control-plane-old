@@ -34,17 +34,6 @@ func TestGitLabProviderDefaultBaseURLAndAuthCodeURL(t *testing.T) {
 	}
 }
 
-func TestAzureDevOpsProviderAuthCodeURL(t *testing.T) {
-	provider := NewAzureDevOpsProvider("client-id", "client-secret", "http://localhost/callback")
-	if provider.Type() != ProviderAzure {
-		t.Fatalf("expected provider type azure, got %s", provider.Type())
-	}
-	url := provider.AuthCodeURL("state123")
-	if !strings.Contains(url, "app.vssps.visualstudio.com/oauth2/authorize") {
-		t.Fatalf("unexpected auth code url: %s", url)
-	}
-}
-
 func TestGitHubAppProviderInvalidPrivateKey(t *testing.T) {
 	_, err := NewGitHubAppProvider("123", "not-a-key", "secret", "client-id", "client-secret", "http://localhost/callback")
 	if err == nil {

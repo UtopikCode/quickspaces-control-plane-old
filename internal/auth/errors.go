@@ -17,7 +17,5 @@ var (
 	ErrGitHubAPIError         = errors.New("github API error")
 	ErrGitLabError            = errors.New("gitlab error")
 	ErrGitLabAPIError         = errors.New("gitlab API error")
-	ErrAzureDevOpsError       = errors.New("azure devops error")
-	ErrAzureDevOpsAPIError    = errors.New("azure devops API error")
 	ErrInstallationTokenEmpty = errors.New("installation token response was empty")
 )

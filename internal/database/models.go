@@ -9,10 +9,10 @@ import (
 )
 
 // User represents an authenticated user in the system.
-// Supports multiple repository providers (GitHub, GitLab, Azure DevOps).
+// Supports multiple repository providers (GitHub, GitLab).
 type User struct {
 	ID              int
-	Provider        string  // "github", "gitlab", "azure"
+	Provider        string  // "github", "gitlab"
 	ProviderUserID  string  // Provider-specific user ID
 	Username        string  // Human-readable username
 	Email           string  // Email address
@@ -46,9 +46,9 @@ type Runner struct {
 type Workspace struct {
 	ID                 int
 	WorkspaceID        string
-	OwnerProvider      string // "github", "gitlab", "azure"
+	OwnerProvider      string // "github", "gitlab"
 	OwnerProviderID    string // Provider-specific owner user ID (not username)
-	RepoProvider       string // "github", "gitlab", "azure"
+	RepoProvider       string // "github", "gitlab"
 	RepoOwner          string // Owner/org identifier on the provider
 	RepoName           string // Repository name on the provider
 	RepoURL            string // Full repository URL

@@ -86,7 +86,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Provider type: github, gitlab, or azure",
+                        "description": "Provider type: github or gitlab",
                         "name": "provider",
                         "in": "path",
                         "required": true
@@ -133,7 +133,7 @@ const docTemplate = `{
         },
         "/auth/{provider}/login": {
             "get": {
-                "description": "Initiate OAuth login flow for a supported provider (github, gitlab, azure)",
+                "description": "Initiate OAuth login flow for a supported provider (github, gitlab)",
                 "consumes": [
                     "application/json"
                 ],
@@ -147,7 +147,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Provider type: github, gitlab, or azure",
+                        "description": "Provider type: github or gitlab",
                         "name": "provider",
                         "in": "path",
                         "required": true

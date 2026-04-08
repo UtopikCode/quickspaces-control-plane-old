@@ -51,7 +51,7 @@ func TestManagerGetProvider(t *testing.T) {
 		},
 		{
 			name:         "get non-existent provider falls back to github",
-			providerType: ProviderAzure,
+			providerType: ProviderType("unknown"),
 			expectError:  false,
 			expectType:   ProviderGitHub,
 		},
@@ -105,7 +105,7 @@ func TestManagerDefaultProviderEmpty(t *testing.T) {
 func TestManagerProviders(t *testing.T) {
 	providers := map[ProviderType]RepoProvider{
 		ProviderGitHub: &mockProvider{providerType: ProviderGitHub},
-		ProviderAzure:  &mockProvider{providerType: ProviderAzure},
+		ProviderGitLab: &mockProvider{providerType: ProviderGitLab},
 	}
 	manager := NewManager(providers)
 
@@ -113,8 +113,8 @@ func TestManagerProviders(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("expected 2 providers, got %d", len(list))
 	}
-	if list[0] != ProviderAzure || list[1] != ProviderGitHub {
-		t.Errorf("expected sorted providers [azure github], got %v", list)
+	if list[0] != ProviderGitHub || list[1] != ProviderGitLab {
+		t.Errorf("expected sorted providers [github gitlab], got %v", list)
 	}
 }
 

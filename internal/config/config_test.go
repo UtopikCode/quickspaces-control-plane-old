@@ -11,9 +11,6 @@ func TestLoad(t *testing.T) {
 	githubClientSecret := strings.Join([]string{"test", "github", "secret"}, "-")
 	gitlabClientID := strings.Join([]string{"test", "gitlab", "id"}, "-")
 	gitlabClientSecret := strings.Join([]string{"test", "gitlab", "secret"}, "-")
-	azureClientID := strings.Join([]string{"test", "azure", "id"}, "-")
-	azureClientSecret := strings.Join([]string{"test", "azure", "secret"}, "-")
-
 	tests := []struct {
 		name     string
 		envVars  map[string]string
@@ -27,8 +24,6 @@ func TestLoad(t *testing.T) {
 				"GITHUB_CLIENT_SECRET": "",
 				"GITLAB_CLIENT_ID":     "",
 				"GITLAB_CLIENT_SECRET": "",
-				"AZURE_CLIENT_ID":      "",
-				"AZURE_CLIENT_SECRET":  "",
 				"DEBUG":                "",
 			},
 			validate: validateDefaultConfig,
@@ -44,9 +39,6 @@ func TestLoad(t *testing.T) {
 				"GITLAB_CLIENT_SECRET": gitlabClientSecret,
 				"GITLAB_REDIRECT_URL":  "https://example.com/auth/gitlab",
 				"GITLAB_BASE_URL":      "https://gitlab.custom.com",
-				"AZURE_CLIENT_ID":      azureClientID,
-				"AZURE_CLIENT_SECRET":  azureClientSecret,
-				"AZURE_REDIRECT_URL":   "https://example.com/auth/azure",
 				"PORT":                 "9000",
 				"DEBUG":                "true",
 			},
@@ -103,15 +95,6 @@ func validateCustomConfig(t *testing.T, cfg *Config) {
 	}
 	if cfg.GitLabBaseURL != "https://gitlab.custom.com" {
 		t.Errorf("got %s", cfg.GitLabBaseURL)
-	}
-	if cfg.AzureClientID != strings.Join([]string{"test", "azure", "id"}, "-") {
-		t.Errorf("got %s", cfg.AzureClientID)
-	}
-	if cfg.AzureClientSecret != strings.Join([]string{"test", "azure", "secret"}, "-") {
-		t.Errorf("got %s", cfg.AzureClientSecret)
-	}
-	if cfg.AzureRedirectURL != "https://example.com/auth/azure" {
-		t.Errorf("got %s", cfg.AzureRedirectURL)
 	}
 	if cfg.Port != "9000" {
 		t.Errorf("got %s", cfg.Port)

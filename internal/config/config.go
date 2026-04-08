@@ -24,11 +24,6 @@ type Config struct {
 	GitLabRedirectURL  string
 	GitLabBaseURL      string // e.g., "https://gitlab.com" or self-hosted instance
 
-	// Azure DevOps OAuth configuration
-	AzureClientID     string
-	AzureClientSecret string
-	AzureRedirectURL  string
-
 	// Control plane configuration
 	Debug bool
 
@@ -52,11 +47,6 @@ func Load() *Config {
 		GitLabClientSecret: getEnv("GITLAB_CLIENT_SECRET", ""),
 		GitLabRedirectURL:  getEnv("GITLAB_REDIRECT_URL", "http://localhost:8080/api/v1/auth/gitlab/callback"),
 		GitLabBaseURL:      getEnv("GITLAB_BASE_URL", "https://gitlab.com"),
-
-		// Azure DevOps
-		AzureClientID:     getEnv("AZURE_CLIENT_ID", ""),
-		AzureClientSecret: getEnv("AZURE_CLIENT_SECRET", ""),
-		AzureRedirectURL:  getEnv("AZURE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/azure/callback"),
 
 		// General
 		Debug: getEnv("DEBUG", "false") == "true",
