@@ -41,7 +41,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/${{ github.repository_owner.toLower() }}/quickspaces-control-plane:pr-${{ github.event.number }}
+          tags: ghcr.io/utopicode/quickspaces-control-plane:pr-${{ github.event.number }}
 
   docker-pr-cleanup:
     name: Delete PR Docker image
