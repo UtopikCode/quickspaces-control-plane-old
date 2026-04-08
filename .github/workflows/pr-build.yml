@@ -1,20 +1,22 @@
 name: PR Docker Build
 
 on:
+  workflow_run:
+    workflows:
+      - Test
+    types:
+      - completed
   pull_request:
     branches:
       - main
     types:
-      - opened
-      - reopened
-      - synchronize
       - closed
 
 jobs:
   docker-pr-build:
     name: Docker PR Build
     runs-on: ubuntu-latest
-    if: github.event.action != 'closed'
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
     permissions:
       contents: read
       packages: write
@@ -41,12 +43,12 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/utopicode/quickspaces-control-plane:pr-${{ github.event.number }}
+          tags: ghcr.io/utopicode/quickspaces-control-plane:pr-${{ github.event.workflow_run.pull_requests[0].number }}
 
   docker-pr-cleanup:
     name: Delete PR Docker image
     runs-on: ubuntu-latest
-    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    if: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true }}
     permissions:
       contents: read
       packages: write
@@ -57,7 +59,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           PACKAGE_NAME: quickspaces-control-plane
-          PR_TAG: pr-${{ github.event.number }}
+          PR_TAG: pr-${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           endpoints=("https://api.github.com/users" "https://api.github.com/orgs")
