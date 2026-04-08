@@ -43,9 +43,6 @@ jobs:
           echo "Found PR #$pr_number with head SHA $pr_head_sha"
           pr_tag="pr-$pr_number"
           cleanup_tags=($pr_tag)
-          if [ -n "$pr_head_sha" ]; then
-            cleanup_tags+=("$pr_head_sha")
-          fi
 
           endpoints=("https://api.github.com/users" "https://api.github.com/orgs")
           deleted=false
