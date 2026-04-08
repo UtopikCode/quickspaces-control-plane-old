@@ -96,6 +96,9 @@ linters:
           - testpackage
           - nonamedreturns
           - err113
+      - path: 'internal/workspace/model.go'
+        linters:
+          - tagliatelle
       - path: cmd/
         linters:
           - forbidigo

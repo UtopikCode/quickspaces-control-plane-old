@@ -47,12 +47,6 @@ func New(db *sql.DB, cfg *config.Config) *Handler {
 		)
 	}
 
-	if cfg.AzureClientID != "" {
-		providerMap[auth.ProviderAzure] = auth.NewAzureDevOpsProvider(
-			cfg.AzureClientID, cfg.AzureClientSecret, cfg.AzureRedirectURL,
-		)
-	}
-
 	providerMgr := auth.NewManager(providerMap)
 	tokenStore := NewInMemoryTokenStore()
 
@@ -190,11 +184,11 @@ func (h *Handler) handleAuthProviders(w http.ResponseWriter, _ *http.Request) {
 
 // handleProviderLogin godoc
 // @Summary OAuth login for any provider
-// @Description Initiate OAuth login flow for a supported provider (github, gitlab, azure)
+// @Description Initiate OAuth login flow for a supported provider (github, gitlab)
 // @Tags Authentication
 // @Accept json
 // @Produce json
-// @Param provider path string true "Provider type: github, gitlab, or azure"
+// @Param provider path string true "Provider type: github or gitlab"
 // @Success 302 {string} string "Redirect to provider OAuth"
 // @Failure 400 {object} ErrorResponse "Invalid provider or missing config"
 // @Failure 500 {object} ErrorResponse "Internal error"
@@ -238,7 +232,7 @@ func (h *Handler) handleProviderLogin(w http.ResponseWriter, r *http.Request) {
 // @Tags Authentication
 // @Accept json
 // @Produce json
-// @Param provider path string true "Provider type: github, gitlab, or azure"
+// @Param provider path string true "Provider type: github or gitlab"
 // @Param code query string true "Authorization code from provider"
 // @Param state query string true "State parameter for CSRF validation"
 // @Success 200 {object} map[string]string "Session token"

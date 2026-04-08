@@ -5,6 +5,21 @@ import (
 	"time"
 )
 
+var (
+	errOwnerProviderRequired          = errors.New("owner_provider is required")
+	errOwnerProviderIDRequired        = errors.New("owner_provider_id is required")
+	errRepoProviderRequired           = errors.New("repo_provider is required")
+	errRepoOwnerRequired              = errors.New("repo_owner is required")
+	errRepoNameRequired               = errors.New("repo_name is required")
+	errRepoURLRequired                = errors.New("repo_url is required")
+	errRefRequired                    = errors.New("ref is required")
+	errWorkspaceIDRequired            = errors.New("workspace_id is required")
+	errWorkspaceCreateRequestRequired = errors.New("workspace create request is required")
+	errWorkspaceIsNil                 = errors.New("workspace is nil")
+	errDesiredStateInvalid            = errors.New("desired_state is invalid")
+	errActualStateInvalid             = errors.New("actual_state is invalid")
+)
+
 // Workspace represents a workspace managed by the control plane.
 // It contains repository metadata, owner/provider information, desired and actual states,
 // and runtime metadata used by runners and reconciliation.
@@ -36,7 +51,7 @@ type Workspace struct {
 // WorkspaceCreateRequest contains the fields required to create a new workspace.
 //
 // swagger:model WorkspaceCreateRequest
-type WorkspaceCreateRequest struct {
+type WorkspaceCreateRequest struct { //nolint:revive
 	OwnerProvider      string                  `json:"owner_provider"`
 	OwnerProviderID    string                  `json:"owner_provider_id"`
 	RepoProvider       string                  `json:"repo_provider"`
@@ -53,25 +68,25 @@ type WorkspaceCreateRequest struct {
 // Validate checks required workspace create fields.
 func (r *WorkspaceCreateRequest) Validate() error {
 	if r.OwnerProvider == "" {
-		return errors.New("owner_provider is required")
+		return errOwnerProviderRequired
 	}
 	if r.OwnerProviderID == "" {
-		return errors.New("owner_provider_id is required")
+		return errOwnerProviderIDRequired
 	}
 	if r.RepoProvider == "" {
-		return errors.New("repo_provider is required")
+		return errRepoProviderRequired
 	}
 	if r.RepoOwner == "" {
-		return errors.New("repo_owner is required")
+		return errRepoOwnerRequired
 	}
 	if r.RepoName == "" {
-		return errors.New("repo_name is required")
+		return errRepoNameRequired
 	}
 	if r.RepoURL == "" {
-		return errors.New("repo_url is required")
+		return errRepoURLRequired
 	}
 	if r.Ref == "" {
-		return errors.New("ref is required")
+		return errRefRequired
 	}
 	return nil
 }
@@ -79,10 +94,10 @@ func (r *WorkspaceCreateRequest) Validate() error {
 // NewWorkspace creates a new workspace model from a create request.
 func NewWorkspace(workspaceID string, req *WorkspaceCreateRequest) (*Workspace, error) {
 	if workspaceID == "" {
-		return nil, errors.New("workspace_id is required")
+		return nil, errWorkspaceIDRequired
 	}
 	if req == nil {
-		return nil, errors.New("workspace create request is required")
+		return nil, errWorkspaceCreateRequestRequired
 	}
 	if err := req.Validate(); err != nil {
 		return nil, err
@@ -112,37 +127,37 @@ func NewWorkspace(workspaceID string, req *WorkspaceCreateRequest) (*Workspace, 
 // Validate checks the workspace model for required fields and valid state values.
 func (w *Workspace) Validate() error {
 	if w == nil {
-		return errors.New("workspace is nil")
+		return errWorkspaceIsNil
 	}
 	if w.WorkspaceID == "" {
-		return errors.New("workspace_id is required")
+		return errWorkspaceIDRequired
 	}
 	if w.OwnerProvider == "" {
-		return errors.New("owner_provider is required")
+		return errOwnerProviderRequired
 	}
 	if w.OwnerProviderID == "" {
-		return errors.New("owner_provider_id is required")
+		return errOwnerProviderIDRequired
 	}
 	if w.RepoProvider == "" {
-		return errors.New("repo_provider is required")
+		return errRepoProviderRequired
 	}
 	if w.RepoOwner == "" {
-		return errors.New("repo_owner is required")
+		return errRepoOwnerRequired
 	}
 	if w.RepoName == "" {
-		return errors.New("repo_name is required")
+		return errRepoNameRequired
 	}
 	if w.RepoURL == "" {
-		return errors.New("repo_url is required")
+		return errRepoURLRequired
 	}
 	if w.Ref == "" {
-		return errors.New("ref is required")
+		return errRefRequired
 	}
 	if !w.DesiredState.IsValid() {
-		return errors.New("desired_state is invalid")
+		return errDesiredStateInvalid
 	}
 	if !w.ActualState.IsValid() {
-		return errors.New("actual_state is invalid")
+		return errActualStateInvalid
 	}
 	return nil
 }

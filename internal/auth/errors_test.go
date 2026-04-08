@@ -22,8 +22,6 @@ func TestAuthErrors(t *testing.T) {
 		"ErrGitHubAPIError":         {ErrGitHubAPIError, "github API error"},
 		"ErrGitLabError":            {ErrGitLabError, "gitlab error"},
 		"ErrGitLabAPIError":         {ErrGitLabAPIError, "gitlab API error"},
-		"ErrAzureDevOpsError":       {ErrAzureDevOpsError, "azure devops error"},
-		"ErrAzureDevOpsAPIError":    {ErrAzureDevOpsAPIError, "azure devops API error"},
 		"ErrInstallationTokenEmpty": {ErrInstallationTokenEmpty, "installation token response was empty"},
 	}
 
@@ -56,8 +54,6 @@ func TestAuthErrors(t *testing.T) {
 		"ErrGitHubAPIError":         ErrGitHubAPIError,
 		"ErrGitLabError":            ErrGitLabError,
 		"ErrGitLabAPIError":         ErrGitLabAPIError,
-		"ErrAzureDevOpsError":       ErrAzureDevOpsError,
-		"ErrAzureDevOpsAPIError":    ErrAzureDevOpsAPIError,
 		"ErrInstallationTokenEmpty": ErrInstallationTokenEmpty,
 	} {
 		for otherName, otherErr := range map[string]error{
@@ -73,8 +69,6 @@ func TestAuthErrors(t *testing.T) {
 			"ErrGitHubAPIError":         ErrGitHubAPIError,
 			"ErrGitLabError":            ErrGitLabError,
 			"ErrGitLabAPIError":         ErrGitLabAPIError,
-			"ErrAzureDevOpsError":       ErrAzureDevOpsError,
-			"ErrAzureDevOpsAPIError":    ErrAzureDevOpsAPIError,
 			"ErrInstallationTokenEmpty": ErrInstallationTokenEmpty,
 		} {
 			if name == otherName {

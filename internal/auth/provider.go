@@ -13,14 +13,12 @@ const (
 	ProviderGitHub ProviderType = "github"
 	// ProviderGitLab is the GitLab provider type.
 	ProviderGitLab ProviderType = "gitlab"
-	// ProviderAzure is the Azure DevOps provider type.
-	ProviderAzure ProviderType = "azure"
 )
 
 // UserIdentity represents a normalized user from any provider.
 type UserIdentity struct {
 	// Provider-specific fields
-	Provider       ProviderType // "github", "gitlab", "azure"
+	Provider       ProviderType // "github", "gitlab"
 	ProviderUserID string       // Provider's user ID (not email or username)
 	Username       string       // Human-readable username if available
 	Email          string       // Email address if available
