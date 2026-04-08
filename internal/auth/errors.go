@@ -1,3 +1,4 @@
+// Package auth implements OAuth repository provider authentication and authorization.
 package auth
 
 import "errors"
