@@ -6,6 +6,7 @@ on:
       - Pull Request
     types:
       - completed
+  workflow_dispatch:
 
 jobs:
   build-pr-image:
