@@ -163,4 +163,5 @@ jobs:
           context: .
           push: true
           tags: ghcr.io/utopikcode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
-          outputs: type=image,push=true
+          provenance: false
+          sbom: false
