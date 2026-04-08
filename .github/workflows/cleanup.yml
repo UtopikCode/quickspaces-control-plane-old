@@ -1,40 +1,69 @@
 name: Cleanup
 
 on:
-  pull_request:
-    branches:
-      - main
+  workflow_run:
+    workflows:
+      - Main Branch
     types:
-      - closed
+      - completed
 
 jobs:
   docker-pr-cleanup:
     name: Delete PR Docker image
     runs-on: ubuntu-latest
-    if: ${{ github.event.pull_request.merged == true }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
     permissions:
       contents: read
       packages: write
 
     steps:
-      - name: Delete PR package version from GHCR
+      - name: Delete PR package versions from GHCR
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.event.repository.name }}
           PACKAGE_NAME: quickspaces-control-plane
-          PR_TAG: pr-${{ github.event.pull_request.number }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+
+          pr_info=$(curl -sSL \
+            -H "Accept: application/vnd.github.groot-preview+json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/$OWNER/$REPOSITORY/commits/$COMMIT_SHA/pulls")
+
+          pr_number=$(printf '%s' "$pr_info" | jq -r '.[0].number // empty')
+          pr_head_sha=$(printf '%s' "$pr_info" | jq -r '.[0].head.sha // empty')
+
+          if [ -z "$pr_number" ]; then
+            echo "No PR associated with commit $COMMIT_SHA"
+            exit 0
+          fi
+
+          echo "Found PR #$pr_number with head SHA $pr_head_sha"
+          pr_tag="pr-$pr_number"
+          cleanup_tags=($pr_tag)
+          if [ -n "$pr_head_sha" ]; then
+            cleanup_tags+=("$pr_head_sha")
+          fi
+
           endpoints=("https://api.github.com/users" "https://api.github.com/orgs")
+          deleted=false
+
           for base in "${endpoints[@]}"; do
             response=$(curl -sSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions?per_page=100")
-            ids=$(printf '%s' "$response" | jq -r --arg TAG "$PR_TAG" '.[] | select(.metadata.container.tags[]? == $TAG) | .id')
-            if [ -n "$ids" ]; then
-              for id in $ids; do
-                echo "Deleting GHCR package version $id from $base"
-                curl -sSL -X DELETE -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions/$id"
-              done
-              exit 0
-            fi
+            for tag in "${cleanup_tags[@]}"; do
+              ids=$(printf '%s' "$response" | jq -r --arg TAG "$tag" '.[] | select(.metadata.container.tags[]? == $TAG) | .id')
+              if [ -n "$ids" ]; then
+                for id in $ids; do
+                  echo "Deleting GHCR package version $id for tag $tag from $base"
+                  curl -sSL -X DELETE -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions/$id"
+                  deleted=true
+                done
+              fi
+            done
           done
-          echo "No GHCR package versions found for tag $PR_TAG"
+
+          if [ "$deleted" = false ]; then
+            echo "No GHCR package versions found for PR tag $pr_tag or SHA $pr_head_sha"
+          fi
