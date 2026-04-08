@@ -67,7 +67,7 @@ jobs:
         uses: docker/metadata-action@v4
         with:
           images: |
-            ghcr.io/utopicode/quickspaces-control-plane
+            ghcr.io/utopikcode/quickspaces-control-plane
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}

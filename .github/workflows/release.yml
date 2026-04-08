@@ -36,7 +36,7 @@ jobs:
         uses: docker/metadata-action@v4
         with:
           images: |
-            utopicode/quickspaces-control-plane
+            utopikcode/quickspaces-control-plane
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}

@@ -162,4 +162,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/utopicode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
+          tags: ghcr.io/utopikcode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
