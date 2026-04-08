@@ -1,0 +1,75 @@
+name: PR Docker Build
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - closed
+
+jobs:
+  docker-pr-build:
+    name: Docker PR Build
+    runs-on: ubuntu-latest
+    if: github.event.action != 'closed'
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push PR Docker image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/quickspaces-control-plane:pr-${{ github.event.number }}
+
+  docker-pr-cleanup:
+    name: Delete PR Docker image
+    runs-on: ubuntu-latest
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Delete PR package version from GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE_NAME: quickspaces-control-plane
+          PR_TAG: pr-${{ github.event.number }}
+        run: |
+          set -euo pipefail
+          endpoints=("https://api.github.com/users" "https://api.github.com/orgs")
+          for base in "${endpoints[@]}"; do
+            response=$(curl -sSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions?per_page=100")
+            ids=$(printf '%s' "$response" | jq -r --arg TAG "$PR_TAG" '.[] | select(.metadata.container.tags[]? == $TAG) | .id')
+            if [ -n "$ids" ]; then
+              for id in $ids; do
+                echo "Deleting GHCR package version $id from $base"
+                curl -sSL -X DELETE -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions/$id"
+              done
+              exit 0
+            fi
+          done
+          echo "No GHCR package versions found for tag $PR_TAG"
