@@ -1,11 +1,6 @@
-name: PR Docker Build
+name: PR Docker Cleanup
 
 on:
-  workflow_run:
-    workflows:
-      - Test
-    types:
-      - completed
   pull_request:
     branches:
       - main
@@ -13,42 +8,10 @@ on:
       - closed
 
 jobs:
-  docker-pr-build:
-    name: Docker PR Build
-    runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push PR Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/utopicode/quickspaces-control-plane:pr-${{ github.event.workflow_run.pull_requests[0].number }}
-
   docker-pr-cleanup:
     name: Delete PR Docker image
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true }}
+    if: ${{ github.event.pull_request.merged == true }}
     permissions:
       contents: read
       packages: write
