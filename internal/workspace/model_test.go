@@ -9,6 +9,7 @@ func TestNewWorkspace(t *testing.T) {
 	settings := map[string]interface{}{"timeout": 30}
 
 	req := &WorkspaceCreateRequest{
+		OrgID:              "org-123",
 		OwnerProvider:      "github",
 		OwnerProviderID:    "12345",
 		RepoProvider:       "github",
@@ -46,8 +47,22 @@ func TestWorkspaceCreateRequestValidate(t *testing.T) {
 		want string
 	}{
 		{
+			name: "missing org_id",
+			req: &WorkspaceCreateRequest{
+				OwnerProvider:   "github",
+				OwnerProviderID: "123",
+				RepoProvider:    "github",
+				RepoOwner:       "org",
+				RepoName:        "repo",
+				RepoURL:         "https://github.com/org/repo",
+				Ref:             "main",
+			},
+			want: "org_id is required",
+		},
+		{
 			name: "missing owner provider",
 			req: &WorkspaceCreateRequest{
+				OrgID:           "org-123",
 				OwnerProviderID: "123",
 				RepoProvider:    "github",
 				RepoOwner:       "org",
@@ -60,6 +75,7 @@ func TestWorkspaceCreateRequestValidate(t *testing.T) {
 		{
 			name: "missing repo name",
 			req: &WorkspaceCreateRequest{
+				OrgID:           "org-123",
 				OwnerProvider:   "github",
 				OwnerProviderID: "123",
 				RepoProvider:    "github",

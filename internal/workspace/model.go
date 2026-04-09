@@ -18,6 +18,7 @@ var (
 	errWorkspaceIsNil                 = errors.New("workspace is nil")
 	errDesiredStateInvalid            = errors.New("desired_state is invalid")
 	errActualStateInvalid             = errors.New("actual_state is invalid")
+	errOrgIDRequired                  = errors.New("org_id is required")
 )
 
 // Workspace represents a workspace managed by the control plane.
@@ -27,6 +28,7 @@ var (
 // swagger:model Workspace
 type Workspace struct {
 	WorkspaceID        string                  `json:"workspace_id"`
+	OrgID              string                  `json:"org_id"` // Organization ID (org enforcement)
 	OwnerProvider      string                  `json:"owner_provider"`
 	OwnerProviderID    string                  `json:"owner_provider_id"`
 	RepoProvider       string                  `json:"repo_provider"`
@@ -52,6 +54,7 @@ type Workspace struct {
 //
 // swagger:model WorkspaceCreateRequest
 type WorkspaceCreateRequest struct { //nolint:revive
+	OrgID              string                  `json:"org_id"` // Organization ID (required for org enforcement)
 	OwnerProvider      string                  `json:"owner_provider"`
 	OwnerProviderID    string                  `json:"owner_provider_id"`
 	RepoProvider       string                  `json:"repo_provider"`
@@ -67,6 +70,9 @@ type WorkspaceCreateRequest struct { //nolint:revive
 
 // Validate checks required workspace create fields.
 func (r *WorkspaceCreateRequest) Validate() error {
+	if r.OrgID == "" {
+		return errOrgIDRequired
+	}
 	if r.OwnerProvider == "" {
 		return errOwnerProviderRequired
 	}
@@ -106,6 +112,7 @@ func NewWorkspace(workspaceID string, req *WorkspaceCreateRequest) (*Workspace, 
 	now := time.Now().UTC()
 	return &Workspace{
 		WorkspaceID:        workspaceID,
+		OrgID:              req.OrgID,
 		OwnerProvider:      req.OwnerProvider,
 		OwnerProviderID:    req.OwnerProviderID,
 		RepoProvider:       req.RepoProvider,

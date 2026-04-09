@@ -22,6 +22,51 @@ type User struct {
 	UpdatedAt       time.Time
 }
 
+// Organization represents an organization (trust boundary, billing, governance).
+type Organization struct {
+	ID             int
+	OrgID          string
+	Name           string
+	Slug           string
+	Description    *string
+	OwnerID        string
+	Status         string // "active", "archived"
+	BillingContact *string
+	AuthProviders  *json.RawMessage
+	CreatedBy      string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// OrganizationMember represents a member of an organization.
+type OrganizationMember struct {
+	ID        int
+	OrgID     string
+	UserID    string
+	Role      string // "owner", "admin", "operator", "editor", "viewer"
+	InvitedAt time.Time
+	JoinedAt  *time.Time
+}
+
+// Provider represents a cloud provider attached to an organization.
+type Provider struct {
+	ID              int
+	ProviderID      string
+	OrgID           string
+	Type            string // "aws", "azure", "proxmox", "gcp", "digitalocean"
+	Name            string
+	Region          *string
+	Status          string // "active", "degraded", "offline"
+	CostTier        string // "standard", "premium", "enterprise"
+	Capabilities    *json.RawMessage
+	Credentials     *json.RawMessage // Encrypted/protected in storage
+	Metadata        *json.RawMessage
+	LastHealthCheck *time.Time
+	HealthData      *json.RawMessage
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
 // Runner represents a compute node registered with the control plane.
 type Runner struct {
 	ID               int
@@ -65,6 +110,24 @@ type Workspace struct {
 	Labels             *json.RawMessage
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+}
+
+// OrgWorkspace represents an organization-scoped workspace (for resource provisioning).
+type OrgWorkspace struct {
+	ID          int
+	WorkspaceID string
+	OrgID       string
+	Name        string
+	Slug        string
+	Description *string
+	Status      string // "active", "paused", "archived"
+	Type        string // "production", "staging", "sandbox"
+	OwnerID     string
+	OwnerRole   string
+	Policies    *json.RawMessage
+	Metadata    *json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // Event represents an audit/observability event.
@@ -119,4 +182,71 @@ func (ns NullString) Value() (driver.Value, error) {
 		return nil, fmt.Errorf("failed to value NullString: %w", err)
 	}
 	return value, nil
+}
+
+// ServicePrincipal represents a non-human identity (CI/CD bot) in the system.
+type ServicePrincipal struct {
+	ID          int
+	PrincipalID string
+	OrgID       string
+	Name        string
+	Description *string
+	Status      string // "active", "revoked"
+	Scopes      *json.RawMessage
+	ExpiresAt   *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// PrincipalToken represents an API token for a service principal.
+type PrincipalToken struct {
+	ID          int
+	TokenID     string
+	PrincipalID string
+	Hash        string // Argon2id hash of the token
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	RevokedAt   *time.Time
+	LastUsedAt  *time.Time
+}
+
+// SAMLConfig represents SAML 2.0 authentication configuration for an organization.
+type SAMLConfig struct {
+	ID                int
+	ConfigID          string
+	OrgID             string
+	ProviderName      string
+	IDPMetadataURL    *string
+	IDPMetadataXML    *string
+	EntityID          string
+	ACS               string // Assertion Consumer Service URL
+	Certificate       string // X.509 PEM
+	PrivateKey        string // PEM
+	Status            string // "active", "inactive"
+	NameIDFormat      *string
+	AttributeMappings *json.RawMessage
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	LastMetadataSync  *time.Time
+}
+
+// OIDCConfig represents OpenID Connect authentication configuration for an organization.
+type OIDCConfig struct {
+	ID                    int
+	ConfigID              string
+	OrgID                 string
+	ProviderName          string
+	DiscoveryURL          string
+	ClientID              string
+	ClientSecret          string // Encrypted in storage
+	Scopes                *json.RawMessage
+	RedirectURI           string
+	Status                string // "active", "inactive"
+	AuthenticationTimeout int
+	TokenEndpointAuth     *string
+	UserinfoEndpointAuth  *string
+	ClaimMappings         *json.RawMessage
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	LastDiscoverySync     *time.Time
 }

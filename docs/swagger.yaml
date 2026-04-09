@@ -132,7 +132,7 @@ paths:
       - application/json
       description: Handle OAuth callback from a provider
       parameters:
-      - description: 'Provider type: github, gitlab, or azure'
+      - description: 'Provider type: github or gitlab'
         in: path
         name: provider
         required: true
@@ -171,10 +171,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: Initiate OAuth login flow for a supported provider (github, gitlab,
-        azure)
+      description: Initiate OAuth login flow for a supported provider (github, gitlab)
       parameters:
-      - description: 'Provider type: github, gitlab, or azure'
+      - description: 'Provider type: github or gitlab'
         in: path
         name: provider
         required: true

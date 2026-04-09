@@ -243,7 +243,12 @@ func updateSwaggerSpec(data []byte, request *http.Request) ([]byte, error) {
 		return nil, fmt.Errorf("unmarshal swagger spec: %w", err)
 	}
 
-	spec["host"] = request.Host
+	// Use X-Forwarded-Host if available (for proxies/reverse proxies/Codespaces)
+	host := request.Header.Get("X-Forwarded-Host")
+	if host == "" {
+		host = request.Host
+	}
+	spec["host"] = host
 
 	scheme := "http"
 	if request.TLS != nil || request.Header.Get("X-Forwarded-Proto") == "https" {
@@ -260,9 +265,10 @@ func updateSwaggerSpec(data []byte, request *http.Request) ([]byte, error) {
 	return updatedData, nil
 }
 
-// corsMiddleware wraps an HTTP handler to add CORS headers.
+// corsMiddleware wraps an HTTP handler to add CORS headers (fully permissive in debug mode).
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// CORS headers - permissive
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")

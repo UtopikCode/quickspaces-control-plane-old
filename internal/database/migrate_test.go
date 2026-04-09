@@ -25,7 +25,7 @@ func TestMigrateAppliesMigrations(t *testing.T) {
 		)
 	`)).WillReturnResult(sqlmock.NewResult(1, 1))
 
-	for version := 1; version <= 3; version++ {
+	for version := 1; version <= 9; version++ {
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT COUNT(*) FROM schema_migrations WHERE version = $1`)).
 			WithArgs(version).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
@@ -37,8 +37,26 @@ func TestMigrateAppliesMigrations(t *testing.T) {
 		case 2:
 			mock.ExpectExec(regexp.QuoteMeta(schemaMigration002)).
 				WillReturnResult(sqlmock.NewResult(1, 1))
-		default:
+		case 3:
 			mock.ExpectExec(regexp.QuoteMeta(schemaMigration003)).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+		case 4:
+			mock.ExpectExec(regexp.QuoteMeta(schemaMigration004)).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+		case 5:
+			mock.ExpectExec(regexp.QuoteMeta(schemaMigration005)).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+		case 6:
+			mock.ExpectExec(regexp.QuoteMeta(schemaMigration006)).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+		case 7:
+			mock.ExpectExec(regexp.QuoteMeta(schemaMigration007)).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+		case 8:
+			mock.ExpectExec(regexp.QuoteMeta(schemaMigration008)).
+				WillReturnResult(sqlmock.NewResult(1, 1))
+		case 9:
+			mock.ExpectExec(regexp.QuoteMeta(schemaMigration009)).
 				WillReturnResult(sqlmock.NewResult(1, 1))
 		}
 

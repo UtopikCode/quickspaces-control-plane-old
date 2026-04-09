@@ -10,6 +10,7 @@ import (
 
 	"github.com/UtopikCode/quickspaces-control-plane/internal/auth"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
+	"github.com/UtopikCode/quickspaces-control-plane/internal/organization"
 	workspace "github.com/UtopikCode/quickspaces-control-plane/internal/workspace"
 )
 
@@ -68,12 +69,47 @@ func New(db *sql.DB, cfg *config.Config) *Handler {
 	h.mux.HandleFunc("GET /api/v1/auth/{provider}/callback", h.handleProviderCallback)
 	h.mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
 
+	// Organization endpoints
+	h.mux.HandleFunc("POST /api/v1/organizations", h.handleCreateOrganization)
+	h.mux.HandleFunc("GET /api/v1/organizations", h.handleListOrganizations)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}", h.handleGetOrganization)
+	h.mux.HandleFunc("PATCH /api/v1/organizations/{org_id}", h.handleUpdateOrganization)
+	h.mux.HandleFunc("DELETE /api/v1/organizations/{org_id}", h.handleDeleteOrganization)
+
+	// Organization member endpoints
+	h.mux.HandleFunc("POST /api/v1/organizations/{org_id}/members", h.handleAddOrganizationMember)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}/members", h.handleListOrganizationMembers)
+	h.mux.HandleFunc("PATCH /api/v1/organizations/{org_id}/members/{user_id}", h.handleUpdateOrganizationMember)
+	h.mux.HandleFunc("DELETE /api/v1/organizations/{org_id}/members/{user_id}", h.handleRemoveOrganizationMember)
+
+	// Provider endpoints
+	h.mux.HandleFunc("POST /api/v1/organizations/{org_id}/providers", h.handleCreateProvider)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}/providers", h.handleListProviders)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}/providers/{provider_id}", h.handleGetProvider)
+	h.mux.HandleFunc("PATCH /api/v1/organizations/{org_id}/providers/{provider_id}", h.handleUpdateProvider)
+	h.mux.HandleFunc("DELETE /api/v1/organizations/{org_id}/providers/{provider_id}", h.handleDeleteProvider)
+
+	// Service Principal endpoints
+	h.mux.HandleFunc("POST /api/v1/organizations/{org_id}/principals", h.handleCreatePrincipal)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}/principals", h.handleListPrincipals)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}/principals/{principal_id}", h.handleGetPrincipal)
+	h.mux.HandleFunc("PATCH /api/v1/organizations/{org_id}/principals/{principal_id}", h.handleUpdatePrincipal)
+	h.mux.HandleFunc("DELETE /api/v1/organizations/{org_id}/principals/{principal_id}", h.handleDeletePrincipal)
+
+	// Principal Token endpoints
+	h.mux.HandleFunc("POST /api/v1/organizations/{org_id}/principals/{principal_id}/tokens", h.handleCreateToken)
+	h.mux.HandleFunc("GET /api/v1/organizations/{org_id}/principals/{principal_id}/tokens", h.handleListTokens)
+	h.mux.HandleFunc("DELETE /api/v1/organizations/{org_id}/principals/{principal_id}/tokens/{token_id}", h.handleRevokeToken)
+
 	// Workspace endpoints
 	h.mux.HandleFunc("POST /api/v1/workspaces", h.handleCreateWorkspace)
 	h.mux.HandleFunc("GET /api/v1/workspaces", h.handleListWorkspaces)
 	h.mux.HandleFunc("GET /api/v1/workspaces/{id}", h.handleGetWorkspace)
 	h.mux.HandleFunc("PATCH /api/v1/workspaces/{id}", h.handleUpdateWorkspace)
 	h.mux.HandleFunc("DELETE /api/v1/workspaces/{id}", h.handleDeleteWorkspace)
+
+	// Organization workspace endpoints (for org-scoped resource provisioning)
+	h.mux.HandleFunc("POST /api/v1/organizations/{org_id}/workspaces", h.handleCreateOrgWorkspace)
 
 	// Runner endpoints
 	h.mux.HandleFunc("POST /api/v1/runners", h.handleRegisterRunner)
@@ -93,12 +129,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Logging middleware
 	log.Println("incoming request")
 
-	// CORS headers
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
-	w.Header().Set("Access-Control-Max-Age", "3600")
+
+	// CORS headers - fully permissive in debug mode
+	if h.cfg.Debug {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
+		w.Header().Set("Access-Control-Max-Age", "3600")
+	}
 
 	// Handle OPTIONS requests (preflight)
 	if r.Method == http.MethodOptions {
@@ -346,11 +385,72 @@ func (h *Handler) handleLogout(w http.ResponseWriter, _ *http.Request) {
 // @Failure 400 {object} ErrorResponse "Bad request"
 // @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces [post].
-func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
-		Error: "not_implemented",
-		Code:  http.StatusNotImplemented,
-	})
+func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
+	var req workspace.WorkspaceCreateRequest
+	// limit body to 1MB
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{
+			Error:   "invalid_request",
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
+
+	if err := req.Validate(); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{
+			Error:   "invalid_request",
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Generate workspace id
+	idGen := auth.NewTokenGenerator()
+	wid, err := idGen.Generate(8)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "internal_error", Code: http.StatusInternalServerError})
+		return
+	}
+
+	now := time.Now().UTC()
+
+	// Insert into DB
+	_, err = h.db.Exec(`
+		INSERT INTO workspaces (
+			workspace_id, owner_provider, owner_provider_id, repo_provider, repo_owner, repo_name, repo_url, ref,
+			devcontainer_config, workspace_settings, ttl_policy, labels, desired_state, actual_state, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+	`,
+		wid,
+		req.OwnerProvider,
+		req.OwnerProviderID,
+		req.RepoProvider,
+		req.RepoOwner,
+		req.RepoName,
+		req.RepoURL,
+		req.Ref,
+		req.DevcontainerConfig,
+		req.WorkspaceSettings,
+		req.TTLPolicy,
+		req.Labels,
+		workspace.StateStopped,
+		workspace.ActualUnknown,
+		now,
+		now,
+	)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "db_error", Code: http.StatusInternalServerError, Message: err.Error()})
+		return
+	}
+
+	ws, _ := workspace.NewWorkspace(wid, &req)
+	ws.CreatedAt = now
+	ws.UpdatedAt = now
+
+	writeJSON(w, http.StatusCreated, ws)
 }
 
 // handleListWorkspaces godoc
@@ -362,11 +462,120 @@ func (h *Handler) handleCreateWorkspace(w http.ResponseWriter, _ *http.Request) 
 // @Success 200 {array} workspace.Workspace "List of workspaces"
 // @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces [get].
-func (h *Handler) handleListWorkspaces(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
-		Error: "not_implemented",
-		Code:  http.StatusNotImplemented,
-	})
+func (h *Handler) handleListWorkspaces(w http.ResponseWriter, r *http.Request) {
+	rows, err := h.db.Query(`
+		SELECT workspace_id, owner_provider, owner_provider_id, repo_provider, repo_owner, repo_name, repo_url, ref,
+			   devcontainer_config, workspace_settings, desired_state, actual_state, runner_id, connection_url,
+			   initial_startup, paused_at, ttl_policy, labels, created_at, updated_at
+		FROM workspaces
+		ORDER BY created_at DESC
+		LIMIT 100
+	`)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "db_error", Code: http.StatusInternalServerError, Message: err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	list := make([]workspace.Workspace, 0)
+	for rows.Next() {
+		var (
+			wid, ownerProv, ownerProvID, repoProv, repoOwner, repoName, repoURL, ref string
+			devBytes, settingsBytes, labelsBytes                                     []byte
+			desiredState, actualState                                                string
+			runnerID                                                                 sql.NullString
+			connectionURL                                                            sql.NullString
+			initialStartup                                                           sql.NullTime
+			pausedAt                                                                 sql.NullTime
+			ttlPolicy                                                                sql.NullString
+			createdAt                                                                time.Time
+			updatedAt                                                                time.Time
+		)
+
+		if err := rows.Scan(&wid, &ownerProv, &ownerProvID, &repoProv, &repoOwner, &repoName, &repoURL, &ref,
+			&devBytes, &settingsBytes, &desiredState, &actualState, &runnerID, &connectionURL,
+			&initialStartup, &pausedAt, &ttlPolicy, &labelsBytes, &createdAt, &updatedAt); err != nil {
+			log.Printf("failed to scan workspace row: %v", err)
+			continue
+		}
+
+		var devCfg *map[string]interface{}
+		if len(devBytes) > 0 {
+			var m map[string]interface{}
+			if err := json.Unmarshal(devBytes, &m); err == nil {
+				devCfg = &m
+			}
+		}
+		var wsSettings *map[string]interface{}
+		if len(settingsBytes) > 0 {
+			var m map[string]interface{}
+			if err := json.Unmarshal(settingsBytes, &m); err == nil {
+				wsSettings = &m
+			}
+		}
+		var labels *map[string]string
+		if len(labelsBytes) > 0 {
+			var m map[string]string
+			if err := json.Unmarshal(labelsBytes, &m); err == nil {
+				labels = &m
+			}
+		}
+
+		var runnerPtr *string
+		if runnerID.Valid {
+			runnerPtr = &runnerID.String
+		}
+		var connPtr *string
+		if connectionURL.Valid {
+			connPtr = &connectionURL.String
+		}
+		var initialPtr *time.Time
+		if initialStartup.Valid {
+			t := initialStartup.Time
+			initialPtr = &t
+		}
+		var pausedPtr *time.Time
+		if pausedAt.Valid {
+			t := pausedAt.Time
+			pausedPtr = &t
+		}
+		var ttlPtr *string
+		if ttlPolicy.Valid {
+			ttlPtr = &ttlPolicy.String
+		}
+
+		ws := workspace.Workspace{
+			WorkspaceID:        wid,
+			OwnerProvider:      ownerProv,
+			OwnerProviderID:    ownerProvID,
+			RepoProvider:       repoProv,
+			RepoOwner:          repoOwner,
+			RepoName:           repoName,
+			RepoURL:            repoURL,
+			Ref:                ref,
+			DevcontainerConfig: devCfg,
+			WorkspaceSettings:  wsSettings,
+			DesiredState:       workspace.WorkspaceState(desiredState),
+			ActualState:        workspace.ActualState(actualState),
+			RunnerID:           runnerPtr,
+			ConnectionURL:      connPtr,
+			InitialStartup:     initialPtr,
+			PausedAt:           pausedPtr,
+			TTLPolicy:          ttlPtr,
+			Labels:             labels,
+			CreatedAt:          createdAt,
+			UpdatedAt:          updatedAt,
+		}
+
+		list = append(list, ws)
+	}
+
+	if err := rows.Err(); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "db_error", Code: http.StatusInternalServerError, Message: err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, list)
 }
 
 // handleGetWorkspace godoc
@@ -380,11 +589,116 @@ func (h *Handler) handleListWorkspaces(w http.ResponseWriter, _ *http.Request) {
 // @Failure 404 {object} ErrorResponse "Workspace not found"
 // @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces/{id} [get].
-func (h *Handler) handleGetWorkspace(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
-		Error: "not_implemented",
-		Code:  http.StatusNotImplemented,
-	})
+func (h *Handler) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		id = r.URL.Query().Get("id")
+	}
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "invalid_request", Code: http.StatusBadRequest, Message: "workspace id required"})
+		return
+	}
+
+	row := h.db.QueryRow(`
+		SELECT workspace_id, owner_provider, owner_provider_id, repo_provider, repo_owner, repo_name, repo_url, ref,
+			   devcontainer_config, workspace_settings, desired_state, actual_state, runner_id, connection_url,
+			   initial_startup, paused_at, ttl_policy, labels, created_at, updated_at
+		FROM workspaces WHERE workspace_id = $1 LIMIT 1
+	`, id)
+
+	var (
+		wid, ownerProv, ownerProvID, repoProv, repoOwner, repoName, repoURL, ref string
+		devBytes, settingsBytes, labelsBytes                                     []byte
+		desiredState, actualState                                                string
+		runnerID                                                                 sql.NullString
+		connectionURL                                                            sql.NullString
+		initialStartup                                                           sql.NullTime
+		pausedAt                                                                 sql.NullTime
+		ttlPolicy                                                                sql.NullString
+		createdAt                                                                time.Time
+		updatedAt                                                                time.Time
+	)
+
+	if err := row.Scan(&wid, &ownerProv, &ownerProvID, &repoProv, &repoOwner, &repoName, &repoURL, &ref,
+		&devBytes, &settingsBytes, &desiredState, &actualState, &runnerID, &connectionURL,
+		&initialStartup, &pausedAt, &ttlPolicy, &labelsBytes, &createdAt, &updatedAt); err != nil {
+		if err == sql.ErrNoRows {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "not_found", Code: http.StatusNotFound})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "db_error", Code: http.StatusInternalServerError, Message: err.Error()})
+		return
+	}
+
+	var devCfg *map[string]interface{}
+	if len(devBytes) > 0 {
+		var m map[string]interface{}
+		if err := json.Unmarshal(devBytes, &m); err == nil {
+			devCfg = &m
+		}
+	}
+	var wsSettings *map[string]interface{}
+	if len(settingsBytes) > 0 {
+		var m map[string]interface{}
+		if err := json.Unmarshal(settingsBytes, &m); err == nil {
+			wsSettings = &m
+		}
+	}
+	var labels *map[string]string
+	if len(labelsBytes) > 0 {
+		var m map[string]string
+		if err := json.Unmarshal(labelsBytes, &m); err == nil {
+			labels = &m
+		}
+	}
+
+	var runnerPtr *string
+	if runnerID.Valid {
+		runnerPtr = &runnerID.String
+	}
+	var connPtr *string
+	if connectionURL.Valid {
+		connPtr = &connectionURL.String
+	}
+	var initialPtr *time.Time
+	if initialStartup.Valid {
+		t := initialStartup.Time
+		initialPtr = &t
+	}
+	var pausedPtr *time.Time
+	if pausedAt.Valid {
+		t := pausedAt.Time
+		pausedPtr = &t
+	}
+	var ttlPtr *string
+	if ttlPolicy.Valid {
+		ttlPtr = &ttlPolicy.String
+	}
+
+	ws := workspace.Workspace{
+		WorkspaceID:        wid,
+		OwnerProvider:      ownerProv,
+		OwnerProviderID:    ownerProvID,
+		RepoProvider:       repoProv,
+		RepoOwner:          repoOwner,
+		RepoName:           repoName,
+		RepoURL:            repoURL,
+		Ref:                ref,
+		DevcontainerConfig: devCfg,
+		WorkspaceSettings:  wsSettings,
+		DesiredState:       workspace.WorkspaceState(desiredState),
+		ActualState:        workspace.ActualState(actualState),
+		RunnerID:           runnerPtr,
+		ConnectionURL:      connPtr,
+		InitialStartup:     initialPtr,
+		PausedAt:           pausedPtr,
+		TTLPolicy:          ttlPtr,
+		Labels:             labels,
+		CreatedAt:          createdAt,
+		UpdatedAt:          updatedAt,
+	}
+
+	writeJSON(w, http.StatusOK, ws)
 }
 
 // handleUpdateWorkspace godoc
@@ -400,11 +714,50 @@ func (h *Handler) handleGetWorkspace(w http.ResponseWriter, _ *http.Request) {
 // @Failure 404 {object} ErrorResponse "Workspace not found"
 // @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces/{id} [patch].
-func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
-		Error: "not_implemented",
-		Code:  http.StatusNotImplemented,
-	})
+func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		id = r.URL.Query().Get("id")
+	}
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "invalid_request", Code: http.StatusBadRequest, Message: "workspace id required"})
+		return
+	}
+
+	var req workspace.WorkspaceCreateRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "invalid_request", Code: http.StatusBadRequest, Message: err.Error()})
+		return
+	}
+
+	// Validate minimal fields for update where applicable
+	if req.RepoURL == "" && req.Ref == "" && req.DevcontainerConfig == nil && req.WorkspaceSettings == nil && req.TTLPolicy == nil && req.Labels == nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "invalid_request", Code: http.StatusBadRequest, Message: "nothing to update"})
+		return
+	}
+
+	now := time.Now().UTC()
+
+	_, err := h.db.Exec(`
+		UPDATE workspaces SET
+			repo_url = COALESCE($2, repo_url),
+			ref = COALESCE($3, ref),
+			devcontainer_config = COALESCE($4, devcontainer_config),
+			workspace_settings = COALESCE($5, workspace_settings),
+			ttl_policy = COALESCE($6, ttl_policy),
+			labels = COALESCE($7, labels),
+			updated_at = $8
+		WHERE workspace_id = $1
+	`, id, req.RepoURL, req.Ref, req.DevcontainerConfig, req.WorkspaceSettings, req.TTLPolicy, req.Labels, now)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "db_error", Code: http.StatusInternalServerError, Message: err.Error()})
+		return
+	}
+
+	// Return updated workspace
+	// Delegate to handleGetWorkspace to fetch current state
+	h.handleGetWorkspace(w, r)
 }
 
 // handleDeleteWorkspace godoc
@@ -418,11 +771,28 @@ func (h *Handler) handleUpdateWorkspace(w http.ResponseWriter, _ *http.Request) 
 // @Failure 404 {object} ErrorResponse "Workspace not found"
 // @Failure 500 {object} ErrorResponse "Internal error"
 // @Router /workspaces/{id} [delete].
-func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusNotImplemented, ErrorResponse{
-		Error: "not_implemented",
-		Code:  http.StatusNotImplemented,
-	})
+func (h *Handler) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		id = r.URL.Query().Get("id")
+	}
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Error: "invalid_request", Code: http.StatusBadRequest, Message: "workspace id required"})
+		return
+	}
+
+	res, err := h.db.Exec(`DELETE FROM workspaces WHERE workspace_id = $1`, id)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Error: "db_error", Code: http.StatusInternalServerError, Message: err.Error()})
+		return
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		writeJSON(w, http.StatusNotFound, ErrorResponse{Error: "not_found", Code: http.StatusNotFound})
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // handleRegisterRunner godoc
@@ -500,6 +870,139 @@ func (h *Handler) handleListEvents(w http.ResponseWriter, _ *http.Request) {
 		Error: "not_implemented",
 		Code:  http.StatusNotImplemented,
 	})
+}
+
+// handleCreateOrgWorkspace godoc
+// @Summary Create organization workspace
+// @Description Create a new workspace within an organization with policies and ownership
+// @Tags Organization Workspaces
+// @Accept json
+// @Produce json
+// @Param org_id path string true "Organization ID"
+// @Param body body organization.CreateRequest true "Workspace creation request"
+// @Success 201 {object} organization.Workspace "Created workspace"
+// @Failure 400 {object} ErrorResponse "Bad request"
+// @Failure 409 {object} ErrorResponse "Conflict (slug already exists)"
+// @Failure 500 {object} ErrorResponse "Internal error"
+// @Router /organizations/{org_id}/workspaces [post].
+func (h *Handler) handleCreateOrgWorkspace(w http.ResponseWriter, r *http.Request) {
+	orgID := r.PathValue("org_id")
+	if orgID == "" {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{
+			Error:   "invalid_request",
+			Code:    http.StatusBadRequest,
+			Message: "org_id is required",
+		})
+		return
+	}
+
+	var req organization.CreateRequest
+	// Limit body to 1MB
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{
+			Error:   "invalid_request",
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Validate request
+	if err := req.Validate(); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{
+			Error:   "invalid_request",
+			Code:    http.StatusBadRequest,
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Generate workspace ID (format: ws_<random>)
+	idGen := auth.NewTokenGenerator()
+	wid, err := idGen.Generate(8)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error: "internal_error",
+			Code:  http.StatusInternalServerError,
+		})
+		return
+	}
+	workspaceID := "ws_" + wid
+
+	now := time.Now().UTC()
+
+	// Serialize policies and metadata to JSON
+	var policiesJSON []byte
+	if req.Policies != nil {
+		var err2 error
+		policiesJSON, err2 = json.Marshal(req.Policies)
+		if err2 != nil {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{
+				Error:   "invalid_request",
+				Code:    http.StatusBadRequest,
+				Message: "invalid policies format: " + err2.Error(),
+			})
+			return
+		}
+	}
+
+	var metadataJSON []byte
+	if req.Metadata != nil {
+		var err2 error
+		metadataJSON, err2 = json.Marshal(req.Metadata)
+		if err2 != nil {
+			writeJSON(w, http.StatusBadRequest, ErrorResponse{
+				Error:   "invalid_request",
+				Code:    http.StatusBadRequest,
+				Message: "invalid metadata format: " + err2.Error(),
+			})
+			return
+		}
+	}
+
+	// Insert into org_workspaces table
+	_, err = h.db.Exec(`
+		INSERT INTO org_workspaces (
+			workspace_id, org_id, name, slug, description, status, type, owner_id, owner_role,
+			policies, metadata, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+	`,
+		workspaceID,
+		orgID,
+		req.Name,
+		req.Slug,
+		req.Description,
+		"active",
+		req.Type,
+		req.OwnerID,
+		"owner",
+		policiesJSON,
+		metadataJSON,
+		now,
+		now,
+	)
+	if err != nil {
+		// Check if this is a unique constraint violation (slug already exists)
+		if err.Error() == "pq: duplicate key value violates unique constraint \"org_workspaces_org_id_slug_key\"" {
+			writeJSON(w, http.StatusConflict, ErrorResponse{
+				Error:   "workspace_exists",
+				Code:    http.StatusConflict,
+				Message: "Workspace with slug '" + req.Slug + "' already exists in this organization",
+			})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "db_error",
+			Code:    http.StatusInternalServerError,
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Create and return response
+	ws := organization.NewWorkspace(workspaceID, orgID, &req)
+	writeJSON(w, http.StatusCreated, ws)
 }
 
 // Helper
