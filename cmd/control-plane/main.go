@@ -21,7 +21,7 @@ import (
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
 	"github.com/joho/godotenv"
-	httpSwagger "github.com/swaggo/http-swagger"
+	"go.uber.org/zap"
 )
 
 // @title Quickspaces Control Plane API
@@ -58,10 +58,9 @@ func main() {
 	}
 
 	var (
-		addr    = flag.String("addr", ":8080", "HTTP listen address")
-		dbDSN   = flag.String("db", "", "Database DSN (PostgreSQL or SQLite)")
-		debug   = flag.Bool("debug", false, "Enable debug logging")
-		migrate = flag.Bool("migrate", false, "Run database migrations on startup")
+		addr  = flag.String("addr", ":8080", "HTTP listen address")
+		dbDSN = flag.String("db", "", "Database DSN (PostgreSQL or SQLite)")
+		debug = flag.Bool("debug", false, "Enable debug logging")
 	)
 
 	flag.Parse()
@@ -78,6 +77,16 @@ func main() {
 		cfg.Debug = true
 	}
 
+	// Initialize logger
+	var logger *zap.Logger
+	if cfg.Debug {
+		logger, _ = zap.NewDevelopment()
+	} else {
+		logger, _ = zap.NewProduction()
+	}
+	defer logger.Sync()
+	sugarLogger := logger.Sugar()
+
 	// Initialize database
 	databaseConn, err := database.Open(cfg.DatabaseDSN)
 	if err != nil {
@@ -87,24 +96,22 @@ func main() {
 		_ = databaseConn.Close()
 	}()
 
-	// Run migrations if requested.
-	if *migrate {
-		if err := database.Migrate(ctx, databaseConn); err != nil {
-			_ = databaseConn.Close()
-			log.Printf("failed to run migrations: %v", err)
-			return
-		}
+	// Wrap database connection
+	dbWrapper := database.NewSQLDatabase(databaseConn)
 
-		log.Println("migrations completed successfully")
+	// Initialize database schema on startup (idempotent)
+	if err := database.InitSchema(ctx, databaseConn); err != nil {
+		_ = databaseConn.Close()
+		log.Fatalf("failed to initialize database schema: %v", err)
 	}
 
-	// Initialize API handler
-	handler := api.New(databaseConn, cfg)
+	// Initialize API handler (uses Gin internally)
+	handler := api.New(dbWrapper, cfg, sugarLogger)
 
 	// Create HTTP server
 	srv := &http.Server{
 		Addr:         *addr,
-		Handler:      setupRoutes(handler, cfg),
+		Handler:      handler,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -132,59 +139,6 @@ func main() {
 		log.Printf("server shutdown error: %v", err)
 	}
 	log.Println("server stopped")
-}
-
-// setupRoutes configures all routes including Swagger UI.
-func setupRoutes(apiHandler *api.Handler, cfg *config.Config) http.Handler {
-	mux := http.NewServeMux()
-
-	// Swagger UI with pre-populated OAuth clientId
-	mux.Handle("/swagger/", corsMiddleware(httpSwagger.Handler(
-		httpSwagger.URL("/swagger.json"),
-		httpSwagger.DocExpansion("list"),
-		httpSwagger.AfterScript(fmt.Sprintf(`
-			window.ui.initOAuth({
-				clientId: %q,
-				appName: "Quickspaces Control Plane",
-				scopeSeparator: " ",
-				realm: "quickspaces"
-			});
-		`, cfg.GitHubClientID)),
-	)))
-
-	// Serve swagger.json with CORS headers and dynamic host.
-	swaggerHandler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		writer.Header().Set("Content-Type", "application/json")
-
-		data, err := loadSwaggerJSON()
-		if err != nil {
-			writer.WriteHeader(http.StatusInternalServerError)
-			log.Printf("swagger.json not found")
-
-			if _, writeErr := writer.Write([]byte(`{"error":"swagger.json not found"}`)); writeErr != nil {
-				log.Printf("failed to write swagger error response: %v", writeErr)
-			}
-			return
-		}
-
-		updatedData, err := updateSwaggerSpec(data, request)
-		if err != nil {
-			if _, err := writer.Write(data); err != nil {
-				log.Printf("failed to write swagger response: %v", err)
-			}
-			return
-		}
-
-		if _, err := writer.Write(updatedData); err != nil {
-			log.Printf("failed to write swagger response: %v", err)
-		}
-	})
-	mux.Handle("/swagger.json", corsMiddleware(swaggerHandler))
-
-	// All other routes go through the API handler.
-	mux.Handle("/", apiHandler)
-
-	return mux
 }
 
 var errSwaggerJSONNotFound = errors.New("swagger.json not found")
