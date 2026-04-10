@@ -99,7 +99,7 @@ func (p *GitHubOAuthProvider) Exchange(ctx context.Context, code string) (string
 
 // getGitHubUser retrieves authenticated user from GitHub API.
 func (p *GitHubOAuthProvider) getGitHubUser(ctx context.Context, accessToken string) (*GitHubUser, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/user", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user", nil)
 	if err != nil {
 		return nil, err
 	}

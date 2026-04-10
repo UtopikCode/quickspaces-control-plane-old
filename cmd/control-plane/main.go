@@ -3,16 +3,12 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"runtime"
 	"syscall"
 	"time"
 
@@ -139,100 +135,4 @@ func main() {
 		log.Printf("server shutdown error: %v", err)
 	}
 	log.Println("server stopped")
-}
-
-var errSwaggerJSONNotFound = errors.New("swagger.json not found")
-
-func loadSwaggerJSON() ([]byte, error) {
-	paths := []string{
-		"docs/swagger.json",
-		"./docs/swagger.json",
-	}
-
-	if cwd, err := os.Getwd(); err == nil {
-		paths = append(paths, filepath.Join(cwd, "docs/swagger.json"))
-		if moduleRoot := findModuleRoot(cwd); moduleRoot != "" {
-			paths = append(paths, filepath.Join(moduleRoot, "docs/swagger.json"))
-		}
-	}
-
-	if _, sourceFile, _, ok := runtime.Caller(0); ok {
-		sourceDir := filepath.Dir(sourceFile)
-		paths = append(paths,
-			filepath.Join(sourceDir, "../../docs/swagger.json"),
-		)
-	}
-
-	for _, path := range paths {
-		cleanPath := filepath.Clean(path)
-		if filepath.Base(cleanPath) != "swagger.json" {
-			continue
-		}
-
-		data, err := os.ReadFile(cleanPath)
-		if err == nil {
-			return data, nil
-		}
-	}
-
-	return nil, errSwaggerJSONNotFound
-}
-
-func findModuleRoot(dir string) string {
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
-	}
-}
-
-func updateSwaggerSpec(data []byte, request *http.Request) ([]byte, error) {
-	var spec map[string]interface{}
-	if err := json.Unmarshal(data, &spec); err != nil {
-		return nil, fmt.Errorf("unmarshal swagger spec: %w", err)
-	}
-
-	// Use X-Forwarded-Host if available (for proxies/reverse proxies/Codespaces)
-	host := request.Header.Get("X-Forwarded-Host")
-	if host == "" {
-		host = request.Host
-	}
-	spec["host"] = host
-
-	scheme := "http"
-	if request.TLS != nil || request.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-
-	spec["schemes"] = []string{scheme}
-
-	updatedData, err := json.Marshal(spec)
-	if err != nil {
-		return nil, fmt.Errorf("marshal swagger spec: %w", err)
-	}
-
-	return updatedData, nil
-}
-
-// corsMiddleware wraps an HTTP handler to add CORS headers (fully permissive in debug mode).
-func corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// CORS headers - permissive
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-
-		// Handle preflight requests
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-
-		next.ServeHTTP(w, r)
-	})
 }
