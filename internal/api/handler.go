@@ -11,6 +11,8 @@ import (
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	swaggerFiles "github.com/swaggo/files"
+	ginswagger "github.com/swaggo/gin-swagger"
 	"go.uber.org/zap"
 )
 
@@ -48,6 +50,9 @@ func New(db database.DB, cfg *config.Config, logger *zap.SugaredLogger) *Handler
 
 	// Middleware
 	engine.Use(h.corsMiddleware())
+
+	// Swagger documentation
+	engine.GET("/swagger/*any", ginswagger.WrapHandler(swaggerFiles.Handler))
 
 	// Health & status endpoints
 	engine.GET("/api/v1/health", h.handleHealth)
@@ -152,6 +157,14 @@ func (h *Handler) authMiddleware() gin.HandlerFunc {
 }
 
 // handleHealth returns the health status.
+// handleHealth checks the server health.
+// @Summary Health check
+// @Description Check if the server is healthy and database is accessible
+// @Tags health
+// @Produce json
+// @Success 200 {object} map[string]interface{} "Server is healthy"
+// @Failure 503 {object} map[string]interface{} "Server is unhealthy"
+// @Router /api/v1/health [get]
 func (h *Handler) handleHealth(c *gin.Context) {
 	ctx := c.Request.Context()
 	if err := h.db.Ping(ctx); err != nil {
@@ -162,6 +175,12 @@ func (h *Handler) handleHealth(c *gin.Context) {
 }
 
 // handleStatus returns the server status.
+// @Summary Server status
+// @Description Get server status, version, and debug information
+// @Tags status
+// @Produce json
+// @Success 200 {object} map[string]interface{}
+// @Router /api/v1/status [get]
 func (h *Handler) handleStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"status":  "ok",
@@ -171,6 +190,12 @@ func (h *Handler) handleStatus(c *gin.Context) {
 }
 
 // handleGitHubLogin initiates GitHub OAuth login.
+// @Summary GitHub login
+// @Description Initiate GitHub OAuth login flow
+// @Tags authentication
+// @Produce json
+// @Success 302 "Redirect to GitHub OAuth authorization"
+// @Router /auth/github/login [get]
 func (h *Handler) handleGitHubLogin(c *gin.Context) {
 	// Generate CSRF state
 	state := uuid.New().String()
@@ -186,6 +211,16 @@ func (h *Handler) handleGitHubLogin(c *gin.Context) {
 }
 
 // handleGitHubCallback handles GitHub OAuth callback.
+// @Summary GitHub OAuth callback
+// @Description GitHub OAuth callback endpoint - handles the authorization code
+// @Tags authentication
+// @Produce json
+// @Param code query string true "GitHub authorization code"
+// @Param state query string true "CSRF state token"
+// @Success 302 "Redirect with authorization token"
+// @Failure 400 {object} map[string]interface{} "Missing code or state"
+// @Failure 401 {object} map[string]interface{} "Invalid state or authorization failed"
+// @Router /auth/github/callback [get]
 func (h *Handler) handleGitHubCallback(c *gin.Context) {
 	// Get authorization code and state
 	code := c.Query("code")

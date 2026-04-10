@@ -139,27 +139,27 @@ CREATE TABLE IF NOT EXISTS organizations (
 	name VARCHAR(255) NOT NULL,
 	slug VARCHAR(255) UNIQUE NOT NULL,
 	description TEXT,
-	owner_id VARCHAR(255) NOT NULL,
+	owner_id INT NOT NULL,
 	status VARCHAR(50) NOT NULL DEFAULT 'active',
 	billing_contact VARCHAR(255),
 	auth_providers JSONB DEFAULT '[]'::JSONB,
-	created_by VARCHAR(255) NOT NULL,
+	created_by INT NOT NULL,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	FOREIGN KEY (owner_id) REFERENCES users(provider_user_id) ON DELETE CASCADE,
-	FOREIGN KEY (created_by) REFERENCES users(provider_user_id) ON DELETE RESTRICT
+	FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE,
+	FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
 );
 
 -- Organization members
 CREATE TABLE IF NOT EXISTS organization_members (
 	id SERIAL PRIMARY KEY,
 	org_id VARCHAR(255) NOT NULL,
-	user_id VARCHAR(255) NOT NULL,
+	user_id INT NOT NULL,
 	role VARCHAR(50) NOT NULL,
 	invited_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	joined_at TIMESTAMP,
 	FOREIGN KEY (org_id) REFERENCES organizations(org_id) ON DELETE CASCADE,
-	FOREIGN KEY (user_id) REFERENCES users(provider_user_id) ON DELETE CASCADE,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
 	UNIQUE (org_id, user_id)
 );
 

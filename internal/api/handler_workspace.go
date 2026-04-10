@@ -11,7 +11,14 @@ import (
 )
 
 // ListWorkspaces retrieves all workspaces for the authenticated account.
-// GET /api/v1/workspaces
+// @Summary List workspaces
+// @Description Get all workspaces for the authenticated account
+// @Tags workspaces
+// @Produce json
+// @Security Bearer
+// @Success 200 {array} map[string]interface{}
+// @Failure 401 {object} map[string]interface{} "Unauthorized"
+// @Router /api/v1/workspaces [get]
 func (h *Handler) ListWorkspaces(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -39,7 +46,17 @@ func (h *Handler) ListWorkspaces(c *gin.Context) {
 }
 
 // CreateWorkspace creates a new workspace for the authenticated account.
-// POST /api/v1/workspaces
+// @Summary Create workspace
+// @Description Create a new workspace for the authenticated account
+// @Tags workspaces
+// @Accept json
+// @Produce json
+// @Security Bearer
+// @Param body body map[string]interface{} true "Workspace creation data"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{} "Bad request"
+// @Failure 401 {object} map[string]interface{} "Unauthorized"
+// @Router /api/v1/workspaces [post]
 func (h *Handler) CreateWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -84,7 +101,17 @@ func (h *Handler) CreateWorkspace(c *gin.Context) {
 }
 
 // GetWorkspace retrieves a specific workspace.
-// GET /api/v1/workspaces/:id
+// @Summary Get workspace
+// @Description Retrieve a specific workspace by ID
+// @Tags workspaces
+// @Produce json
+// @Security Bearer
+// @Param id path string true "Workspace ID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{} "Unauthorized"
+// @Failure 403 {object} map[string]interface{} "Forbidden"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/workspaces/{id} [get]
 func (h *Handler) GetWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -115,7 +142,20 @@ func (h *Handler) GetWorkspace(c *gin.Context) {
 }
 
 // UpdateWorkspaceState updates the desired state of a workspace.
-// PATCH /api/v1/workspaces/:id
+// @Summary Update workspace state
+// @Description Update the desired state of a workspace
+// @Tags workspaces
+// @Accept json
+// @Produce json
+// @Security Bearer
+// @Param id path string true "Workspace ID"
+// @Param body body map[string]interface{} true "State update data"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{} "Bad request"
+// @Failure 401 {object} map[string]interface{} "Unauthorized"
+// @Failure 403 {object} map[string]interface{} "Forbidden"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/workspaces/{id} [patch]
 func (h *Handler) UpdateWorkspaceState(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -163,7 +203,17 @@ func (h *Handler) UpdateWorkspaceState(c *gin.Context) {
 }
 
 // DeleteWorkspace deletes a workspace.
-// DELETE /api/v1/workspaces/:id
+// @Summary Delete workspace
+// @Description Delete a workspace by ID
+// @Tags workspaces
+// @Produce json
+// @Security Bearer
+// @Param id path string true "Workspace ID"
+// @Success 204 "No content"
+// @Failure 401 {object} map[string]interface{} "Unauthorized"
+// @Failure 403 {object} map[string]interface{} "Forbidden"
+// @Failure 404 {object} map[string]interface{} "Not found"
+// @Router /api/v1/workspaces/{id} [delete]
 func (h *Handler) DeleteWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {

@@ -11,7 +11,15 @@ import (
 )
 
 // RegisterRunner registers a new runner with the control plane.
-// POST /api/v1/runners/register
+// @Summary Register runner
+// @Description Register a new runner or update an existing runner
+// @Tags runners
+// @Accept json
+// @Produce json
+// @Param body body map[string]interface{} true "Runner registration data"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{} "Bad request"
+// @Router /api/v1/runners/register [post]
 func (h *Handler) RegisterRunner(c *gin.Context) {
 	var req runner.RunnerRegistrationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -94,7 +102,17 @@ func (h *Handler) RegisterRunner(c *gin.Context) {
 }
 
 // RunnerHeartbeat receives heartbeat updates from a runner and sends pending instructions.
-// POST /api/v1/runners/:id/heartbeat
+// @Summary Runner heartbeat
+// @Description Send a heartbeat update from a runner and receive pending instructions
+// @Tags runners
+// @Accept json
+// @Produce json
+// @Param id path string true "Runner ID"
+// @Param body body map[string]interface{} true "Heartbeat data including status and capacity"
+// @Success 200 {object} map[string]interface{} "Instructions to execute"
+// @Failure 400 {object} map[string]interface{} "Bad request"
+// @Failure 404 {object} map[string]interface{} "Runner not found"
+// @Router /api/v1/runners/{id}/heartbeat [post]
 func (h *Handler) RunnerHeartbeat(c *gin.Context) {
 	runnerID := c.Param("id")
 
@@ -190,7 +208,14 @@ func (h *Handler) RunnerHeartbeat(c *gin.Context) {
 }
 
 // GetRunner retrieves runner details.
-// GET /api/v1/runners/:id
+// @Summary Get runner
+// @Description Retrieve runner details including capabilities
+// @Tags runners
+// @Produce json
+// @Param id path string true "Runner ID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{} "Runner not found"
+// @Router /api/v1/runners/{id} [get]
 func (h *Handler) GetRunner(c *gin.Context) {
 	runnerID := c.Param("id")
 
@@ -209,7 +234,13 @@ func (h *Handler) GetRunner(c *gin.Context) {
 }
 
 // ListRunners retrieves all runners.
-// GET /api/v1/runners
+// @Summary List runners
+// @Description Get all registered runners
+// @Tags runners
+// @Produce json
+// @Success 200 {array} map[string]interface{}
+// @Failure 500 {object} map[string]interface{} "Internal error"
+// @Router /api/v1/runners [get]
 func (h *Handler) ListRunners(c *gin.Context) {
 	runners, err := h.db.ListRunners(c.Request.Context())
 	if err != nil {

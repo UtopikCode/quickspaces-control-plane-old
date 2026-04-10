@@ -29,11 +29,11 @@ type Organization struct {
 	Name           string
 	Slug           string
 	Description    *string
-	OwnerID        string
+	OwnerID        int
 	Status         string // "active", "archived"
 	BillingContact *string
 	AuthProviders  *json.RawMessage
-	CreatedBy      string
+	CreatedBy      int
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
@@ -42,7 +42,7 @@ type Organization struct {
 type OrganizationMember struct {
 	ID        int
 	OrgID     string
-	UserID    string
+	UserID    int
 	Role      string // "owner", "admin", "operator", "editor", "viewer"
 	InvitedAt time.Time
 	JoinedAt  *time.Time
