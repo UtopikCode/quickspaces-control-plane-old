@@ -2,29 +2,30 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/UtopikCode/quickspaces-control-plane/internal/account"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
-	"github.com/UtopikCode/quickspaces-control-plane/internal/runner"
-	"github.com/UtopikCode/quickspaces-control-plane/internal/workspace"
+	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
 
 // MockDB for testing
 type MockTestDB struct {
-	accounts map[string]*account.Account
+	accounts   map[string]*database.Account
+	workspaces map[string]*database.Workspace
+	runners    map[string]*database.Runner
 }
 
 func NewMockTestDB() *MockTestDB {
 	return &MockTestDB{
-		accounts: make(map[string]*account.Account),
+		accounts:   make(map[string]*database.Account),
+		workspaces: make(map[string]*database.Workspace),
+		runners:    make(map[string]*database.Runner),
 	}
 }
 
@@ -32,80 +33,127 @@ func (m *MockTestDB) Ping(ctx context.Context) error {
 	return nil
 }
 
-func (m *MockTestDB) GetAccountByID(ctx context.Context, id string) (*account.Account, error) {
-	if acc, exists := m.accounts[id]; exists {
+func (m *MockTestDB) GetAccountByID(ctx context.Context, accountID string) (*database.Account, error) {
+	if acc, exists := m.accounts[accountID]; exists {
 		return acc, nil
 	}
 	return nil, fmt.Errorf("account not found")
 }
 
-func (m *MockTestDB) GetAccountByProvider(ctx context.Context, provider, providerUserID string) (*account.Account, error) {
+func (m *MockTestDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
 	for _, acc := range m.accounts {
-		if acc.Provider == provider && acc.ProviderUserID == providerUserID {
+		if acc.GitHubID == githubID {
 			return acc, nil
 		}
 	}
-	return nil, nil
+	return nil, fmt.Errorf("account not found")
 }
 
-func (m *MockTestDB) CreateAccount(ctx context.Context, acc *account.Account) error {
-	m.accounts[acc.AccountID] = acc
+func (m *MockTestDB) CreateAccount(ctx context.Context, acc *database.Account) error {
+	m.accounts[acc.ID] = acc
 	return nil
 }
 
-func (m *MockTestDB) UpdateAccount(ctx context.Context, acc *account.Account) error {
-	if _, exists := m.accounts[acc.AccountID]; !exists {
+func (m *MockTestDB) UpdateAccount(ctx context.Context, acc *database.Account) error {
+	if _, exists := m.accounts[acc.ID]; !exists {
 		return fmt.Errorf("account not found")
 	}
-	m.accounts[acc.AccountID] = acc
+	m.accounts[acc.ID] = acc
 	return nil
 }
 
-// Stub remaining DB methods to satisfy interface
-func (m *MockTestDB) GetWorkspaceByID(ctx context.Context, id string) (*workspace.Workspace, error) {
-	return nil, nil
+// Workspace operations
+func (m *MockTestDB) GetWorkspaceByID(ctx context.Context, id string) (*database.Workspace, error) {
+	if ws, exists := m.workspaces[id]; exists {
+		return ws, nil
+	}
+	return nil, fmt.Errorf("workspace not found")
 }
-func (m *MockTestDB) CreateWorkspace(ctx context.Context, ws *workspace.Workspace) error { return nil }
-func (m *MockTestDB) UpdateWorkspace(ctx context.Context, ws *workspace.Workspace) error { return nil }
-func (m *MockTestDB) ListWorkspacesByAccountID(ctx context.Context, accountID string) ([]*workspace.Workspace, error) {
-	return nil, nil
-}
-func (m *MockTestDB) ListWorkspacesByRunnerID(ctx context.Context, runnerID string) ([]*workspace.Workspace, error) {
-	return nil, nil
-}
-func (m *MockTestDB) CreateInstruction(ctx context.Context, instr *workspace.Instruction) error {
+
+func (m *MockTestDB) CreateWorkspace(ctx context.Context, ws *database.Workspace) error {
+	m.workspaces[ws.ID] = ws
 	return nil
 }
-func (m *MockTestDB) GetInstructionByID(ctx context.Context, id string) (*workspace.Instruction, error) {
-	return nil, nil
-}
-func (m *MockTestDB) UpdateInstructionStatus(ctx context.Context, id, status, errorMsg string) error {
+
+func (m *MockTestDB) UpdateWorkspace(ctx context.Context, ws *database.Workspace) error {
+	if _, exists := m.workspaces[ws.ID]; !exists {
+		return fmt.Errorf("workspace not found")
+	}
+	m.workspaces[ws.ID] = ws
 	return nil
 }
-func (m *MockTestDB) GetPendingInstructionsForRunner(ctx context.Context, runnerID string) ([]*runner.Instruction, error) {
-	return nil, nil
-}
-func (m *MockTestDB) ListInstructionsForWorkspace(ctx context.Context, workspaceID string) ([]*workspace.Instruction, error) {
-	return nil, nil
-}
-func (m *MockTestDB) CreateRunner(ctx context.Context, r *runner.Runner) error { return nil }
-func (m *MockTestDB) GetRunnerByID(ctx context.Context, id string) (*runner.Runner, error) {
-	return nil, nil
-}
-func (m *MockTestDB) UpdateRunner(ctx context.Context, r *runner.Runner) error  { return nil }
-func (m *MockTestDB) ListRunners(ctx context.Context) ([]*runner.Runner, error) { return nil, nil }
-func (m *MockTestDB) GetRunnerCapabilities(ctx context.Context, runnerID string) ([]runner.RunnerCapability, error) {
-	return nil, nil
-}
-func (m *MockTestDB) CreateRunnerCapability(ctx context.Context, cap *runner.RunnerCapability) error {
+
+func (m *MockTestDB) DeleteWorkspace(ctx context.Context, id string) error {
+	delete(m.workspaces, id)
 	return nil
 }
-func (m *MockTestDB) DeleteRunnerCapabilities(ctx context.Context, runnerID string) error { return nil }
-func (m *MockTestDB) CreateRunnerHeartbeat(ctx context.Context, runnerID string, data json.RawMessage) error {
+
+func (m *MockTestDB) ListWorkspacesByAccountID(ctx context.Context, accountID string) ([]*database.Workspace, error) {
+	var wss []*database.Workspace
+	for _, ws := range m.workspaces {
+		if ws.AccountID == accountID {
+			wss = append(wss, ws)
+		}
+	}
+	return wss, nil
+}
+
+func (m *MockTestDB) ListWorkspacesByRunnerID(ctx context.Context, runnerID string) ([]*database.Workspace, error) {
+	var wss []*database.Workspace
+	for _, ws := range m.workspaces {
+		if ws.RunnerID != nil && *ws.RunnerID == runnerID {
+			wss = append(wss, ws)
+		}
+	}
+	return wss, nil
+}
+
+// Runner operations
+func (m *MockTestDB) GetRunnerByID(ctx context.Context, id string) (*database.Runner, error) {
+	if r, exists := m.runners[id]; exists {
+		return r, nil
+	}
+	return nil, fmt.Errorf("runner not found")
+}
+
+func (m *MockTestDB) GetRunnerByRunnerID(ctx context.Context, userRunnerID string) (*database.Runner, error) {
+	for _, r := range m.runners {
+		if r.RunnerID == userRunnerID {
+			return r, nil
+		}
+	}
+	return nil, fmt.Errorf("runner not found")
+}
+
+func (m *MockTestDB) CreateRunner(ctx context.Context, r *database.Runner) error {
+	m.runners[r.ID] = r
 	return nil
 }
-func (m *MockTestDB) GetRunnerHeartbeats(ctx context.Context, runnerID string, limit int) ([]json.RawMessage, error) {
-	return nil, nil
+
+func (m *MockTestDB) UpdateRunner(ctx context.Context, r *database.Runner) error {
+	if _, exists := m.runners[r.ID]; !exists {
+		return fmt.Errorf("runner not found")
+	}
+	m.runners[r.ID] = r
+	return nil
+}
+
+func (m *MockTestDB) ListRunners(ctx context.Context) ([]*database.Runner, error) {
+	var runners []*database.Runner
+	for _, r := range m.runners {
+		runners = append(runners, r)
+	}
+	return runners, nil
+}
+
+func (m *MockTestDB) GetAvailableRunners(ctx context.Context) ([]*database.Runner, error) {
+	var runners []*database.Runner
+	for _, r := range m.runners {
+		if r.Status == "online" {
+			runners = append(runners, r)
+		}
+	}
+	return runners, nil
 }
 
 func TestCORSMiddleware(t *testing.T) {
@@ -137,7 +185,8 @@ func TestAuthMiddlewareMissingAuthHeader(t *testing.T) {
 	defer logger.Sync()
 	h := New(db, cfg, logger.Sugar())
 
-	req := httptest.NewRequest("GET", "/api/v1/accounts/self", nil)
+	// Test protected endpoint without auth header
+	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -155,7 +204,8 @@ func TestAuthMiddlewareInvalidFormat(t *testing.T) {
 	defer logger.Sync()
 	h := New(db, cfg, logger.Sugar())
 
-	req := httptest.NewRequest("GET", "/api/v1/accounts/self", nil)
+	// Test with invalid auth format
+	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "InvalidToken")
 	w := httptest.NewRecorder()
 
@@ -174,7 +224,8 @@ func TestAuthMiddlewareInvalidToken(t *testing.T) {
 	defer logger.Sync()
 	h := New(db, cfg, logger.Sugar())
 
-	req := httptest.NewRequest("GET", "/api/v1/accounts/self", nil)
+	// Test with invalid account ID
+	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer invalid-account-id")
 	w := httptest.NewRecorder()
 
@@ -193,18 +244,22 @@ func TestAuthMiddlewareValidToken(t *testing.T) {
 	defer logger.Sync()
 
 	// Create test account
-	acc := &account.Account{
-		AccountID:      "test-account-1",
-		Provider:       "github",
-		ProviderUserID: "12345",
-		Username:       "testuser",
-		CreatedAt:      time.Now(),
+	now := time.Now()
+	acc := &database.Account{
+		ID:               "test-account-1",
+		GitHubID:         12345,
+		GitHubUsername:   "testuser",
+		GitHubOAuthToken: "token123",
+		TokenExpiresAt:   &now,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 	db.CreateAccount(context.Background(), acc)
 
 	h := New(db, cfg, logger.Sugar())
 
-	req := httptest.NewRequest("GET", "/api/v1/accounts/self", nil)
+	// Test with valid token
+	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer test-account-1")
 	w := httptest.NewRecorder()
 
@@ -244,7 +299,8 @@ func TestStatusEndpoint(t *testing.T) {
 	defer logger.Sync()
 	h := New(db, cfg, logger.Sugar())
 
-	req := httptest.NewRequest("GET", "/api/v1/status", nil)
+	// Test health endpoint (public, no auth required)
+	req := httptest.NewRequest("GET", "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)

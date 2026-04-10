@@ -10,149 +10,18 @@ info:
   title: Quickspaces Control Plane API
   version: "1.0"
 paths:
-  /api/v1/accounts/self:
-    get:
-      description: Retrieve the authenticated account's profile information
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Account not found
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - Bearer: []
-      summary: Get current account
-      tags:
-      - accounts
-    patch:
-      consumes:
-      - application/json
-      description: Update the authenticated account's profile information
-      parameters:
-      - description: Account update data
-        in: body
-        name: body
-        required: true
-        schema:
-          additionalProperties: true
-          type: object
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad request
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties: true
-            type: object
-        "500":
-          description: Internal error
-          schema:
-            additionalProperties: true
-            type: object
-      security:
-      - Bearer: []
-      summary: Update current account
-      tags:
-      - accounts
-  /api/v1/health:
-    get:
-      description: Check if the server is healthy and database is accessible
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Server is healthy
-          schema:
-            additionalProperties: true
-            type: object
-        "503":
-          description: Server is unhealthy
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Health check
-      tags:
-      - health
-  /api/v1/runners:
-    get:
-      description: Get all registered runners
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              additionalProperties: true
-              type: object
-            type: array
-        "500":
-          description: Internal error
-          schema:
-            additionalProperties: true
-            type: object
-      summary: List runners
-      tags:
-      - runners
-  /api/v1/runners/{id}:
-    get:
-      description: Retrieve runner details including capabilities
-      parameters:
-      - description: Runner ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Runner not found
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Get runner
-      tags:
-      - runners
   /api/v1/runners/{id}/heartbeat:
     post:
       consumes:
       - application/json
-      description: Send a heartbeat update from a runner and receive pending instructions
+      description: Handle runner heartbeat and receive commands
       parameters:
       - description: Runner ID
         in: path
         name: id
         required: true
         type: string
-      - description: Heartbeat data including status and capacity
+      - description: Heartbeat data
         in: body
         name: body
         required: true
@@ -163,20 +32,22 @@ paths:
       - application/json
       responses:
         "200":
-          description: Instructions to execute
+          description: OK
           schema:
             additionalProperties: true
             type: object
-        "400":
-          description: Bad request
+        "401":
+          description: Unauthorized
           schema:
             additionalProperties: true
             type: object
         "404":
-          description: Runner not found
+          description: Not Found
           schema:
             additionalProperties: true
             type: object
+      security:
+      - Bearer: []
       summary: Runner heartbeat
       tags:
       - runners
@@ -184,7 +55,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Register a new runner or update an existing runner
+      description: Register a new runner with the control plane
       parameters:
       - description: Runner registration data
         in: body
@@ -202,27 +73,13 @@ paths:
             additionalProperties: true
             type: object
         "400":
-          description: Bad request
+          description: Bad Request
           schema:
             additionalProperties: true
             type: object
       summary: Register runner
       tags:
       - runners
-  /api/v1/status:
-    get:
-      description: Get server status, version, and debug information
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Server status
-      tags:
-      - status
   /api/v1/workspaces:
     get:
       description: Get all workspaces for the authenticated account
@@ -267,7 +124,7 @@ paths:
             additionalProperties: true
             type: object
         "400":
-          description: Bad request
+          description: Bad Request
           schema:
             additionalProperties: true
             type: object
@@ -290,23 +147,16 @@ paths:
         name: id
         required: true
         type: string
-      produces:
-      - application/json
       responses:
         "204":
-          description: No content
+          description: No Content
         "401":
           description: Unauthorized
           schema:
             additionalProperties: true
             type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties: true
-            type: object
         "404":
-          description: Not found
+          description: Not Found
           schema:
             additionalProperties: true
             type: object
@@ -316,7 +166,7 @@ paths:
       tags:
       - workspaces
     get:
-      description: Retrieve a specific workspace by ID
+      description: Get a single workspace by ID
       parameters:
       - description: Workspace ID
         in: path
@@ -336,13 +186,8 @@ paths:
           schema:
             additionalProperties: true
             type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties: true
-            type: object
         "404":
-          description: Not found
+          description: Not Found
           schema:
             additionalProperties: true
             type: object
@@ -354,14 +199,14 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Update the desired state of a workspace
+      description: Update workspace metadata (runtime_config, etc.)
       parameters:
       - description: Workspace ID
         in: path
         name: id
         required: true
         type: string
-      - description: State update data
+      - description: Workspace update data
         in: body
         name: body
         required: true
@@ -377,7 +222,7 @@ paths:
             additionalProperties: true
             type: object
         "400":
-          description: Bad request
+          description: Bad Request
           schema:
             additionalProperties: true
             type: object
@@ -386,64 +231,175 @@ paths:
           schema:
             additionalProperties: true
             type: object
-        "403":
-          description: Forbidden
-          schema:
-            additionalProperties: true
-            type: object
         "404":
-          description: Not found
+          description: Not Found
           schema:
             additionalProperties: true
             type: object
       security:
       - Bearer: []
-      summary: Update workspace state
+      summary: Update workspace
       tags:
       - workspaces
-  /auth/github/callback:
-    get:
-      description: GitHub OAuth callback endpoint - handles the authorization code
+  /api/v1/workspaces/{id}/pause:
+    post:
+      description: Pause a workspace
       parameters:
-      - description: GitHub authorization code
-        in: query
-        name: code
-        required: true
-        type: string
-      - description: CSRF state token
-        in: query
-        name: state
+      - description: Workspace ID
+        in: path
+        name: id
         required: true
         type: string
       produces:
       - application/json
       responses:
-        "302":
-          description: Redirect with authorization token
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
         "400":
-          description: Missing code or state
+          description: Bad Request
           schema:
             additionalProperties: true
             type: object
         "401":
-          description: Invalid state or authorization failed
+          description: Unauthorized
           schema:
             additionalProperties: true
             type: object
-      summary: GitHub OAuth callback
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - Bearer: []
+      summary: Pause workspace
       tags:
-      - authentication
-  /auth/github/login:
-    get:
-      description: Initiate GitHub OAuth login flow
+      - workspaces
+  /api/v1/workspaces/{id}/start:
+    post:
+      description: Start a workspace
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
-        "302":
-          description: Redirect to GitHub OAuth authorization
-      summary: GitHub login
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: No available runners
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - Bearer: []
+      summary: Start workspace
       tags:
-      - authentication
+      - workspaces
+  /api/v1/workspaces/{id}/stop:
+    post:
+      description: Stop a workspace
+      parameters:
+      - description: Workspace ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - Bearer: []
+      summary: Stop workspace
+      tags:
+      - workspaces
+  /auth/github/callback:
+    post:
+      consumes:
+      - application/json
+      description: Exchange GitHub code for account
+      parameters:
+      - description: OAuth callback data
+        in: body
+        name: body
+        required: true
+        schema:
+          additionalProperties: true
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Handle GitHub OAuth callback
+      tags:
+      - auth
+  /auth/github/login:
+    post:
+      description: Start GitHub OAuth flow
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Initiate GitHub OAuth login
+      tags:
+      - auth
 schemes:
 - http
 - https

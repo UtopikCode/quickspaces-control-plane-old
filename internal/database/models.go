@@ -1,201 +1,53 @@
 package database
 
 import (
-	"database/sql"
-	"database/sql/driver"
 	"encoding/json"
-	"fmt"
 	"time"
 )
 
-// User represents an authenticated user in the system.
-// Supports multiple repository providers (GitHub, GitLab).
-type User struct {
-	ID              int
-	Provider        string  // "github", "gitlab"
-	ProviderUserID  string  // Provider-specific user ID
-	Username        string  // Human-readable username
-	Email           string  // Email address
-	Name            string  // Display name
-	PreferredRegion *string // Preferred region for workspace execution
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-}
-
-// Organization represents an organization (trust boundary, billing, governance).
-type Organization struct {
-	ID             int
-	OrgID          string
-	Name           string
-	Slug           string
-	Description    *string
-	OwnerID        int
-	Status         string // "active", "archived"
-	BillingContact *string
-	AuthProviders  *json.RawMessage
-	CreatedBy      int
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-// OrganizationMember represents a member of an organization.
-type OrganizationMember struct {
-	ID        int
-	OrgID     string
-	UserID    int
-	Role      string // "owner", "admin", "operator", "editor", "viewer"
-	InvitedAt time.Time
-	JoinedAt  *time.Time
-}
-
-// Provider represents a cloud provider attached to an organization.
-type Provider struct {
-	ID              int
-	ProviderID      string
-	OrgID           string
-	Type            string // "aws", "azure", "proxmox", "gcp", "digitalocean"
-	Name            string
-	Region          *string
-	Status          string // "active", "degraded", "offline"
-	CostTier        string // "standard", "premium", "enterprise"
-	Capabilities    *json.RawMessage
-	Credentials     *json.RawMessage // Encrypted/protected in storage
-	Metadata        *json.RawMessage
-	LastHealthCheck *time.Time
-	HealthData      *json.RawMessage
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+// Account represents an authenticated user identity (GitHub OAuth).
+// v1 spec: single source of truth is GitHub user ID.
+type Account struct {
+	ID               string     // UUID
+	GitHubID         int64      // GitHub user ID; source of truth
+	GitHubUsername   string     // GitHub username; display only
+	GitHubOAuthToken string     // OAuth token; encrypted at rest
+	TokenExpiresAt   *time.Time // Token expiration
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // Runner represents a compute node registered with the control plane.
+// v1 spec: minimal runner model with generic tags.
 type Runner struct {
-	ID               int
-	RunnerID         string
-	Status           string // "online", "draining", "offline"
-	MaxConcurrent    int
-	CurrentCount     int
-	Region           *string
-	CostTier         *string
-	ContainerRuntime *string
-	LastHeartbeat    *time.Time
-	CertFingerprint  *string
-	PublicKey        *string
-	Operator         *string
-	RegisteredAt     time.Time
-	UpdatedAt        time.Time
-	Capabilities     []string // Features this runner supports
+	ID                      string // UUID
+	RunnerID                string // User-assigned unique identifier (DNS name or UUID)
+	Status                  string // "online" or "offline"
+	LastHeartbeatAt         *time.Time
+	MaxConcurrentWorkspaces int             // Max concurrent workspaces
+	Tags                    json.RawMessage // Generic JSON: { "region": "us-west-1", "container_runtime": "docker" }
+	RunnerSecretHash        string          // Hash of issued secret (never plaintext)
+	CertFingerprint         *string         // SHA256 fingerprint
+	PublicKey               *string         // PEM-encoded public key
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
 }
 
 // Workspace represents a workspace in the system.
-// Workspaces reference repositories from any supported provider.
+// v1 spec: core persistent entity; Account → Workspace → Runner.
 type Workspace struct {
-	ID                 int
-	WorkspaceID        string
-	OwnerProvider      string // "github", "gitlab"
-	OwnerProviderID    string // Provider-specific owner user ID (not username)
-	RepoProvider       string // "github", "gitlab"
-	RepoOwner          string // Owner/org identifier on the provider
-	RepoName           string // Repository name on the provider
-	RepoURL            string // Full repository URL
-	Ref                string // Branch, tag, or commit ref
-	DevcontainerConfig *json.RawMessage
-	WorkspaceSettings  *json.RawMessage
-	DesiredState       string // "running", "paused", "stopped", "terminated"
-	ActualState        string // Runner-reported state
-	RunnerID           *string
-	ConnectionURL      *string
-	InitialStartup     *time.Time
-	PausedAt           *time.Time
-	TTLPolicy          *string
-	Labels             *json.RawMessage
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
-
-// OrgWorkspace represents an organization-scoped workspace (for resource provisioning).
-type OrgWorkspace struct {
-	ID          int
-	WorkspaceID string
-	OrgID       string
-	Name        string
-	Slug        string
-	Description *string
-	Status      string // "active", "paused", "archived"
-	Type        string // "production", "staging", "sandbox"
-	OwnerID     string
-	OwnerRole   string
-	Policies    *json.RawMessage
-	Metadata    *json.RawMessage
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-// Event represents an audit/observability event.
-type Event struct {
-	ID          int
-	EventID     string
-	Timestamp   time.Time
-	EventType   string
-	WorkspaceID *string
-	RunnerID    *string
-	UserID      *string
-	Actor       string
-	Details     *json.RawMessage
-	Severity    string // "info", "warning", "error"
-}
-
-// NullTime is a nullable time.Time.
-type NullTime sql.NullTime
-
-// Scan implements sql.Scanner.
-func (nt *NullTime) Scan(value interface{}) error {
-	if err := (*sql.NullTime)(nt).Scan(value); err != nil {
-		return fmt.Errorf("failed to scan NullTime: %w", err)
-	}
-	return nil
-}
-
-// Value implements driver.Valuer.
-func (nt NullTime) Value() (driver.Value, error) {
-	value, err := (sql.NullTime)(nt).Value()
-	if err != nil {
-		return nil, fmt.Errorf("failed to value NullTime: %w", err)
-	}
-	return value, nil
-}
-
-// NullString is a nullable string.
-type NullString sql.NullString
-
-// Scan implements sql.Scanner.
-func (ns *NullString) Scan(value interface{}) error {
-	if err := (*sql.NullString)(ns).Scan(value); err != nil {
-		return fmt.Errorf("failed to scan NullString: %w", err)
-	}
-	return nil
-}
-
-// Value implements driver.Valuer.
-func (ns NullString) Value() (driver.Value, error) {
-	value, err := (sql.NullString)(ns).Value()
-	if err != nil {
-		return nil, fmt.Errorf("failed to value NullString: %w", err)
-	}
-	return value, nil
-}
-
-// ServicePrincipal represents a non-human identity (CI/CD bot) in the system.
-type ServicePrincipal struct {
-	ID          int
-	PrincipalID string
-	OrgID       string
-	Name        string
-	Description *string
-	Status      string // "active", "revoked"
-	Scopes      *json.RawMessage
-	ExpiresAt   *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            string          // UUID
+	AccountID     string          // FK to accounts; no workspace without owner
+	SourceType    string          // "github_repo" (hardcoded for v1)
+	SourceConfig  json.RawMessage // { "owner": "...", "name": "...", "ref": "...", "url": "..." }
+	AdapterType   string          // "docker", "podman", "vm", etc. (runner interprets)
+	RuntimeConfig json.RawMessage // { "memory_mb": 2048, "cpu_cores": 2, ... }
+	DesiredState  string          // "created", "running", "paused", "stopped"
+	ActualState   string          // Set only by runner report; same enum as desired
+	RunnerID      *string         // FK to runners; NULL if unassigned
+	ConnectionURL *string         // Set by runner when actual_state = "running"
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // PrincipalToken represents an API token for a service principal.

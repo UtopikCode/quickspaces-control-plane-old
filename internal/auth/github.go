@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/UtopikCode/quickspaces-control-plane/internal/account"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
 	"github.com/google/uuid"
 	"golang.org/x/oauth2"
@@ -52,49 +51,54 @@ func NewGitHubOAuthProvider(clientID, clientSecret, redirectURL string, db datab
 	}
 }
 
-// AuthCodeURL returns the URL for starting OAuth flow.
-func (p *GitHubOAuthProvider) AuthCodeURL(state string) string {
+// GetAuthURL returns the URL for starting OAuth flow.
+func (p *GitHubOAuthProvider) GetAuthURL(state string) string {
 	return p.config.AuthCodeURL(state)
 }
 
-// Exchange exchanges authorization code for account ID.
-func (p *GitHubOAuthProvider) Exchange(ctx context.Context, code string) (string, error) {
+// ExchangeCodeForAccount exchanges authorization code for an Account.
+// Returns the Account (creating it if necessary).
+func (p *GitHubOAuthProvider) ExchangeCodeForAccount(ctx context.Context, code string) (*database.Account, error) {
 	token, err := p.config.Exchange(ctx, code)
 	if err != nil {
-		return "", fmt.Errorf("failed to exchange code: %w", err)
+		return nil, fmt.Errorf("failed to exchange code: %w", err)
 	}
 
 	ghUser, err := p.getGitHubUser(ctx, token.AccessToken)
 	if err != nil {
-		return "", fmt.Errorf("failed to get GitHub user: %w", err)
+		return nil, fmt.Errorf("failed to get GitHub user: %w", err)
 	}
 
-	acc, _ := p.db.GetAccountByProvider(ctx, "github", fmt.Sprintf("%d", ghUser.ID))
+	// Try to find existing account by GitHub ID
+	acc, _ := p.db.GetAccountByGitHubID(ctx, int64(ghUser.ID))
 
 	if acc != nil {
-		acc.Email = ghUser.Email
-		acc.Username = ghUser.Login
-		acc.AvatarURL = ghUser.AvatarURL
+		// Update existing account with fresh token
+		acc.GitHubOAuthToken = token.AccessToken
+		acc.TokenExpiresAt = &token.Expiry
+		acc.UpdatedAt = time.Now()
 		if err := p.db.UpdateAccount(ctx, acc); err != nil {
-			return "", err
+			return nil, fmt.Errorf("failed to update account: %w", err)
 		}
-		return acc.AccountID, nil
+		return acc, nil
 	}
 
-	acc = &account.Account{
-		AccountID:      uuid.New().String(),
-		Provider:       "github",
-		ProviderUserID: fmt.Sprintf("%d", ghUser.ID),
-		Username:       ghUser.Login,
-		Email:          ghUser.Email,
-		AvatarURL:      ghUser.AvatarURL,
-		CreatedAt:      time.Now(),
+	// Create new account
+	now := time.Now()
+	acc = &database.Account{
+		ID:               uuid.New().String(),
+		GitHubID:         int64(ghUser.ID),
+		GitHubUsername:   ghUser.Login,
+		GitHubOAuthToken: token.AccessToken,
+		TokenExpiresAt:   &token.Expiry,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 	if err := p.db.CreateAccount(ctx, acc); err != nil {
-		return "", err
+		return nil, fmt.Errorf("failed to create account: %w", err)
 	}
 
-	return acc.AccountID, nil
+	return acc, nil
 }
 
 // getGitHubUser retrieves authenticated user from GitHub API.

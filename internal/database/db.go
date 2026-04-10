@@ -4,54 +4,38 @@ package database
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 
-	"github.com/UtopikCode/quickspaces-control-plane/internal/account"
-	"github.com/UtopikCode/quickspaces-control-plane/internal/runner"
-	"github.com/UtopikCode/quickspaces-control-plane/internal/workspace"
 	_ "github.com/lib/pq" // register PostgreSQL driver
 )
 
 // DB defines the database interface for the control plane.
+// v1 spec: minimal CRUD operations for Account, Workspace, Runner.
 type DB interface {
 	// Health
 	Ping(ctx context.Context) error
 
 	// Account operations
-	GetAccountByID(ctx context.Context, accountID string) (*account.Account, error)
-	CreateAccount(ctx context.Context, acc *account.Account) error
-	UpdateAccount(ctx context.Context, acc *account.Account) error
-	GetAccountByProvider(ctx context.Context, provider, providerUserID string) (*account.Account, error)
+	GetAccountByID(ctx context.Context, accountID string) (*Account, error)
+	GetAccountByGitHubID(ctx context.Context, githubID int64) (*Account, error)
+	CreateAccount(ctx context.Context, acc *Account) error
+	UpdateAccount(ctx context.Context, acc *Account) error
 
 	// Workspace operations
-	GetWorkspaceByID(ctx context.Context, workspaceID string) (*workspace.Workspace, error)
-	CreateWorkspace(ctx context.Context, ws *workspace.Workspace) error
-	UpdateWorkspace(ctx context.Context, ws *workspace.Workspace) error
-	ListWorkspacesByAccountID(ctx context.Context, accountID string) ([]*workspace.Workspace, error)
-	ListWorkspacesByRunnerID(ctx context.Context, runnerID string) ([]*workspace.Workspace, error)
-
-	// Instruction operations
-	CreateInstruction(ctx context.Context, instr *workspace.Instruction) error
-	GetInstructionByID(ctx context.Context, instructionID string) (*workspace.Instruction, error)
-	UpdateInstructionStatus(ctx context.Context, instructionID, status, errorMsg string) error
-	GetPendingInstructionsForRunner(ctx context.Context, runnerID string) ([]*runner.Instruction, error)
-	ListInstructionsForWorkspace(ctx context.Context, workspaceID string) ([]*workspace.Instruction, error)
+	GetWorkspaceByID(ctx context.Context, workspaceID string) (*Workspace, error)
+	CreateWorkspace(ctx context.Context, ws *Workspace) error
+	UpdateWorkspace(ctx context.Context, ws *Workspace) error
+	DeleteWorkspace(ctx context.Context, workspaceID string) error
+	ListWorkspacesByAccountID(ctx context.Context, accountID string) ([]*Workspace, error)
+	ListWorkspacesByRunnerID(ctx context.Context, runnerID string) ([]*Workspace, error)
 
 	// Runner operations
-	GetRunnerByID(ctx context.Context, runnerID string) (*runner.Runner, error)
-	CreateRunner(ctx context.Context, r *runner.Runner) error
-	UpdateRunner(ctx context.Context, r *runner.Runner) error
-	ListRunners(ctx context.Context) ([]*runner.Runner, error)
-
-	// Runner capability operations
-	GetRunnerCapabilities(ctx context.Context, runnerID string) ([]runner.RunnerCapability, error)
-	CreateRunnerCapability(ctx context.Context, cap *runner.RunnerCapability) error
-	DeleteRunnerCapabilities(ctx context.Context, runnerID string) error
-
-	// Heartbeat logging
-	CreateRunnerHeartbeat(ctx context.Context, runnerID string, data json.RawMessage) error
-	GetRunnerHeartbeats(ctx context.Context, runnerID string, limit int) ([]json.RawMessage, error)
+	GetRunnerByID(ctx context.Context, runnerID string) (*Runner, error)
+	GetRunnerByRunnerID(ctx context.Context, userRunnerID string) (*Runner, error)
+	CreateRunner(ctx context.Context, r *Runner) error
+	UpdateRunner(ctx context.Context, r *Runner) error
+	ListRunners(ctx context.Context) ([]*Runner, error)
+	GetAvailableRunners(ctx context.Context) ([]*Runner, error)
 }
 
 // Open opens a connection to the database.
