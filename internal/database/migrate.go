@@ -16,7 +16,7 @@ func InitSchema(ctx context.Context, db *sql.DB) error {
 		log.Printf("Warning: failed to drop old schema (may not exist): %v", err)
 		// Don't fail if dropping old schema fails - it might not exist
 	}
-	
+
 	// Create new v1 schema
 	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
 		return fmt.Errorf("failed to initialize schema: %w", err)
