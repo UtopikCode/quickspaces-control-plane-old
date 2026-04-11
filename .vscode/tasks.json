@@ -1,0 +1,123 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "go: build",
+      "type": "shell",
+      "command": "go",
+      "args": ["build", "-o", "${workspaceFolder}/bin/control-plane", "${workspaceFolder}/cmd/control-plane"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "silent",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "go: test",
+      "type": "shell",
+      "command": "go",
+      "args": ["test", "./...", "-timeout", "30s", "-v"],
+      "group": {
+        "kind": "test"
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "new"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "go: test coverage",
+      "type": "shell",
+      "command": "go",
+      "args": ["test", "./...", "-v", "-race", "-coverprofile=coverage.out", "-covermode=atomic", "-timeout", "30s"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "new"
+      }
+    },
+    {
+      "label": "go: lint",
+      "type": "shell",
+      "command": "golangci-lint",
+      "args": ["run"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "docker-compose up db",
+      "type": "shell",
+      "command": "docker-compose",
+      "args": ["up", "-d", "postgres"],
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^.*$",
+          "file": 1,
+          "location": 2,
+          "message": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Creating|Starting",
+          "endsPattern": "done|started"
+        }
+      }
+    },
+    {
+      "label": "swagger: generate",
+      "type": "shell",
+      "command": "bash",
+      "args": ["-c", "cd ${workspaceFolder} && go install github.com/swaggo/swag/cmd/swag@latest && swag init -g cmd/control-plane/main.go"],
+      "presentation": {
+        "echo": true,
+        "reveal": "silent",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "make: swagger",
+      "type": "shell",
+      "command": "make",
+      "args": ["swagger"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "swagger: watch",
+      "type": "shell",
+      "command": "bash",
+      "args": ["-c", "cd ${workspaceFolder} && go install github.com/swaggo/swag/cmd/swag@latest && echo 'Swagger watch started' && while true; do inotifywait -e modify -r cmd/control-plane internal/api && swag init -g cmd/control-plane/main.go && echo 'Swagger spec updated'; done"],
+      "isBackground": true,
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

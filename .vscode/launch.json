@@ -1,0 +1,56 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug API Server",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/cmd/control-plane",
+      "args": ["-addr", ":8080", "-debug"],
+      "env": {
+        "DATABASE_URL": "postgres://postgres:postgres@localhost:5432/quickspaces?sslmode=disable"
+      },
+      "showLog": true,
+      "preLaunchTask": "go: build",
+      "serverReadyAction": {
+        "pattern": "starting server on",
+        "uriFormat": "http://localhost:8080/docs/swagger-ui.html",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Run API Server",
+      "type": "go",
+      "request": "launch",
+      "mode": "exec",
+      "program": "${workspaceFolder}/bin/control-plane",
+      "args": ["-addr", ":8080"],
+      "env": {
+        "DATABASE_URL": "postgres://postgres:postgres@localhost:5432/quickspaces?sslmode=disable"
+      },
+      "preLaunchTask": "go: build",
+      "serverReadyAction": {
+        "pattern": "starting server on",
+        "uriFormat": "http://localhost:8080/docs/swagger-ui.html",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Debug Tests",
+      "type": "go",
+      "request": "launch",
+      "mode": "test",
+      "program": "${fileDirname}",
+      "args": ["-test.timeout", "30s", "-test.v"]
+    },
+    {
+      "name": "Test API Package",
+      "type": "go",
+      "request": "launch",
+      "mode": "test",
+      "program": "${workspaceFolder}/internal/api",
+      "args": ["-test.timeout", "30s", "-test.v"]
+    }
+  ]
+}
