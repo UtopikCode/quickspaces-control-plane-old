@@ -17,7 +17,8 @@ type DB interface {
 
 	// Account operations
 	GetAccountByID(ctx context.Context, accountID string) (*Account, error)
-	GetAccountByGitHubID(ctx context.Context, githubID int64) (*Account, error)
+	GetAccountByProviderID(ctx context.Context, provider string, providerID interface{}) (*Account, error)
+	GetAccountByGitHubID(ctx context.Context, githubID int64) (*Account, error) // deprecated; use GetAccountByProviderID
 	CreateAccount(ctx context.Context, acc *Account) error
 	UpdateAccount(ctx context.Context, acc *Account) error
 

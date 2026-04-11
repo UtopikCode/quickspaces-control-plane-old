@@ -12,7 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	_ "github.com/UtopikCode/quickspaces-control-plane/docs"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/api"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/config"
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
@@ -20,21 +19,9 @@ import (
 	"go.uber.org/zap"
 )
 
-// @title Quickspaces Control Plane API
-// @version 1.0
-// @description REST API for Quickspaces control plane - manages workspaces and runners
-// @termsOfService http://swagger.io/terms/
-// @contact.name API Support
-// @license.name Apache 2.0
-// @host localhost:8080
-// @BasePath /api/v1
-// @schemes http https
-//
-// @securityDefinitions.oauth2.implicit OAuth2Implicit
-// @authorizationUrl http://localhost:8080/api/v1/auth/github/login
-// @description GitHub OAuth2 authentication
-// @scopes.read:user Read user info
-// @scopes.repo Access repositories
+// Quickspaces Control Plane API
+// REST API for managing workspaces and runners
+// OAuth2 authentication via GitHub
 
 func main() {
 	// Load .env file for local development (won't fail if missing)
@@ -80,7 +67,7 @@ func main() {
 	} else {
 		logger, _ = zap.NewProduction()
 	}
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 	sugarLogger := logger.Sugar()
 
 	// Initialize database

@@ -5,16 +5,21 @@ import (
 	"time"
 )
 
-// Account represents an authenticated user identity (GitHub OAuth).
-// v1 spec: single source of truth is GitHub user ID.
+// Account represents an authenticated user identity.
+// v1 spec: single source of truth is the provider's user identifier.
+// Supports multiple identity providers (GitHub, GitLab, OIDC, etc.); provider-agnostic fields.
 type Account struct {
-	ID               string     // UUID
-	GitHubID         int64      // GitHub user ID; source of truth
-	GitHubUsername   string     // GitHub username; display only
-	GitHubOAuthToken string     // OAuth token; encrypted at rest
-	TokenExpiresAt   *time.Time // Token expiration
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID             string     // UUID
+	Provider       string     // "github", "gitlab", "oidc", etc.; identifies the auth provider
+	ProviderID     string     // Provider's unique user identifier (GitHub user ID, GitLab ID, etc.)
+	ProviderUserID string     // Provider's user identifier in string form (for sorting/display)
+	Username       string     // Username from provider; display only
+	Email          string     // Email from provider; may be empty
+	AvatarURL      string     // Avatar URL from provider; may be empty
+	OAuthToken     string     // OAuth token; encrypted at rest
+	TokenExpiresAt *time.Time // Token expiration
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // Runner represents a compute node registered with the control plane.

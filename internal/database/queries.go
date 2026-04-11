@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -27,19 +28,23 @@ func (db *SQLDatabase) Ping(ctx context.Context) error {
 func (db *SQLDatabase) GetAccountByID(ctx context.Context, accountID string) (*Account, error) {
 	acc := &Account{}
 	err := db.conn.QueryRowContext(ctx, `
-		SELECT id, github_id, github_username, github_oauth_token, token_expires_at, created_at, updated_at
+		SELECT id, provider, provider_id, provider_user_id, username, email, avatar_url, oauth_token, token_expires_at, created_at, updated_at
 		FROM accounts WHERE id = $1
 	`, accountID).Scan(
 		&acc.ID,
-		&acc.GitHubID,
-		&acc.GitHubUsername,
-		&acc.GitHubOAuthToken,
+		&acc.Provider,
+		&acc.ProviderID,
+		&acc.ProviderUserID,
+		&acc.Username,
+		&acc.Email,
+		&acc.AvatarURL,
+		&acc.OAuthToken,
 		&acc.TokenExpiresAt,
 		&acc.CreatedAt,
 		&acc.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
 	}
 	if err != nil {
@@ -48,37 +53,47 @@ func (db *SQLDatabase) GetAccountByID(ctx context.Context, accountID string) (*A
 	return acc, nil
 }
 
-// GetAccountByGitHubID retrieves an account by GitHub ID.
-func (db *SQLDatabase) GetAccountByGitHubID(ctx context.Context, githubID int64) (*Account, error) {
+// GetAccountByProviderID retrieves an account by provider and provider ID.
+func (db *SQLDatabase) GetAccountByProviderID(ctx context.Context, provider string, providerID interface{}) (*Account, error) {
 	acc := &Account{}
+	providerIDStr := fmt.Sprintf("%v", providerID)
 	err := db.conn.QueryRowContext(ctx, `
-		SELECT id, github_id, github_username, github_oauth_token, token_expires_at, created_at, updated_at
-		FROM accounts WHERE github_id = $1
-	`, githubID).Scan(
+		SELECT id, provider, provider_id, provider_user_id, username, email, avatar_url, oauth_token, token_expires_at, created_at, updated_at
+		FROM accounts WHERE provider = $1 AND provider_id = $2
+	`, provider, providerIDStr).Scan(
 		&acc.ID,
-		&acc.GitHubID,
-		&acc.GitHubUsername,
-		&acc.GitHubOAuthToken,
+		&acc.Provider,
+		&acc.ProviderID,
+		&acc.ProviderUserID,
+		&acc.Username,
+		&acc.Email,
+		&acc.AvatarURL,
+		&acc.OAuthToken,
 		&acc.TokenExpiresAt,
 		&acc.CreatedAt,
 		&acc.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
 	}
 	if err != nil {
-		return nil, fmt.Errorf("failed to get account by github id: %w", err)
+		return nil, fmt.Errorf("failed to get account by provider id: %w", err)
 	}
 	return acc, nil
+}
+
+// GetAccountByGitHubID retrieves an account by GitHub ID (deprecated; use GetAccountByProviderID).
+func (db *SQLDatabase) GetAccountByGitHubID(ctx context.Context, githubID int64) (*Account, error) {
+	return db.GetAccountByProviderID(ctx, "github", githubID)
 }
 
 // CreateAccount creates a new account.
 func (db *SQLDatabase) CreateAccount(ctx context.Context, acc *Account) error {
 	_, err := db.conn.ExecContext(ctx, `
-		INSERT INTO accounts (id, github_id, github_username, github_oauth_token, token_expires_at, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, acc.ID, acc.GitHubID, acc.GitHubUsername, acc.GitHubOAuthToken, acc.TokenExpiresAt, acc.CreatedAt, acc.UpdatedAt)
+		INSERT INTO accounts (id, provider, provider_id, provider_user_id, username, email, avatar_url, oauth_token, token_expires_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	`, acc.ID, acc.Provider, acc.ProviderID, acc.ProviderUserID, acc.Username, acc.Email, acc.AvatarURL, acc.OAuthToken, acc.TokenExpiresAt, acc.CreatedAt, acc.UpdatedAt)
 
 	if err != nil {
 		return fmt.Errorf("failed to create account: %w", err)
@@ -90,9 +105,9 @@ func (db *SQLDatabase) CreateAccount(ctx context.Context, acc *Account) error {
 func (db *SQLDatabase) UpdateAccount(ctx context.Context, acc *Account) error {
 	_, err := db.conn.ExecContext(ctx, `
 		UPDATE accounts
-		SET github_oauth_token = $2, token_expires_at = $3, updated_at = $4
+		SET provider = $2, provider_id = $3, provider_user_id = $4, username = $5, email = $6, avatar_url = $7, oauth_token = $8, token_expires_at = $9, updated_at = $10
 		WHERE id = $1
-	`, acc.ID, acc.GitHubOAuthToken, acc.TokenExpiresAt, acc.UpdatedAt)
+	`, acc.ID, acc.Provider, acc.ProviderID, acc.ProviderUserID, acc.Username, acc.Email, acc.AvatarURL, acc.OAuthToken, acc.TokenExpiresAt, acc.UpdatedAt)
 
 	if err != nil {
 		return fmt.Errorf("failed to update account: %w", err)
@@ -124,7 +139,7 @@ func (db *SQLDatabase) GetWorkspaceByID(ctx context.Context, workspaceID string)
 		&ws.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
 	}
 	if err != nil {
@@ -182,12 +197,12 @@ func (db *SQLDatabase) ListWorkspacesByAccountID(ctx context.Context, accountID 
 	if err != nil {
 		return nil, fmt.Errorf("failed to list workspaces: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var workspaces []*Workspace
 	for rows.Next() {
 		ws := &Workspace{}
-		if err := rows.Scan(
+		if scanErr := rows.Scan(
 			&ws.ID,
 			&ws.AccountID,
 			&ws.SourceType,
@@ -200,8 +215,8 @@ func (db *SQLDatabase) ListWorkspacesByAccountID(ctx context.Context, accountID 
 			&ws.ConnectionURL,
 			&ws.CreatedAt,
 			&ws.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("failed to scan workspace: %w", err)
+		); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan workspace: %w", scanErr)
 		}
 		workspaces = append(workspaces, ws)
 	}
@@ -224,12 +239,12 @@ func (db *SQLDatabase) ListWorkspacesByRunnerID(ctx context.Context, runnerID st
 	if err != nil {
 		return nil, fmt.Errorf("failed to list workspaces: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var workspaces []*Workspace
 	for rows.Next() {
 		ws := &Workspace{}
-		if err := rows.Scan(
+		if scanErr := rows.Scan(
 			&ws.ID,
 			&ws.AccountID,
 			&ws.SourceType,
@@ -242,8 +257,8 @@ func (db *SQLDatabase) ListWorkspacesByRunnerID(ctx context.Context, runnerID st
 			&ws.ConnectionURL,
 			&ws.CreatedAt,
 			&ws.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("failed to scan workspace: %w", err)
+		); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan workspace: %w", scanErr)
 		}
 		workspaces = append(workspaces, ws)
 	}
@@ -278,7 +293,7 @@ func (db *SQLDatabase) GetRunnerByID(ctx context.Context, runnerID string) (*Run
 		&runner.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
 	}
 	if err != nil {
@@ -308,7 +323,7 @@ func (db *SQLDatabase) GetRunnerByRunnerID(ctx context.Context, userRunnerID str
 		&runner.UpdatedAt,
 	)
 
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
 	}
 	if err != nil {
@@ -357,12 +372,12 @@ func (db *SQLDatabase) ListRunners(ctx context.Context) ([]*Runner, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to list runners: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var runners []*Runner
 	for rows.Next() {
 		runner := &Runner{}
-		if err := rows.Scan(
+		if scanErr := rows.Scan(
 			&runner.ID,
 			&runner.RunnerID,
 			&runner.Status,
@@ -374,8 +389,8 @@ func (db *SQLDatabase) ListRunners(ctx context.Context) ([]*Runner, error) {
 			&runner.PublicKey,
 			&runner.CreatedAt,
 			&runner.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("failed to scan runner: %w", err)
+		); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan runner: %w", scanErr)
 		}
 		runners = append(runners, runner)
 	}
@@ -401,12 +416,12 @@ func (db *SQLDatabase) GetAvailableRunners(ctx context.Context) ([]*Runner, erro
 	if err != nil {
 		return nil, fmt.Errorf("failed to get available runners: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var runners []*Runner
 	for rows.Next() {
 		runner := &Runner{}
-		if err := rows.Scan(
+		if scanErr := rows.Scan(
 			&runner.ID,
 			&runner.RunnerID,
 			&runner.Status,
@@ -418,8 +433,8 @@ func (db *SQLDatabase) GetAvailableRunners(ctx context.Context) ([]*Runner, erro
 			&runner.PublicKey,
 			&runner.CreatedAt,
 			&runner.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("failed to scan runner: %w", err)
+		); scanErr != nil {
+			return nil, fmt.Errorf("failed to scan runner: %w", scanErr)
 		}
 		runners = append(runners, runner)
 	}

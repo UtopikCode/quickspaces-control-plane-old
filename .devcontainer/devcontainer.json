@@ -23,7 +23,8 @@
         "vscode": {
             "extensions": [
                 "golang.go",
-                "ms-vscode.live-server"
+                "ms-vscode.live-server",
+                "esbenp.prettier-vscode"
             ],
             "settings": {
                 "go.useLanguageServer": true,

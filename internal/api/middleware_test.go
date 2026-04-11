@@ -40,13 +40,18 @@ func (m *MockTestDB) GetAccountByID(ctx context.Context, accountID string) (*dat
 	return nil, fmt.Errorf("account not found")
 }
 
-func (m *MockTestDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
+func (m *MockTestDB) GetAccountByProviderID(ctx context.Context, provider string, providerID interface{}) (*database.Account, error) {
+	providerIDStr := fmt.Sprintf("%v", providerID)
 	for _, acc := range m.accounts {
-		if acc.GitHubID == githubID {
+		if acc.Provider == provider && acc.ProviderID == providerIDStr {
 			return acc, nil
 		}
 	}
 	return nil, fmt.Errorf("account not found")
+}
+
+func (m *MockTestDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
+	return m.GetAccountByProviderID(ctx, "github", githubID)
 }
 
 func (m *MockTestDB) CreateAccount(ctx context.Context, acc *database.Account) error {
@@ -156,15 +161,38 @@ func (m *MockTestDB) GetAvailableRunners(ctx context.Context) ([]*database.Runne
 	return runners, nil
 }
 
-func TestCORSMiddleware(t *testing.T) {
+// newTestHandler creates a new handler with test configuration
+func newTestHandler(t *testing.T) *Handler {
 	gin.SetMode(gin.TestMode)
 	db := NewMockTestDB()
 	cfg := &config.Config{}
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	t.Cleanup(func() { _ = logger.Sync() })
+	return New(db, cfg, logger.Sugar())
+}
 
-	req := httptest.NewRequest("OPTIONS", "/api/v1/health", nil)
+// newTestHandlerWithConfig creates a new handler with custom config
+func newTestHandlerWithConfig(t *testing.T, cfg *config.Config) *Handler {
+	gin.SetMode(gin.TestMode)
+	db := NewMockTestDB()
+	logger, _ := zap.NewProduction()
+	t.Cleanup(func() { _ = logger.Sync() })
+	return New(db, cfg, logger.Sugar())
+}
+
+// newTestHandlerWithDB creates a new handler with custom DB
+func newTestHandlerWithDB(t *testing.T, db database.DB) *Handler {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{}
+	logger, _ := zap.NewProduction()
+	t.Cleanup(func() { _ = logger.Sync() })
+	return New(db, cfg, logger.Sugar())
+}
+
+func TestCORSMiddleware(t *testing.T) {
+	h := newTestHandler(t)
+
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -178,15 +206,10 @@ func TestCORSMiddleware(t *testing.T) {
 }
 
 func TestAuthMiddlewareMissingAuthHeader(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandler(t)
 
 	// Test protected endpoint without auth header
-	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -197,15 +220,10 @@ func TestAuthMiddlewareMissingAuthHeader(t *testing.T) {
 }
 
 func TestAuthMiddlewareInvalidFormat(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandler(t)
 
 	// Test with invalid auth format
-	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "InvalidToken")
 	w := httptest.NewRecorder()
 
@@ -217,15 +235,10 @@ func TestAuthMiddlewareInvalidFormat(t *testing.T) {
 }
 
 func TestAuthMiddlewareInvalidToken(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandler(t)
 
 	// Test with invalid account ID
-	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer invalid-account-id")
 	w := httptest.NewRecorder()
 
@@ -237,29 +250,28 @@ func TestAuthMiddlewareInvalidToken(t *testing.T) {
 }
 
 func TestAuthMiddlewareValidToken(t *testing.T) {
-	gin.SetMode(gin.TestMode)
 	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
 
 	// Create test account
 	now := time.Now()
 	acc := &database.Account{
-		ID:               "test-account-1",
-		GitHubID:         12345,
-		GitHubUsername:   "testuser",
-		GitHubOAuthToken: "token123",
-		TokenExpiresAt:   &now,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		ID:             "test-account-1",
+		Provider:       "github",
+		ProviderID:     "12345",
+		ProviderUserID: "12345",
+		Username:       "testuser",
+		Email:          "test@example.com",
+		OAuthToken:     "token123",
+		TokenExpiresAt: &now,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
-	db.CreateAccount(context.Background(), acc)
+	_ = db.CreateAccount(context.Background(), acc)
 
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandlerWithDB(t, db)
 
 	// Test with valid token
-	req := httptest.NewRequest("GET", "/api/v1/workspaces", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer test-account-1")
 	w := httptest.NewRecorder()
 
@@ -272,14 +284,9 @@ func TestAuthMiddlewareValidToken(t *testing.T) {
 }
 
 func TestHealthEndpoint(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandler(t)
 
-	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -290,17 +297,12 @@ func TestHealthEndpoint(t *testing.T) {
 }
 
 func TestStatusEndpoint(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{
+	h := newTestHandlerWithConfig(t, &config.Config{
 		Debug: true,
-	}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	})
 
 	// Test health endpoint (public, no auth required)
-	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -311,12 +313,7 @@ func TestStatusEndpoint(t *testing.T) {
 }
 
 func TestHandlerIntegration(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandler(t)
 
 	// Test that handler has required fields
 	if h.db == nil {
@@ -328,21 +325,16 @@ func TestHandlerIntegration(t *testing.T) {
 	if h.engine == nil {
 		t.Errorf("Expected engine to be set")
 	}
-	if h.github == nil {
-		t.Errorf("Expected github provider to be set")
+	if h.providerRegistry == nil {
+		t.Errorf("Expected providerRegistry to be set")
 	}
 }
 
 func TestServeHTTPInterface(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	db := NewMockTestDB()
-	cfg := &config.Config{}
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-	h := New(db, cfg, logger.Sugar())
+	h := newTestHandler(t)
 
 	// Test that handler implements http.Handler
-	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, req)

@@ -1,4 +1,4 @@
-.PHONY: help build run test test-api test-e2e test-coverage lint fmt clean swagger install-tools
+.PHONY: help build run test test-api test-e2e test-coverage lint fmt clean api generate-client-go generate-client-python
 
 help:
 	@echo "Usage:"
@@ -6,19 +6,21 @@ help:
 	@echo "  make build         - Build binary"
 	@echo "  make run           - Run locally (requires postgres running via docker-compose)"
 	@echo "  make test          - Run tests"
-	@echo "  make test-api       - Run API package tests"
-	@echo "  make test-e2e       - Run API end-to-end tests"
+	@echo "  make test-api      - Run API package tests"
+	@echo "  make test-e2e      - Run API end-to-end tests"
 	@echo "  make test-verbose  - Run tests with verbose output"
 	@echo "  make test-race     - Run tests with race detector"
 	@echo "  make test-coverage - Run tests with coverage report"
 	@echo "  make lint          - Run linter (golangci-lint)"
 	@echo "  make fmt           - Format code and tidy modules"
-	@echo "  make swagger       - Generate Swagger documentation"
+	@echo "  make api           - Generate types from OpenAPI spec (ogen)"
+	@echo "  make generate-client-go     - Generate Go client library from OpenAPI spec"
+	@echo "  make generate-client-python - Generate Python client library from OpenAPI spec"
 	@echo "  make clean         - Clean build artifacts"
 
 install-tools:
 	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-	go install github.com/swaggo/swag/cmd/swag@latest
+	go install github.com/ogen-go/ogen/cmd/ogen@latest
 	go install golang.org/x/tools/cmd/goimports@latest
 
 run:
@@ -58,3 +60,29 @@ clean:
 swagger:
 	go install github.com/swaggo/swag/cmd/swag@latest
 	swag init -g cmd/control-plane/main.go
+	@# Add OpenAPI 3.0 components aliases for modern tooling compatibility
+	go run ./scripts/swagger_fix.go
+
+api:
+	@command -v ogen >/dev/null 2>&1 || go install github.com/ogen-go/ogen/cmd/ogen@latest
+	@echo "Generating types from OpenAPI spec..."
+	mkdir -p internal/api/ogen
+	ogen -target internal/api/ogen -package ogen openapi.yaml
+
+generate-client-go:
+	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }
+	@echo "Generating Go client library from OpenAPI spec..."
+	docker run --rm -v ${PWD}:/local openapitools/openapi-generator-cli generate \
+		-i /local/docs/swagger.json \
+		-g go \
+		-o /local/sdk/go \
+		--package-name=quickspaces
+
+generate-client-python:
+	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }
+	@echo "Generating Python client library from OpenAPI spec..."
+	docker run --rm -v ${PWD}:/local openapitools/openapi-generator-cli generate \
+		-i /local/docs/swagger.json \
+		-g python \
+		-o /local/sdk/python \
+		--package-name=quickspaces

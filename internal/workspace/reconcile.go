@@ -18,7 +18,7 @@ type ReconciliationLoop struct {
 }
 
 // NewReconciliationLoop creates a new reconciliation loop.
-// db should implement GetWorkspaces, ListRunners, CreateInstruction
+// db should implement GetWorkspaces, ListRunners, CreateInstruction.
 func NewReconciliationLoop(db any, interval time.Duration) *ReconciliationLoop {
 	return &ReconciliationLoop{
 		db:       db,
@@ -70,11 +70,12 @@ func ReconcileWorkspace(ctx context.Context, ws *Workspace, runnerID string, cre
 
 	switch ws.DesiredState {
 	case StateStarting, StateRunning:
-		if ws.ActualState == StateUnknown || ws.ActualState == StateStopped {
+		switch ws.ActualState {
+		case StateUnknown, StateStopped:
 			action = ActionCreate
-		} else if ws.ActualState == StatePaused {
+		case StatePaused:
 			action = ActionStart
-		} else {
+		default:
 			return nil
 		}
 

@@ -37,13 +37,18 @@ func (m *MockE2EDB) GetAccountByID(ctx context.Context, id string) (*database.Ac
 	return nil, fmt.Errorf("account not found")
 }
 
-func (m *MockE2EDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
+func (m *MockE2EDB) GetAccountByProviderID(ctx context.Context, provider string, providerID interface{}) (*database.Account, error) {
+	providerIDStr := fmt.Sprintf("%v", providerID)
 	for _, acc := range m.accounts {
-		if acc.GitHubID == githubID {
+		if acc.Provider == provider && acc.ProviderID == providerIDStr {
 			return acc, nil
 		}
 	}
 	return nil, fmt.Errorf("account not found")
+}
+
+func (m *MockE2EDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
+	return m.GetAccountByProviderID(ctx, "github", githubID)
 }
 
 func (m *MockE2EDB) CreateAccount(ctx context.Context, acc *database.Account) error {
@@ -167,11 +172,11 @@ func TestE2EOAuthFlow(t *testing.T) {
 		GitHubRedirectURL:  "http://localhost:8080/auth/github/callback",
 	}
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 	h := New(db, cfg, logger.Sugar())
 
 	// Test health endpoint (unauthenticated)
-	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 	h.engine.ServeHTTP(w, req)
 
@@ -186,20 +191,23 @@ func TestE2EWorkspaceLifecycle(t *testing.T) {
 	db := NewMockE2EDB()
 	cfg := &config.Config{}
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 
 	// Create test account
 	now := time.Now()
 	acc := &database.Account{
-		ID:               "e2e-acc-1",
-		GitHubID:         99999,
-		GitHubUsername:   "e2euser",
-		GitHubOAuthToken: "token123",
-		TokenExpiresAt:   &now,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		ID:             "e2e-acc-1",
+		Provider:       "github",
+		ProviderID:     "99999",
+		ProviderUserID: "99999",
+		Username:       "e2euser",
+		Email:          "e2e@test.com",
+		OAuthToken:     "token123",
+		TokenExpiresAt: &now,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
-	db.CreateAccount(context.Background(), acc)
+	_ = db.CreateAccount(context.Background(), acc)
 
 	_ = New(db, cfg, logger.Sugar())
 
@@ -208,8 +216,8 @@ func TestE2EWorkspaceLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to retrieve account: %v", err)
 	}
-	if retrieved.GitHubUsername != "e2euser" {
-		t.Errorf("Expected username e2euser, got %s", retrieved.GitHubUsername)
+	if retrieved.Username != "e2euser" {
+		t.Errorf("Expected username e2euser, got %s", retrieved.Username)
 	}
 }
 
@@ -218,7 +226,7 @@ func TestE2ERunnerRegistration(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := NewMockE2EDB()
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 
 	now := time.Now()
 	r := &database.Runner{
@@ -253,25 +261,28 @@ func TestE2EFullHTTPFlow(t *testing.T) {
 	db := NewMockE2EDB()
 	cfg := &config.Config{}
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 
 	// Create account
 	now := time.Now()
 	acc := &database.Account{
-		ID:               "e2e-http-acc",
-		GitHubID:         77777,
-		GitHubUsername:   "httpuser",
-		GitHubOAuthToken: "token123",
-		TokenExpiresAt:   &now,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		ID:             "e2e-http-acc",
+		Provider:       "github",
+		ProviderID:     "77777",
+		ProviderUserID: "77777",
+		Username:       "httpuser",
+		Email:          "http@test.com",
+		OAuthToken:     "token123",
+		TokenExpiresAt: &now,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
-	db.CreateAccount(context.Background(), acc)
+	_ = db.CreateAccount(context.Background(), acc)
 
 	h := New(db, cfg, logger.Sugar())
 
 	// Test health endpoint
-	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 	h.engine.ServeHTTP(w, req)
 

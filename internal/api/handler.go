@@ -3,7 +3,10 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -12,55 +15,113 @@ import (
 	"github.com/UtopikCode/quickspaces-control-plane/internal/database"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	swaggerFiles "github.com/swaggo/files"
-	ginswagger "github.com/swaggo/gin-swagger"
 	"go.uber.org/zap"
 )
 
 // Handler is the main HTTP request handler for the control plane.
 type Handler struct {
-	db       database.DB
-	cfg      *config.Config
-	engine   *gin.Engine
-	logger   *zap.SugaredLogger
-	github   *auth.GitHubOAuthProvider
-	stateMu  sync.RWMutex
-	stateMap map[string]time.Time // state -> creation time (for CSRF validation)
+	db               database.DB
+	cfg              *config.Config
+	engine           *gin.Engine
+	logger           *zap.SugaredLogger
+	providerRegistry *auth.ProviderRegistry
+	stateMu          sync.RWMutex
+	stateMap         map[string]time.Time // state -> creation time (for CSRF validation)
+	stateProviderMap map[string]string    // state -> provider name (for CSRF validation)
+}
+
+// getProjectRoot returns the absolute path to the project root
+func getProjectRoot() string {
+	// Get the directory of the executable
+	exePath, err := os.Executable()
+	if err != nil {
+		// Fallback to current working directory
+		return "."
+	}
+
+	exeDir := filepath.Dir(exePath)
+
+	// Walk up from executable directory to find go.mod file (marks project root)
+	currentDir := exeDir
+	for {
+		if _, err := os.Stat(filepath.Join(currentDir, "go.mod")); err == nil {
+			return currentDir
+		}
+
+		parent := filepath.Dir(currentDir)
+		if parent == currentDir {
+			// Reached filesystem root, fallback to executable directory
+			return exeDir
+		}
+		currentDir = parent
+	}
 }
 
 // New creates a new HTTP handler with all routes configured for v1.
 func New(db database.DB, cfg *config.Config, logger *zap.SugaredLogger) *Handler {
 	engine := gin.Default()
 
-	// Initialize GitHub OAuth provider
+	// Initialize provider registry
+	providerRegistry := auth.NewProviderRegistry()
+
+	// Register GitHub OAuth provider
 	githubProvider := auth.NewGitHubOAuthProvider(
 		cfg.GitHubClientID,
 		cfg.GitHubClientSecret,
 		cfg.GitHubRedirectURL,
 		db,
 	)
+	providerRegistry.Register(githubProvider)
+
+	// TODO: Register additional providers (GitLab, OIDC, etc.) as they are implemented
+	// providerRegistry.Register(gitlabProvider)
+	// providerRegistry.Register(oidcProvider)
 
 	h := &Handler{
-		db:       db,
-		cfg:      cfg,
-		engine:   engine,
-		logger:   logger,
-		github:   githubProvider,
-		stateMap: make(map[string]time.Time),
+		db:               db,
+		cfg:              cfg,
+		engine:           engine,
+		logger:           logger,
+		providerRegistry: providerRegistry,
+		stateMap:         make(map[string]time.Time),
+		stateProviderMap: make(map[string]string),
 	}
 
 	// Middleware
 	engine.Use(h.corsMiddleware())
 
-	// Swagger documentation
-	engine.GET("/swagger/*any", ginswagger.WrapHandler(swaggerFiles.Handler))
+	// Compute absolute paths for static files
+	projectRoot := getProjectRoot()
+	docsPath := filepath.Join(projectRoot, "docs")
+	specPath := filepath.Join(projectRoot, "openapi.yaml")
+
+	// OpenAPI 3.0 Documentation
+	// Swagger UI at /docs/swagger-ui.html (interactive "Try it out" testing)
+	// ReDoc UI at /docs/redoc.html (modern read-only documentation viewer)
+	// Spec files at /openapi.json and /openapi.yaml (for code generation)
+	engine.Static("/docs", docsPath)
+	engine.StaticFile("/openapi.json", specPath)
+	engine.StaticFile("/openapi.yaml", specPath)
+	engine.GET("/", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/docs/swagger-ui.html")
+	})
 
 	// Health endpoints
 	engine.GET("/api/v1/health", h.handleHealth)
 
 	// Authentication endpoints (no auth required)
-	engine.POST("/auth/github/login", h.handleGitHubLogin)
-	engine.POST("/auth/github/callback", h.handleGitHubCallback)
+	// Support both legacy GitHub-specific endpoints and new generic provider endpoints
+	engine.POST("/auth/github/login", h.handleAuthLogin("github"))
+	engine.POST("/auth/github/callback", h.handleAuthCallback("github"))
+
+	// Generic auth endpoints for any registered provider
+	// GET /auth/{provider}/login - returns login URL
+	// POST /auth/{provider}/callback - handles OAuth callback
+	authGroup := engine.Group("/auth/:provider")
+	{
+		authGroup.GET("/login", h.handleGenericAuthLogin)
+		authGroup.POST("/callback", h.handleGenericAuthCallback)
+	}
 
 	// Workspace endpoints (require auth)
 	workspaceGroup := engine.Group("/api/v1/workspaces")
@@ -157,39 +218,141 @@ func (h *Handler) handleHealth(c *gin.Context) {
 }
 
 // handleGitHubLogin initiates GitHub OAuth flow.
-// @Summary Initiate GitHub OAuth login
-// @Description Start GitHub OAuth flow
+// handleAuthLogin returns a function that handles login requests for a specific provider.
+// This supports legacy GitHub-specific endpoints.
+func (h *Handler) handleAuthLogin(providerName string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		provider := h.providerRegistry.Get(providerName)
+		if provider == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("auth provider %q not available", providerName)})
+			return
+		}
+
+		// Generate state token for CSRF protection
+		state := uuid.New().String()
+		h.stateMu.Lock()
+		h.stateMap[state] = time.Now()
+		h.stateProviderMap[state] = providerName
+		h.stateMu.Unlock()
+
+		redirectURL := provider.GetAuthURL(state)
+		c.JSON(http.StatusOK, gin.H{
+			"redirect_url": redirectURL,
+		})
+	}
+}
+
+// handleAuthCallback returns a function that handles OAuth callbacks for a specific provider.
+// This supports legacy GitHub-specific endpoints.
+func (h *Handler) handleAuthCallback(providerName string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req struct {
+			Code  string `binding:"required" json:"code"`
+			State string `binding:"required" json:"state"`
+		}
+
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		// Verify state (CSRF)
+		h.stateMu.RLock()
+		_, ok := h.stateMap[req.State]
+		storedProvider := h.stateProviderMap[req.State]
+		h.stateMu.RUnlock()
+
+		if !ok || storedProvider != providerName {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid state"})
+			return
+		}
+
+		// Clean up state
+		h.stateMu.Lock()
+		delete(h.stateMap, req.State)
+		delete(h.stateProviderMap, req.State)
+		h.stateMu.Unlock()
+
+		// Exchange code for token via provider
+		provider := h.providerRegistry.Get(providerName)
+		if provider == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "auth provider not found"})
+			return
+		}
+
+		acc, err := provider.ExchangeCodeForAccount(c.Request.Context(), req.Code)
+		if err != nil {
+			h.logger.Errorf("failed to exchange OAuth code with %s: %v", providerName, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to authenticate"})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"account_id":    acc.ID,
+			"username":      acc.Username,
+			"provider":      acc.Provider,
+			"session_token": acc.ID, // v1: session token is the account ID
+			"expires_in":    86400,
+		})
+	}
+}
+
+// handleGenericAuthLogin handles login requests for any registered provider.
+// GET /auth/{provider}/login
+// @Summary Initiate OAuth login
+// @Description Start OAuth flow for the specified provider
 // @Tags auth
 // @Produce json
-// @Success 200 {object} map[string]interface{}
-// @Router /auth/github/login [post]
-func (h *Handler) handleGitHubLogin(c *gin.Context) {
+// @Param provider path string true "Auth provider name (e.g., github, gitlab)"
+// @Success 200 {object} AuthLoginResponse
+// @Failure 400 {object} ErrorResponse
+// @Router /auth/{provider}/login [get].
+func (h *Handler) handleGenericAuthLogin(c *gin.Context) {
+	providerName := c.Param("provider")
+	provider := h.providerRegistry.Get(providerName)
+
+	if provider == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("auth provider %q not available", providerName)})
+		return
+	}
+
 	// Generate state token for CSRF protection
 	state := uuid.New().String()
 	h.stateMu.Lock()
 	h.stateMap[state] = time.Now()
+	h.stateProviderMap[state] = providerName
 	h.stateMu.Unlock()
 
-	redirectURL := h.github.GetAuthURL(state)
+	redirectURL := provider.GetAuthURL(state)
 	c.JSON(http.StatusOK, gin.H{
 		"redirect_url": redirectURL,
 	})
 }
 
-// handleGitHubCallback handles GitHub OAuth callback.
-// @Summary Handle GitHub OAuth callback
-// @Description Exchange GitHub code for account
+// handleGenericAuthCallback handles OAuth callbacks for any registered provider.
+// POST /auth/{provider}/callback
+// @Summary Handle OAuth callback
+// @Description Exchange OAuth code for account
 // @Tags auth
 // @Accept json
 // @Produce json
-// @Param body body map[string]interface{} true "OAuth callback data"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Router /auth/github/callback [post]
-func (h *Handler) handleGitHubCallback(c *gin.Context) {
+// @Param provider path string true "Auth provider name (e.g., github, gitlab)"
+// @Param body body AuthCallbackRequest true "OAuth callback data"
+// @Success 200 {object} AuthCallbackResponse
+// @Failure 400 {object} ErrorResponse
+// @Router /auth/{provider}/callback [post].
+func (h *Handler) handleGenericAuthCallback(c *gin.Context) {
+	providerName := c.Param("provider")
+	provider := h.providerRegistry.Get(providerName)
+
+	if provider == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("auth provider %q not available", providerName)})
+		return
+	}
+
 	var req struct {
-		Code  string `json:"code" binding:"required"`
-		State string `json:"state" binding:"required"`
+		Code  string `binding:"required" json:"code"`
+		State string `binding:"required" json:"state"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -200,9 +363,10 @@ func (h *Handler) handleGitHubCallback(c *gin.Context) {
 	// Verify state (CSRF)
 	h.stateMu.RLock()
 	_, ok := h.stateMap[req.State]
+	storedProvider := h.stateProviderMap[req.State]
 	h.stateMu.RUnlock()
 
-	if !ok {
+	if !ok || storedProvider != providerName {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid state"})
 		return
 	}
@@ -210,21 +374,23 @@ func (h *Handler) handleGitHubCallback(c *gin.Context) {
 	// Clean up state
 	h.stateMu.Lock()
 	delete(h.stateMap, req.State)
+	delete(h.stateProviderMap, req.State)
 	h.stateMu.Unlock()
 
-	// Exchange code for token via GitHub
-	acc, err := h.github.ExchangeCodeForAccount(c.Request.Context(), req.Code)
+	// Exchange code for token via provider
+	acc, err := provider.ExchangeCodeForAccount(c.Request.Context(), req.Code)
 	if err != nil {
-		h.logger.Errorf("failed to exchange OAuth code: %v", err)
+		h.logger.Errorf("failed to exchange OAuth code with %s: %v", providerName, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to authenticate"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"account_id":      acc.ID,
-		"github_username": acc.GitHubUsername,
-		"session_token":   acc.ID, // v1: session token is the account ID
-		"expires_in":      86400,
+		"account_id":    acc.ID,
+		"username":      acc.Username,
+		"provider":      acc.Provider,
+		"session_token": acc.ID, // v1: session token is the account ID
+		"expires_in":    86400,
 	})
 }
 
@@ -235,11 +401,11 @@ func (h *Handler) handleGitHubCallback(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Security Bearer
-// @Param body body map[string]interface{} true "Workspace creation data"
-// @Success 201 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Router /api/v1/workspaces [post]
+// @Param body body WorkspaceCreateRequest true "Workspace creation data"
+// @Success 201 {object} WorkspaceResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Router /api/v1/workspaces [post].
 func (h *Handler) createWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -248,10 +414,10 @@ func (h *Handler) createWorkspace(c *gin.Context) {
 	}
 
 	var req struct {
-		SourceType    string                 `json:"source_type" binding:"required"`
-		SourceConfig  map[string]interface{} `json:"source_config" binding:"required"`
-		AdapterType   string                 `json:"adapter_type" binding:"required"`
-		RuntimeConfig map[string]interface{} `json:"runtime_config" binding:"required"`
+		SourceType    string                 `binding:"required" json:"source_type"`
+		SourceConfig  map[string]interface{} `binding:"required" json:"source_config"`
+		AdapterType   string                 `binding:"required" json:"adapter_type"`
+		RuntimeConfig map[string]interface{} `binding:"required" json:"runtime_config"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -260,13 +426,26 @@ func (h *Handler) createWorkspace(c *gin.Context) {
 	}
 
 	// Convert maps to JSON
-	sourceConfigJSON, _ := json.Marshal(req.SourceConfig)
-	runtimeConfigJSON, _ := json.Marshal(req.RuntimeConfig)
+	sourceConfigJSON, err := json.Marshal(req.SourceConfig)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source config"})
+		return
+	}
+	runtimeConfigJSON, err := json.Marshal(req.RuntimeConfig)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid runtime config"})
+		return
+	}
 
 	// Create workspace
+	accountIDStr, ok := accountID.(string)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "invalid account id"})
+		return
+	}
 	workspace := &database.Workspace{
 		ID:            uuid.New().String(),
-		AccountID:     accountID.(string),
+		AccountID:     accountIDStr,
 		SourceType:    req.SourceType,
 		SourceConfig:  sourceConfigJSON,
 		AdapterType:   req.AdapterType,
@@ -292,9 +471,9 @@ func (h *Handler) createWorkspace(c *gin.Context) {
 // @Tags workspaces
 // @Produce json
 // @Security Bearer
-// @Success 200 {array} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Router /api/v1/workspaces [get]
+// @Success 200 {array} WorkspaceResponse
+// @Failure 401 {object} ErrorResponse
+// @Router /api/v1/workspaces [get].
 func (h *Handler) listWorkspaces(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -302,7 +481,12 @@ func (h *Handler) listWorkspaces(c *gin.Context) {
 		return
 	}
 
-	workspaces, err := h.db.ListWorkspacesByAccountID(c.Request.Context(), accountID.(string))
+	accountIDStr, ok := accountID.(string)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "invalid account id"})
+		return
+	}
+	workspaces, err := h.db.ListWorkspacesByAccountID(c.Request.Context(), accountIDStr)
 	if err != nil {
 		h.logger.Errorf("failed to list workspaces: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list workspaces"})
@@ -331,10 +515,10 @@ func (h *Handler) listWorkspaces(c *gin.Context) {
 // @Produce json
 // @Security Bearer
 // @Param id path string true "Workspace ID"
-// @Success 200 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Failure 404 {object} map[string]interface{}
-// @Router /api/v1/workspaces/{id} [get]
+// @Success 200 {object} WorkspaceResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /api/v1/workspaces/{id} [get].
 func (h *Handler) getWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -350,7 +534,8 @@ func (h *Handler) getWorkspace(c *gin.Context) {
 	}
 
 	// Verify ownership
-	if ws.AccountID != accountID.(string) {
+	accountIDStr, ok := accountID.(string)
+	if !ok || ws.AccountID != accountIDStr {
 		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
 		return
 	}
@@ -366,12 +551,12 @@ func (h *Handler) getWorkspace(c *gin.Context) {
 // @Produce json
 // @Security Bearer
 // @Param id path string true "Workspace ID"
-// @Param body body map[string]interface{} true "Workspace update data"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Failure 404 {object} map[string]interface{}
-// @Router /api/v1/workspaces/{id} [patch]
+// @Param body body WorkspaceUpdateRequest true "Update data"
+// @Success 200 {object} WorkspaceResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /api/v1/workspaces/{id} [patch].
 func (h *Handler) updateWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -387,7 +572,8 @@ func (h *Handler) updateWorkspace(c *gin.Context) {
 	}
 
 	// Verify ownership
-	if ws.AccountID != accountID.(string) {
+	accountIDStr, ok := accountID.(string)
+	if !ok || ws.AccountID != accountIDStr {
 		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
 		return
 	}
@@ -402,7 +588,11 @@ func (h *Handler) updateWorkspace(c *gin.Context) {
 	}
 
 	if req.RuntimeConfig != nil {
-		runtimeConfigJSON, _ := json.Marshal(req.RuntimeConfig)
+		runtimeConfigJSON, err := json.Marshal(req.RuntimeConfig)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid runtime config"})
+			return
+		}
 		ws.RuntimeConfig = runtimeConfigJSON
 	}
 
@@ -426,7 +616,7 @@ func (h *Handler) updateWorkspace(c *gin.Context) {
 // @Success 204
 // @Failure 401 {object} map[string]interface{}
 // @Failure 404 {object} map[string]interface{}
-// @Router /api/v1/workspaces/{id} [delete]
+// @Router /api/v1/workspaces/{id} [delete].
 func (h *Handler) deleteWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -442,7 +632,8 @@ func (h *Handler) deleteWorkspace(c *gin.Context) {
 	}
 
 	// Verify ownership
-	if ws.AccountID != accountID.(string) {
+	accountIDStr, ok := accountID.(string)
+	if !ok || ws.AccountID != accountIDStr {
 		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
 		return
 	}
@@ -463,12 +654,12 @@ func (h *Handler) deleteWorkspace(c *gin.Context) {
 // @Produce json
 // @Security Bearer
 // @Param id path string true "Workspace ID"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Failure 404 {object} map[string]interface{}
-// @Failure 409 {object} map[string]interface{} "No available runners"
-// @Router /api/v1/workspaces/{id}/start [post]
+// @Success 200 {object} WorkspaceResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse "No available runners"
+// @Router /api/v1/workspaces/{id}/start [post].
 func (h *Handler) startWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -484,7 +675,8 @@ func (h *Handler) startWorkspace(c *gin.Context) {
 	}
 
 	// Verify ownership
-	if ws.AccountID != accountID.(string) {
+	accountIDStr, ok := accountID.(string)
+	if !ok || ws.AccountID != accountIDStr {
 		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
 		return
 	}
@@ -524,11 +716,11 @@ func (h *Handler) startWorkspace(c *gin.Context) {
 // @Produce json
 // @Security Bearer
 // @Param id path string true "Workspace ID"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Failure 404 {object} map[string]interface{}
-// @Router /api/v1/workspaces/{id}/pause [post]
+// @Success 200 {object} WorkspaceResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /api/v1/workspaces/{id}/pause [post].
 func (h *Handler) pauseWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -544,7 +736,8 @@ func (h *Handler) pauseWorkspace(c *gin.Context) {
 	}
 
 	// Verify ownership
-	if ws.AccountID != accountID.(string) {
+	accountIDStr, ok := accountID.(string)
+	if !ok || ws.AccountID != accountIDStr {
 		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
 		return
 	}
@@ -574,11 +767,11 @@ func (h *Handler) pauseWorkspace(c *gin.Context) {
 // @Produce json
 // @Security Bearer
 // @Param id path string true "Workspace ID"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Failure 404 {object} map[string]interface{}
-// @Router /api/v1/workspaces/{id}/stop [post]
+// @Success 200 {object} WorkspaceResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /api/v1/workspaces/{id}/stop [post].
 func (h *Handler) stopWorkspace(c *gin.Context) {
 	accountID, ok := c.Get("account_id")
 	if !ok {
@@ -594,7 +787,8 @@ func (h *Handler) stopWorkspace(c *gin.Context) {
 	}
 
 	// Verify ownership
-	if ws.AccountID != accountID.(string) {
+	accountIDStr, ok := accountID.(string)
+	if !ok || ws.AccountID != accountIDStr {
 		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
 		return
 	}
@@ -623,15 +817,15 @@ func (h *Handler) stopWorkspace(c *gin.Context) {
 // @Tags runners
 // @Accept json
 // @Produce json
-// @Param body body map[string]interface{} true "Runner registration data"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]interface{}
-// @Router /api/v1/runners/register [post]
+// @Param body body RunnerRegistrationRequest true "Runner registration data"
+// @Success 200 {object} RunnerRegistrationResponse
+// @Failure 400 {object} ErrorResponse
+// @Router /api/v1/runners/register [post].
 func (h *Handler) registerRunner(c *gin.Context) {
 	var req struct {
-		RunnerID        string                 `json:"runner_id" binding:"required"`
-		MaxConcurrent   int                    `json:"max_concurrent_workspaces" binding:"required"`
-		Tags            map[string]interface{} `json:"tags" binding:"required"`
+		RunnerID        string                 `binding:"required"      json:"runner_id"`
+		MaxConcurrent   int                    `binding:"required"      json:"max_concurrent_workspaces"`
+		Tags            map[string]interface{} `binding:"required"      json:"tags"`
 		CertFingerprint *string                `json:"cert_fingerprint"`
 		PublicKey       *string                `json:"public_key"`
 	}
@@ -646,7 +840,11 @@ func (h *Handler) registerRunner(c *gin.Context) {
 	runnerSecretHash := hash(runnerSecret)
 
 	// Convert tags to JSON
-	tagsJSON, _ := json.Marshal(req.Tags)
+	tagsJSON, err := json.Marshal(req.Tags)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid tags"})
+		return
+	}
 
 	// Create runner
 	runner := &database.Runner{
@@ -684,11 +882,11 @@ func (h *Handler) registerRunner(c *gin.Context) {
 // @Produce json
 // @Security Bearer
 // @Param id path string true "Runner ID"
-// @Param body body map[string]interface{} true "Heartbeat data"
+// @Param body body RunnerHeartbeatRequest true "Heartbeat data"
 // @Success 200 {object} map[string]interface{}
-// @Failure 401 {object} map[string]interface{}
-// @Failure 404 {object} map[string]interface{}
-// @Router /api/v1/runners/{id}/heartbeat [post]
+// @Failure 401 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /api/v1/runners/{id}/heartbeat [post].
 func (h *Handler) runnerHeartbeat(c *gin.Context) {
 	runnerID := c.Param("id")
 
@@ -724,20 +922,26 @@ func (h *Handler) runnerHeartbeat(c *gin.Context) {
 	// Update workspace states from runner report
 	for wsID, wsStatus := range req.CurrentWorkspaces {
 		if state, ok := wsStatus["actual_state"].(string); ok && state != "" {
-			ws, _ := h.db.GetWorkspaceByID(c.Request.Context(), wsID)
-			if ws != nil {
+			ws, wserr := h.db.GetWorkspaceByID(c.Request.Context(), wsID)
+			if wserr == nil && ws != nil {
 				ws.ActualState = state
 				if connURL, ok := wsStatus["connection_url"].(string); ok && connURL != "" {
 					ws.ConnectionURL = &connURL
 				}
 				ws.UpdatedAt = time.Now()
-				h.db.UpdateWorkspace(c.Request.Context(), ws)
+				if err := h.db.UpdateWorkspace(c.Request.Context(), ws); err != nil {
+					h.logger.Errorf("failed to update workspace state: %v", err)
+				}
 			}
 		}
 	}
 
 	// Generate commands for workspaces on this runner
-	workspaces, _ := h.db.ListWorkspacesByRunnerID(c.Request.Context(), runnerID)
+	workspaces, err := h.db.ListWorkspacesByRunnerID(c.Request.Context(), runnerID)
+	if err != nil {
+		h.logger.Errorf("failed to list workspaces: %v", err)
+		workspaces = []*database.Workspace{}
+	}
 	commands := []map[string]interface{}{}
 	for _, ws := range workspaces {
 		if ws.DesiredState != ws.ActualState {
@@ -769,13 +973,13 @@ func (h *Handler) runnerHeartbeat(c *gin.Context) {
 	})
 }
 
-// Helper function to convert workspace to response
+// Helper function to convert workspace to response.
 func workspaceResponse(ws *database.Workspace) map[string]interface{} {
 	sourceConfig := map[string]interface{}{}
 	runtimeConfig := map[string]interface{}{}
 
-	json.Unmarshal(ws.SourceConfig, &sourceConfig)
-	json.Unmarshal(ws.RuntimeConfig, &runtimeConfig)
+	_ = json.Unmarshal(ws.SourceConfig, &sourceConfig)
+	_ = json.Unmarshal(ws.RuntimeConfig, &runtimeConfig)
 
 	resp := map[string]interface{}{
 		"id":             ws.ID,
@@ -795,7 +999,7 @@ func workspaceResponse(ws *database.Workspace) map[string]interface{} {
 	return resp
 }
 
-// Helper function to get command type from desired state
+// Helper function to get command type from desired state.
 func getCommandType(desiredState string) string {
 	switch desiredState {
 	case "running":
@@ -809,7 +1013,7 @@ func getCommandType(desiredState string) string {
 	}
 }
 
-// Hash helper (simple for now; use bcrypt in production)
+// Hash helper (simple for now; use bcrypt in production).
 func hash(s string) string {
 	// TODO: use proper hashing (bcrypt)
 	return s

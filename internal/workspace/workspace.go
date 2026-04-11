@@ -46,9 +46,9 @@ type Workspace struct {
 
 // WorkspaceRequest is the payload for creating/updating workspaces.
 type WorkspaceRequest struct {
-	RepoURL       string            `json:"repo_url" binding:"required"`
-	Ref           string            `json:"ref" binding:"required"`
-	AdapterType   string            `json:"adapter_type" binding:"required"`
+	RepoURL       string            `binding:"required"              json:"repo_url"`
+	Ref           string            `binding:"required"              json:"ref"`
+	AdapterType   string            `binding:"required"              json:"adapter_type"`
 	AdapterConfig json.RawMessage   `json:"adapter_config,omitempty"`
 	WorkingDir    string            `json:"working_dir,omitempty"`
 	EnvVars       map[string]string `json:"env_vars,omitempty"`
@@ -79,7 +79,7 @@ type WorkspaceResponse struct {
 
 // UpdateStateRequest is the payload for updating workspace desired state.
 type UpdateStateRequest struct {
-	DesiredState WorkspaceState `json:"desired_state" binding:"required"`
+	DesiredState WorkspaceState `binding:"required" json:"desired_state"`
 }
 
 func (w *Workspace) ToResponse() WorkspaceResponse {

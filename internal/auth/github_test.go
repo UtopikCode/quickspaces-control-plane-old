@@ -27,13 +27,18 @@ func (m *MockDB) GetAccountByID(ctx context.Context, accountID string) (*databas
 	return nil, fmt.Errorf("account not found")
 }
 
-func (m *MockDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
+func (m *MockDB) GetAccountByProviderID(ctx context.Context, provider string, providerID interface{}) (*database.Account, error) {
+	providerIDStr := fmt.Sprintf("%v", providerID)
 	for _, acc := range m.accounts {
-		if acc.GitHubID == githubID {
+		if acc.Provider == provider && acc.ProviderID == providerIDStr {
 			return acc, nil
 		}
 	}
 	return nil, fmt.Errorf("account not found")
+}
+
+func (m *MockDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*database.Account, error) {
+	return m.GetAccountByProviderID(ctx, "github", githubID)
 }
 
 func (m *MockDB) CreateAccount(ctx context.Context, acc *database.Account) error {

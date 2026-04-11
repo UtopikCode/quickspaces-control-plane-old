@@ -26,7 +26,7 @@ func InitSchema(ctx context.Context, db *sql.DB) error {
 }
 
 // dropOldSchemaSQL drops old schema tables from pre-v1 versions
-// This allows smooth migration from old schema to new v1 schema
+// This allows smooth migration from old schema to new v1 schema.
 const dropOldSchemaSQL = `
 -- Drop old tables in reverse dependency order
 DROP TABLE IF EXISTS principal_tokens CASCADE;
@@ -48,19 +48,26 @@ DROP TABLE IF EXISTS accounts CASCADE;
 `
 
 const schemaSQL = `
--- Accounts table: GitHub OAuth identity
+-- Accounts table: authenticated user identity
 -- v1 spec: single source of truth for authenticated users
+-- Supports multiple identity providers (GitHub, GitLab, OIDC, etc.)
 CREATE TABLE IF NOT EXISTS accounts (
 	id UUID PRIMARY KEY,
-	github_id BIGINT UNIQUE NOT NULL,
-	github_username VARCHAR(255) NOT NULL,
-	github_oauth_token TEXT NOT NULL,
-	token_expires_at TIMESTAMP,
+	provider VARCHAR(50) NOT NULL,  -- "github", "gitlab", "oidc", etc.
+	provider_id VARCHAR(255) NOT NULL,  -- provider's unique user ID
+	provider_user_id VARCHAR(255) NOT NULL,  -- provider's user ID in string form
+	username VARCHAR(255) NOT NULL,  -- display name from provider
+	email VARCHAR(255),  -- email from provider
+	avatar_url VARCHAR(512),  -- avatar URL from provider
+	oauth_token TEXT NOT NULL,  -- OAuth token; encrypted at rest
+	token_expires_at TIMESTAMP,  -- token expiration
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE(provider, provider_id)  -- provider + ID uniqueness constraint
 );
 
-CREATE INDEX IF NOT EXISTS idx_accounts_github_id ON accounts(github_id);
+CREATE INDEX IF NOT EXISTS idx_accounts_provider_user ON accounts(provider, provider_user_id);
+CREATE INDEX IF NOT EXISTS idx_accounts_provider_id ON accounts(provider, provider_id);
 
 -- Runners table: compute nodes
 -- v1 spec: register runners; they execute workspaces via adapters

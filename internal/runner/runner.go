@@ -38,7 +38,7 @@ type RunnerCapability struct {
 
 // RunnerRegistrationRequest is the payload for runner self-registration.
 type RunnerRegistrationRequest struct {
-	RunnerID     string                    `json:"runner_id" binding:"required"`
+	RunnerID     string                    `binding:"required"  json:"runner_id"`
 	Name         string                    `json:"name"`
 	OS           string                    `json:"os"`
 	Arch         string                    `json:"arch"`
@@ -48,7 +48,7 @@ type RunnerRegistrationRequest struct {
 
 // RunnerCapabilityRequest is a single capability in the registration request.
 type RunnerCapabilityRequest struct {
-	AdapterType string          `json:"adapter_type" binding:"required"`
+	AdapterType string          `binding:"required"        json:"adapter_type"`
 	Version     string          `json:"version,omitempty"`
 	Metadata    json.RawMessage `json:"metadata,omitempty"`
 }
