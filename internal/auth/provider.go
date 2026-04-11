@@ -1,3 +1,4 @@
+// Package auth provides authentication provider implementations.
 package auth
 
 import (

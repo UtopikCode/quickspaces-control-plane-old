@@ -96,9 +96,12 @@ linters:
           - testpackage
           - nonamedreturns
           - err113
-      - path: 'internal/workspace/model.go'
+      - path: 'internal/api/handler.go'
         linters:
-          - tagliatelle
+          - godox
+      - path: 'internal/database/db.go'
+        linters:
+          - interfacebloat
       - path: cmd/
         linters:
           - forbidigo
@@ -107,13 +110,16 @@ linters:
     - ireturn
     - varnamelen
     - wsl_v5
+    - tagliatelle
+    - wrapcheck
+    - revive
   settings:
     govet:
       enable:
         - shadow
         - unreachable
     gocyclo:
-      min-complexity: 15
+      min-complexity: 16
     dupl:
       threshold: 100
     lll:

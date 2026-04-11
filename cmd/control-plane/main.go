@@ -83,7 +83,7 @@ func main() {
 	// Initialize database
 	databaseConn, err := database.Open(cfg.DatabaseDSN)
 	if err != nil {
-		log.Fatalf("failed to open database: %v", err)
+		sugarLogger.Fatalf("failed to open database: %v", err)
 	}
 	defer func() {
 		_ = databaseConn.Close()
@@ -95,7 +95,7 @@ func main() {
 	// Initialize database schema on startup (idempotent)
 	if err := database.InitSchema(ctx, databaseConn); err != nil {
 		_ = databaseConn.Close()
-		log.Fatalf("failed to initialize database schema: %v", err)
+		sugarLogger.Fatalf("failed to initialize database schema: %v", err)
 	}
 
 	// Initialize API handler (uses Gin internally)

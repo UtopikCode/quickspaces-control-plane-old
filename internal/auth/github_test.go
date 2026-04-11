@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"testing"
@@ -20,14 +21,14 @@ func NewMockDB() *MockDB {
 	}
 }
 
-func (m *MockDB) GetAccountByID(ctx context.Context, accountID string) (*database.Account, error) {
+func (m *MockDB) GetAccountByID(_ context.Context, accountID string) (*database.Account, error) {
 	if acc, exists := m.accounts[accountID]; exists {
 		return acc, nil
 	}
 	return nil, fmt.Errorf("account not found")
 }
 
-func (m *MockDB) GetAccountByProviderID(ctx context.Context, provider string, providerID interface{}) (*database.Account, error) {
+func (m *MockDB) GetAccountByProviderID(_ context.Context, provider string, providerID interface{}) (*database.Account, error) {
 	providerIDStr := fmt.Sprintf("%v", providerID)
 	for _, acc := range m.accounts {
 		if acc.Provider == provider && acc.ProviderID == providerIDStr {
@@ -41,12 +42,12 @@ func (m *MockDB) GetAccountByGitHubID(ctx context.Context, githubID int64) (*dat
 	return m.GetAccountByProviderID(ctx, "github", githubID)
 }
 
-func (m *MockDB) CreateAccount(ctx context.Context, acc *database.Account) error {
+func (m *MockDB) CreateAccount(_ context.Context, acc *database.Account) error {
 	m.accounts[acc.ID] = acc
 	return nil
 }
 
-func (m *MockDB) UpdateAccount(ctx context.Context, acc *database.Account) error {
+func (m *MockDB) UpdateAccount(_ context.Context, acc *database.Account) error {
 	if _, exists := m.accounts[acc.ID]; !exists {
 		return fmt.Errorf("account not found")
 	}
@@ -55,25 +56,25 @@ func (m *MockDB) UpdateAccount(ctx context.Context, acc *database.Account) error
 }
 
 // Workspace operations
-func (m *MockDB) GetWorkspaceByID(ctx context.Context, id string) (*database.Workspace, error) {
-	return nil, nil
+func (m *MockDB) GetWorkspaceByID(_ context.Context, _ string) (*database.Workspace, error) {
+	return nil, sql.ErrNoRows
 }
-func (m *MockDB) CreateWorkspace(ctx context.Context, ws *database.Workspace) error { return nil }
+func (m *MockDB) CreateWorkspace(_ context.Context, ws *database.Workspace) error { return nil }
 func (m *MockDB) UpdateWorkspace(ctx context.Context, ws *database.Workspace) error { return nil }
 func (m *MockDB) DeleteWorkspace(ctx context.Context, id string) error              { return nil }
-func (m *MockDB) ListWorkspacesByAccountID(ctx context.Context, accountID string) ([]*database.Workspace, error) {
-	return nil, nil
+func (m *MockDB) ListWorkspacesByAccountID(_ context.Context, _ string) ([]*database.Workspace, error) {
+	return nil, sql.ErrNoRows
 }
-func (m *MockDB) ListWorkspacesByRunnerID(ctx context.Context, runnerID string) ([]*database.Workspace, error) {
-	return nil, nil
+func (m *MockDB) ListWorkspacesByRunnerID(_ context.Context, _ string) ([]*database.Workspace, error) {
+	return nil, sql.ErrNoRows
 }
 
 // Runner operations
-func (m *MockDB) GetRunnerByID(ctx context.Context, id string) (*database.Runner, error) {
-	return nil, nil
+func (m *MockDB) GetRunnerByID(_ context.Context, _ string) (*database.Runner, error) {
+	return nil, sql.ErrNoRows
 }
-func (m *MockDB) GetRunnerByRunnerID(ctx context.Context, userRunnerID string) (*database.Runner, error) {
-	return nil, nil
+func (m *MockDB) GetRunnerByRunnerID(_ context.Context, _ string) (*database.Runner, error) {
+	return nil, sql.ErrNoRows
 }
 func (m *MockDB) CreateRunner(ctx context.Context, r *database.Runner) error  { return nil }
 func (m *MockDB) UpdateRunner(ctx context.Context, r *database.Runner) error  { return nil }

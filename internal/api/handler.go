@@ -30,7 +30,7 @@ type Handler struct {
 	stateProviderMap map[string]string    // state -> provider name (for CSRF validation)
 }
 
-// getProjectRoot returns the absolute path to the project root
+// getProjectRoot returns the absolute path to the project root.
 func getProjectRoot() string {
 	// Get the directory of the executable
 	exePath, err := os.Executable()
@@ -98,13 +98,13 @@ func New(db database.DB, cfg *config.Config, logger *zap.SugaredLogger) *Handler
 	// Swagger UI at /docs/swagger-ui.html (interactive "Try it out" testing)
 	// Spec files at /openapi.* (serve swagger.* as openapi.*)
 	engine.Static("/docs", docsPath)
-	
+
 	// Serve generated swagger spec as openapi.* for compatibility
 	swaggerYAML := filepath.Join(docsPath, "swagger.yaml")
 	swaggerJSON := filepath.Join(docsPath, "swagger.json")
 	engine.StaticFile("/openapi.yaml", swaggerYAML)
 	engine.StaticFile("/openapi.json", swaggerJSON)
-	
+
 	engine.GET("/", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/docs/swagger-ui.html")
 	})
@@ -916,8 +916,8 @@ func (h *Handler) runnerHeartbeat(c *gin.Context) {
 	runner.Status = "online"
 	runner.UpdatedAt = now
 
-	if err := h.db.UpdateRunner(c.Request.Context(), runner); err != nil {
-		h.logger.Errorf("failed to update runner: %v", err)
+	if runnerErr := h.db.UpdateRunner(c.Request.Context(), runner); runnerErr != nil {
+		h.logger.Errorf("failed to update runner: %v", runnerErr)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to process heartbeat"})
 		return
 	}
@@ -932,8 +932,8 @@ func (h *Handler) runnerHeartbeat(c *gin.Context) {
 					ws.ConnectionURL = &connURL
 				}
 				ws.UpdatedAt = time.Now()
-				if err := h.db.UpdateWorkspace(c.Request.Context(), ws); err != nil {
-					h.logger.Errorf("failed to update workspace state: %v", err)
+				if wsErr := h.db.UpdateWorkspace(c.Request.Context(), ws); wsErr != nil {
+					h.logger.Errorf("failed to update workspace state: %v", wsErr)
 				}
 			}
 		}
@@ -956,9 +956,9 @@ func (h *Handler) runnerHeartbeat(c *gin.Context) {
 
 			// If starting, include full config
 			if ws.DesiredState == "running" {
-				cmd["source_config"] = json.RawMessage(ws.SourceConfig)
+				cmd["source_config"] = ws.SourceConfig
 				cmd["adapter_type"] = ws.AdapterType
-				cmd["runtime_config"] = json.RawMessage(ws.RuntimeConfig)
+				cmd["runtime_config"] = ws.RuntimeConfig
 				cmd["environment"] = map[string]string{
 					"GITHUB_TOKEN":             "ghu_...", // TODO: fetch from account
 					"QUICKSPACES_WORKSPACE_ID": ws.ID,

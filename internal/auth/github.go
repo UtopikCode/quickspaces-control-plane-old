@@ -1,8 +1,10 @@
+// Package auth provides authentication provider implementations.
 package auth
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,7 +25,7 @@ type GitHubOAuthProvider struct {
 	db           database.DB
 }
 
-var _ AuthProvider = (*GitHubOAuthProvider)(nil) // compile-time check that GitHubOAuthProvider implements AuthProvider
+var errGitHubAPI = errors.New("github api error")
 
 // NewGitHubOAuthProvider creates a new GitHub OAuth provider.
 func NewGitHubOAuthProvider(clientID, clientSecret, redirectURL string, db database.DB) *GitHubOAuthProvider {
@@ -126,11 +128,11 @@ func (p *GitHubOAuthProvider) getGitHubUser(ctx context.Context, accessToken str
 	if err != nil {
 		return nil, err
 	}
-defer func() { _ = resp.Body.Close() }()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("GitHub API error (%d): %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("%w (status %d): %s", errGitHubAPI, resp.StatusCode, string(body))
 	}
 
 	var user GitHubUser

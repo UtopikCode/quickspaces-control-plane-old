@@ -140,8 +140,8 @@ func (m *MockE2EDB) UpdateRunner(ctx context.Context, r *database.Runner) error 
 	return nil
 }
 
-func (m *MockE2EDB) ListRunners(ctx context.Context) ([]*database.Runner, error) {
-	var runners []*database.Runner
+func (m *MockE2EDB) ListRunners(_ context.Context) ([]*database.Runner, error) {
+	runners := make([]*database.Runner, 0, len(m.runners))
 	for _, r := range m.runners {
 		runners = append(runners, r)
 	}
@@ -176,7 +176,7 @@ func TestE2EOAuthFlow(t *testing.T) {
 	h := New(db, cfg, logger.Sugar())
 
 	// Test health endpoint (unauthenticated)
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 	h.engine.ServeHTTP(w, req)
 
@@ -282,7 +282,7 @@ func TestE2EFullHTTPFlow(t *testing.T) {
 	h := New(db, cfg, logger.Sugar())
 
 	// Test health endpoint
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 	h.engine.ServeHTTP(w, req)
 

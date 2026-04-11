@@ -3,12 +3,15 @@ package workspace
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+var errDeletedWorkspaceStart = errors.New("cannot start a deleted workspace")
 
 // ReconciliationLoop monitors workspaces and ensures they reach desired state.
 type ReconciliationLoop struct {
@@ -59,7 +62,7 @@ func (r *ReconciliationLoop) run(ctx context.Context) {
 
 // ReconcileWorkspace contains the logic to ensure a workspace reaches desired state.
 // This is a helper function that can be called independently.
-func ReconcileWorkspace(ctx context.Context, ws *Workspace, runnerID string, createInstr func(*Instruction) error) error {
+func ReconcileWorkspace(_ context.Context, ws *Workspace, runnerID string, createInstr func(*Instruction) error) error {
 	// If desired state matches actual state, nothing to do
 	if ws.DesiredState == ws.ActualState {
 		return nil
@@ -69,12 +72,19 @@ func ReconcileWorkspace(ctx context.Context, ws *Workspace, runnerID string, cre
 	var action InstructionAction
 
 	switch ws.DesiredState {
+	case StateUnknown:
+		return nil // Unknown state, skip reconciliation
+
 	case StateStarting, StateRunning:
 		switch ws.ActualState {
 		case StateUnknown, StateStopped:
 			action = ActionCreate
 		case StatePaused:
 			action = ActionStart
+		case StateStarting, StateRunning:
+			return nil // Already in desired state
+		case StateDeleted:
+			return errDeletedWorkspaceStart
 		default:
 			return nil
 		}

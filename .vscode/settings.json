@@ -2,8 +2,8 @@
   "[go]": {
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
-      "source.organizeImports": true,
-      "source.fixAll": true
+      "source.organizeImports": "explicit",
+      "source.fixAll": "explicit"
     }
   },
   "go.formatTool": "goimports",
@@ -33,5 +33,13 @@
     "**/bin": true,
     "**/coverage.out": true,
     "**/coverage.html": true
-  }
+  },
+  "runOnSave.commands": [
+    {
+      "match": "\\.go$",
+      "command": "golangci-lint run --fix",
+      "runIn": "terminal",
+      "workingDirectoryAware": true
+    }
+  ]
 }

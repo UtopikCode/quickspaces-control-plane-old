@@ -1,3 +1,4 @@
+// Package workspace provides workspace management functionality.
 package workspace
 
 import (
@@ -8,6 +9,7 @@ import (
 // WorkspaceState represents the desired or actual state of a workspace.
 type WorkspaceState string
 
+// State constants define the various lifecycle states of a workspace.
 const (
 	StateUnknown  WorkspaceState = "unknown"  // Initial state, runner is contacting
 	StateStarting WorkspaceState = "starting" // Desired state is running, waiting for actual
@@ -82,6 +84,7 @@ type UpdateStateRequest struct {
 	DesiredState WorkspaceState `binding:"required" json:"desired_state"`
 }
 
+// ToResponse converts a Workspace to its response representation.
 func (w *Workspace) ToResponse() WorkspaceResponse {
 	return WorkspaceResponse{
 		WorkspaceID:   w.WorkspaceID,

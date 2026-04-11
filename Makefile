@@ -1,4 +1,4 @@
-.PHONY: help build run test test-api test-e2e test-coverage lint fmt clean api generate-client-go generate-client-python
+.PHONY: help build run test test-api test-e2e test-coverage lint fmt clean swagger openapi generate-client-go generate-client-python quick-check check
 
 help:
 	@echo "Usage:"
@@ -13,14 +13,15 @@ help:
 	@echo "  make test-coverage - Run tests with coverage report"
 	@echo "  make lint          - Run linter (golangci-lint)"
 	@echo "  make fmt           - Format code and tidy modules"
-	@echo "  make api           - Generate types from OpenAPI spec (ogen)"
+	@echo "  make quick-check   - Quick quality check (fmt + lint only)"
+	@echo "  make check         - Full quality check (fmt + lint + test)"
+	@echo "  make openapi       - Generate OpenAPI spec from code annotations (Swag)"
 	@echo "  make generate-client-go     - Generate Go client library from OpenAPI spec"
 	@echo "  make generate-client-python - Generate Python client library from OpenAPI spec"
 	@echo "  make clean         - Clean build artifacts"
 
 install-tools:
 	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-	go install github.com/ogen-go/ogen/cmd/ogen@latest
 	go install golang.org/x/tools/cmd/goimports@latest
 
 run:
@@ -49,6 +50,12 @@ test-coverage:
 lint:
 	golangci-lint run
 
+quick-check: fmt lint
+	@echo "Quick check passed: fmt and lint ✓"
+
+check: fmt lint test
+	@echo "Full check passed: fmt, lint, and test ✓"
+
 fmt:
 	go fmt ./...
 	go mod tidy
@@ -56,17 +63,6 @@ fmt:
 
 clean:
 	rm -f ./bin/control-plane coverage.out coverage.html
-
-swagger:
-	go install github.com/swaggo/swag/cmd/swag@latest
-	swag init -g cmd/control-plane/main.go
-	@# Add OpenAPI 3.0 components aliases for modern tooling compatibility
-	go run ./scripts/swagger_fix.go
-
-api:
-	@echo "Unable to generate types from code without an existing OpenAPI spec."
-	@echo "Please ensure openapi.yaml is available (from build artifacts or manual generation)."
-	@exit 1
 
 swagger:
 	@echo "Generating Swagger 2.0 spec for local debugging..."

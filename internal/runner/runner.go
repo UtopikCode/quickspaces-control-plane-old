@@ -1,3 +1,4 @@
+// Package runner provides runner-related functionality and types.
 package runner
 
 import (
@@ -8,6 +9,7 @@ import (
 // RunnerStatus represents the current status of a runner.
 type RunnerStatus string
 
+// Status constants define the operational states of a runner.
 const (
 	StatusOnline  RunnerStatus = "online"
 	StatusOffline RunnerStatus = "offline"
@@ -100,6 +102,7 @@ type RunnerResponse struct {
 	Capabilities  []RunnerCapability `json:"capabilities,omitempty"`
 }
 
+// ToResponse converts a Runner to its response representation.
 func (r *Runner) ToResponse(capabilities []RunnerCapability) RunnerResponse {
 	return RunnerResponse{
 		RunnerID:      r.RunnerID,

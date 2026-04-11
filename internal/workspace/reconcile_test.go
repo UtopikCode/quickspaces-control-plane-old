@@ -27,7 +27,7 @@ func TestReconcileWorkspaceNoStateChange(t *testing.T) {
 	}
 
 	var instructionCalled bool
-	createFunc := func(instr *Instruction) error {
+	createFunc := func(_ *Instruction) error {
 		instructionCalled = true
 		return nil
 	}

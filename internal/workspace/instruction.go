@@ -8,6 +8,7 @@ import (
 // InstructionAction represents the type of action to perform on a workspace.
 type InstructionAction string
 
+// Action constants define the operations that can be performed on a workspace.
 const (
 	ActionCreate InstructionAction = "create"
 	ActionStart  InstructionAction = "start"
@@ -19,6 +20,7 @@ const (
 // InstructionStatus represents the current status of an instruction.
 type InstructionStatus string
 
+// Status constants define the lifecycle states of an instruction.
 const (
 	StatusPending   InstructionStatus = "pending"
 	StatusExecuting InstructionStatus = "executing"
@@ -72,6 +74,7 @@ type InstructionResponse struct {
 	CompletedAt   *time.Time        `json:"completed_at,omitempty"`
 }
 
+// ToResponse converts an Instruction to its response representation.
 func (i *Instruction) ToResponse() InstructionResponse {
 	return InstructionResponse{
 		InstructionID: i.InstructionID,

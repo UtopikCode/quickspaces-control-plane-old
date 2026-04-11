@@ -1,3 +1,4 @@
+// Package account provides account management functionality.
 package account
 
 import (
@@ -32,6 +33,7 @@ type AccountResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// ToResponse converts an Account to its response representation.
 func (a *Account) ToResponse() AccountResponse {
 	return AccountResponse{
 		AccountID: a.AccountID,

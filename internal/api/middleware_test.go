@@ -143,8 +143,8 @@ func (m *MockTestDB) UpdateRunner(ctx context.Context, r *database.Runner) error
 	return nil
 }
 
-func (m *MockTestDB) ListRunners(ctx context.Context) ([]*database.Runner, error) {
-	var runners []*database.Runner
+func (m *MockTestDB) ListRunners(_ context.Context) ([]*database.Runner, error) {
+	runners := make([]*database.Runner, 0, len(m.runners))
 	for _, r := range m.runners {
 		runners = append(runners, r)
 	}
@@ -163,6 +163,7 @@ func (m *MockTestDB) GetAvailableRunners(ctx context.Context) ([]*database.Runne
 
 // newTestHandler creates a new handler with test configuration
 func newTestHandler(t *testing.T) *Handler {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := NewMockTestDB()
 	cfg := &config.Config{}
@@ -173,6 +174,7 @@ func newTestHandler(t *testing.T) *Handler {
 
 // newTestHandlerWithConfig creates a new handler with custom config
 func newTestHandlerWithConfig(t *testing.T, cfg *config.Config) *Handler {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := NewMockTestDB()
 	logger, _ := zap.NewProduction()
@@ -182,6 +184,7 @@ func newTestHandlerWithConfig(t *testing.T, cfg *config.Config) *Handler {
 
 // newTestHandlerWithDB creates a new handler with custom DB
 func newTestHandlerWithDB(t *testing.T, db database.DB) *Handler {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	cfg := &config.Config{}
 	logger, _ := zap.NewProduction()
@@ -192,7 +195,7 @@ func newTestHandlerWithDB(t *testing.T, db database.DB) *Handler {
 func TestCORSMiddleware(t *testing.T) {
 	h := newTestHandler(t)
 
-	req := httptest.NewRequest(http.MethodOptions, "/api/v1/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodOptions, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -209,7 +212,7 @@ func TestAuthMiddlewareMissingAuthHeader(t *testing.T) {
 	h := newTestHandler(t)
 
 	// Test protected endpoint without auth header
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/workspaces", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -223,7 +226,7 @@ func TestAuthMiddlewareInvalidFormat(t *testing.T) {
 	h := newTestHandler(t)
 
 	// Test with invalid auth format
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "InvalidToken")
 	w := httptest.NewRecorder()
 
@@ -238,7 +241,7 @@ func TestAuthMiddlewareInvalidToken(t *testing.T) {
 	h := newTestHandler(t)
 
 	// Test with invalid account ID
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer invalid-account-id")
 	w := httptest.NewRecorder()
 
@@ -271,7 +274,7 @@ func TestAuthMiddlewareValidToken(t *testing.T) {
 	h := newTestHandlerWithDB(t, db)
 
 	// Test with valid token
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/workspaces", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/workspaces", nil)
 	req.Header.Set("Authorization", "Bearer test-account-1")
 	w := httptest.NewRecorder()
 
@@ -286,7 +289,7 @@ func TestAuthMiddlewareValidToken(t *testing.T) {
 func TestHealthEndpoint(t *testing.T) {
 	h := newTestHandler(t)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -302,7 +305,7 @@ func TestStatusEndpoint(t *testing.T) {
 	})
 
 	// Test health endpoint (public, no auth required)
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.engine.ServeHTTP(w, req)
@@ -334,7 +337,7 @@ func TestServeHTTPInterface(t *testing.T) {
 	h := newTestHandler(t)
 
 	// Test that handler implements http.Handler
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/health", nil)
 	w := httptest.NewRecorder()
 
 	h.ServeHTTP(w, req)
