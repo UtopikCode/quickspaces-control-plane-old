@@ -19,9 +19,19 @@ import (
 	"go.uber.org/zap"
 )
 
-// Quickspaces Control Plane API
-// REST API for managing workspaces and runners
-// OAuth2 authentication via GitHub
+// @title           Quickspaces Control Plane API
+// @version         1.0
+// @description     REST API for managing workspaces and runners
+// @contact.name    API Support
+// @license.name    Apache 2.0
+// @license.url     http://www.apache.org/licenses/LICENSE-2.0.html
+// @host            localhost:8080
+// @schemes         http https
+// @basePath        /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Bearer token for authenticated requests (format: Bearer {token})
 
 func main() {
 	// Load .env file for local development (won't fail if missing)

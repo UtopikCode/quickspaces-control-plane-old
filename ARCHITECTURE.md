@@ -55,13 +55,13 @@ This document provides deeper technical context on the Quickspaces control plane
 ### User
 
 ```yaml
-user_id: string             # Derived from GitHub user ID
+user_id: string # Derived from GitHub user ID
 github_username: string
-github_token: string        # OAuth token; refreshed as needed
+github_token: string # OAuth token; refreshed as needed
 token_expires_at: timestamp
 created_at: timestamp
 metadata:
-  preferred_region: string  # (optional) Runner scheduling hint
+  preferred_region: string # (optional) Runner scheduling hint
 ```
 
 **Note:** User data is minimal. The control plane stores only GitHub identity and OAuth token state. All other user data lives in GitHub.
@@ -69,28 +69,28 @@ metadata:
 ### Workspace
 
 ```yaml
-workspace_id: string         # UUID or derived from repo+branch+user
-owner_id: string             # GitHub user ID who created/owns it
+workspace_id: string # UUID or derived from repo+branch+user
+owner_id: string # GitHub user ID who created/owns it
 repository:
-  owner: string              # GitHub org/user
-  name: string               # Repo name
-  url: string                # GitHub HTTPS URL
+  owner: string # GitHub org/user
+  name: string # Repo name
+  url: string # GitHub HTTPS URL
 configuration:
-  ref: string                # Branch, tag, or commit SHA
-  devcontainer_config: json  # devcontainer.json (optional)
-  workspace_settings: json   # User-supplied workspace settings
-desired_state: enum          # "running" | "paused" | "stopped" | "terminated"
-actual_state: enum           # Runner-reported state (subset of desired)
+  ref: string # Branch, tag, or commit SHA
+  devcontainer_config: json # devcontainer.json (optional)
+  workspace_settings: json # User-supplied workspace settings
+desired_state: enum # "running" | "paused" | "stopped" | "terminated"
+actual_state: enum # Runner-reported state (subset of desired)
 assignment:
-  runner_id: string          # Current assigned runner
-  connection_url: string     # How to access (SSH, port forward, etc.)
+  runner_id: string # Current assigned runner
+  connection_url: string # How to access (SSH, port forward, etc.)
   initial_startup: timestamp
 metadata:
   created_at: timestamp
   updated_at: timestamp
-  paused_at: timestamp       # When last paused (for TTL tracking)
-  ttl_policy: enum           # "idle-time" | "absolute-time" | "manual"
-  labels: map[string]string  # Operator-supplied labels
+  paused_at: timestamp # When last paused (for TTL tracking)
+  ttl_policy: enum # "idle-time" | "absolute-time" | "manual"
+  labels: map[string]string # Operator-supplied labels
 ```
 
 **Notes:**
@@ -102,24 +102,24 @@ metadata:
 ### Runner
 
 ```yaml
-runner_id: string            # UUID or DNS name
-status: enum                 # "online" | "draining" | "offline"
+runner_id: string # UUID or DNS name
+status: enum # "online" | "draining" | "offline"
 last_heartbeat: timestamp
 capacity:
-  max_concurrent: int        # Max workspaces per runner
-  current_count: int         # Current count (updated by runner)
+  max_concurrent: int # Max workspaces per runner
+  current_count: int # Current count (updated by runner)
 tags:
-  region: string             # e.g., "us-west-2"
-  cost_tier: string          # e.g., "standard" | "gpu"
-  container_runtime: string  # "docker" | "podman" | "k3s"
-  features: list[string]     # e.g., ["gpu", "large-memory"]
+  region: string # e.g., "us-west-2"
+  cost_tier: string # e.g., "standard" | "gpu"
+  container_runtime: string # "docker" | "podman" | "k3s"
+  features: list[string] # e.g., ["gpu", "large-memory"]
 tls:
-  cert_fingerprint: string   # For secure runner ↔ control plane comm
-  public_key: pem            # Runner's public key
+  cert_fingerprint: string # For secure runner ↔ control plane comm
+  public_key: pem # Runner's public key
 metadata:
   registered_at: timestamp
-  operator: string           # (optional) "self-hosted" | "quickspaces"
-  region_hint: string        # (optional) Operator-supplied region
+  operator: string # (optional) "self-hosted" | "quickspaces"
+  region_hint: string # (optional) Operator-supplied region
 ```
 
 ### Event
@@ -127,15 +127,15 @@ metadata:
 (For observability and audit logging)
 
 ```yaml
-event_id: string             # UUID
+event_id: string # UUID
 timestamp: timestamp
-event_type: enum             # "workspace.created" | "workspace.started" | "runner.heartbeat" | ...
-workspace_id: string         # (if applicable)
-runner_id: string            # (if applicable)
-user_id: string              # (if applicable)
-actor: string                # Who triggered this (user, system, runner)
-details: json                # Event-specific metadata
-severity: enum               # "info" | "warning" | "error"
+event_type: enum # "workspace.created" | "workspace.started" | "runner.heartbeat" | ...
+workspace_id: string # (if applicable)
+runner_id: string # (if applicable)
+user_id: string # (if applicable)
+actor: string # Who triggered this (user, system, runner)
+details: json # Event-specific metadata
+severity: enum # "info" | "warning" | "error"
 ```
 
 ---
@@ -154,15 +154,15 @@ created ─► running              stopped ─► terminated
 
 ### Transition Rules
 
-| From      | To         | Trigger                      | Requirements                     |
-|-----------|------------|------------------------------|----------------------------------|
-| created   | running    | `PUT /workspace/:id/start`   | Runner available; auth OK        |
-| running   | paused     | User action or TTL trigger   | Graceful shutdown signal sent    |
-| running   | stopped    | User action or error         | Runner cleanup + state persist   |
-| running   | draining   | Runner unhealthy             | Workspace moved; old runner gone |
-| paused    | running    | User action                  | Same runner or new assignment    |
-| paused    | stopped    | TTL or user action           | Graceful shutdown                |
-| stopped   | terminated | Retention policy reached     | Final cleanup; state archived    |
+| From    | To         | Trigger                    | Requirements                     |
+| ------- | ---------- | -------------------------- | -------------------------------- |
+| created | running    | `PUT /workspace/:id/start` | Runner available; auth OK        |
+| running | paused     | User action or TTL trigger | Graceful shutdown signal sent    |
+| running | stopped    | User action or error       | Runner cleanup + state persist   |
+| running | draining   | Runner unhealthy           | Workspace moved; old runner gone |
+| paused  | running    | User action                | Same runner or new assignment    |
+| paused  | stopped    | TTL or user action         | Graceful shutdown                |
+| stopped | terminated | Retention policy reached   | Final cleanup; state archived    |
 
 ### State Reconciliation
 
@@ -450,18 +450,15 @@ When user requests workspace start:
 ### TTL Policies
 
 ```yaml
-idle_time_ttl: 3600s        # Auto-stop after idle for 1 hour
-absolute_time_ttl: 86400s   # Auto-stop after 24 hours, regardless
-retention_ttl: 2592000s     # Delete workspace state after 30 days
+idle_time_ttl: 3600s # Auto-stop after idle for 1 hour
+absolute_time_ttl: 86400s # Auto-stop after 24 hours, regardless
+retention_ttl: 2592000s # Delete workspace state after 30 days
 
 Applied by periodic background task:
   for each workspace:
-    if desired_state == "running" and idle_for > idle_time_ttl:
-      set desired_state = "stopped"
-    if desired_state == "running/paused" and age > absolute_time_ttl:
-      set desired_state = "terminated"
-    if desired_state == "terminated" and age > retention_ttl:
-      delete workspace
+    if desired_state == "running" and idle_for > idle_time_ttl: set desired_state = "stopped"
+    if desired_state == "running/paused" and age > absolute_time_ttl: set desired_state = "terminated"
+    if desired_state == "terminated" and age > retention_ttl: delete workspace
 ```
 
 ### Overrides
@@ -476,18 +473,18 @@ Applied by periodic background task:
 
 ### Event Types
 
-| Event                    | Emitted By     | Payload                          |
-|--------------------------|----------------|----------------------------------|
-| workspace.created        | Control Plane  | workspace_id, user_id, repo      |
-| workspace.started        | Control Plane  | workspace_id, runner_id          |
-| workspace.paused         | Control Plane  | workspace_id, reason             |
-| workspace.stopped        | Control Plane  | workspace_id, reason             |
-| workspace.terminated     | Control Plane  | workspace_id, retention_reason   |
-| runner.registered        | Control Plane  | runner_id, tags, capacity        |
-| runner.heartbeat         | Runner         | runner_id, healthy, capacity     |
-| runner.offline           | Control Plane  | runner_id, last_heartbeat        |
-| policy.quota_exceeded    | Control Plane  | user_id, policy_name             |
-| authz.denied             | Control Plane  | user_id, action, reason          |
+| Event                 | Emitted By    | Payload                        |
+| --------------------- | ------------- | ------------------------------ |
+| workspace.created     | Control Plane | workspace_id, user_id, repo    |
+| workspace.started     | Control Plane | workspace_id, runner_id        |
+| workspace.paused      | Control Plane | workspace_id, reason           |
+| workspace.stopped     | Control Plane | workspace_id, reason           |
+| workspace.terminated  | Control Plane | workspace_id, retention_reason |
+| runner.registered     | Control Plane | runner_id, tags, capacity      |
+| runner.heartbeat      | Runner        | runner_id, healthy, capacity   |
+| runner.offline        | Control Plane | runner_id, last_heartbeat      |
+| policy.quota_exceeded | Control Plane | user_id, policy_name           |
+| authz.denied          | Control Plane | user_id, action, reason        |
 
 ### Metrics
 
@@ -607,6 +604,6 @@ If control plane becomes a bottleneck:
 
 ## References
 
-- OpenAPI spec: `api/workspaces.openapi.yaml` (forthcoming)
+- OpenAPI spec: `docs/openapi.yaml`
 - Runner protocol: `docs/runner-protocol.md` (forthcoming)
 - ADRs: `docs/adr/` (forthcoming)

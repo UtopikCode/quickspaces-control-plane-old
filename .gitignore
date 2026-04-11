@@ -50,6 +50,18 @@ coverage.html
 .coverage
 htmlcov/
 
+# Generated files (OpenAPI specs, etc.)
+# These are generated locally and in CI, not committed
+openapi.yaml
+openapi.json
+swagger.yaml
+swagger.json
+docs/openapi.yaml
+docs/openapi.json
+docs/swagger.yaml
+docs/swagger.json
+docs/docs.go
+
 # Logs
 *.log
 logs/

@@ -20,12 +20,12 @@ Essential commands for CI and dev
 
 Key files and responsibilities
 
-- `cmd/control-plane/main.go` — program entrypoint
-- `internal/api/` — HTTP handlers and routes
+- `cmd/control-plane/main.go` — program entrypoint; contains Swag OpenAPI annotations
+- `internal/api/` — HTTP handlers and routes (with Swag documentation comments)
 - `internal/database/` — DB connection, models, queries
 - `internal/workspace/` — workspace state machine and reconciliation
 - `internal/runner/` — runner registration and lifecycle
-- `openapi.yaml` / `internal/api/ogen/` — API spec and generated code
+- `docs/` — generated API spec (docs/swagger.yaml - generated from code, not committed)
 
 Important environment variables
 
@@ -44,7 +44,7 @@ Guidance for future AI interactions
 - Focus edits on small, well-scoped changes; run tests after changes.
 - When asked to change behavior, point to specific files and propose tests to add.
 - Do not assume external services unless clearly documented; use `docker-compose` for local DB.
-- If adding or changing APIs, update `openapi.yaml` and regen code in `internal/api/ogen/`.
+- If modifying APIs, add/update Swag comments in handler methods, then run `make openapi` to regenerate the spec locally. The generated spec is published as a CI artifact, not committed.
 - Keep that context file updated.
 
 Quick troubleshooting tips

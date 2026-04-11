@@ -29,12 +29,22 @@ jobs:
       - name: Build
         run: go build -v -o ./bin/control-plane ./cmd/control-plane
 
+      - name: Generate OpenAPI spec
+        run: make openapi
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: control-plane-binary
           path: ./bin/control-plane
           retention-days: 5
+
+      - name: Upload OpenAPI spec (generated)
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-spec
+          path: ./docs/swagger.yaml
+          retention-days: 30
 
   docker-build:
     name: Docker Build

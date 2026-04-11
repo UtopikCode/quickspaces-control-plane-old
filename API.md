@@ -319,13 +319,14 @@ GET /api/v1/workspaces?limit=20&offset=0
 
 ## Full Spec
 
-See `api/workspaces.openapi.yaml` for complete OpenAPI specification (forthcoming).
+See `docs/openapi.yaml` for complete OpenAPI specification.
 
 ---
 
 ## Changelog
 
 **v1.0.0 (forthcoming)**
+
 - Initial API design
 - Workspace CRUD
 - Runner registration

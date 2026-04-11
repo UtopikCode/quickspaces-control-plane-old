@@ -33,12 +33,42 @@ Important files
 - DB & models: `internal/database/`
 - Workspace state: `internal/workspace/`
 
-CI / tests
+API Documentation
 
-- CI runs unit tests and linters via GitHub Actions. Use `make test` locally.
+The OpenAPI spec is **generated from code annotations** using Swag:
+
+**To generate the spec locally:**
+
+```bash
+make openapi
+```
+
+This generates `docs/swagger.yaml` based on Swag annotations in `cmd/control-plane/main.go` and handler method comments.
+
+**To view API docs with Swagger UI:**
+
+1. Generate the spec: `make openapi`
+2. Run the server: `make run`
+3. Open http://localhost:8080/docs/swagger-ui.html
+
+**When adding/updating APIs:**
+
+1. Update handler comments with Swag annotations (see [Swag declarations](https://github.com/swaggo/swag#declarative-comments-format))
+2. Run `make openapi` to regenerate
+3. The generated spec is **not committed** (in `.gitignore`)
+4. CI automatically generates and publishes the spec as a build artifact
+
+**Example handler annotation:**
+
+```go
+// @Summary Get workspace
+// @Description Get a single workspace by ID
+// @Tags workspaces
+// @Param id path string true "Workspace ID"
+// @Success 200 {object} api.WorkspaceResponse
+// @Failure 404 {object} api.ErrorResponse
+// @Router /api/v1/workspaces/{id} [get]
+func (h *Handler) getWorkspace(c *gin.Context) {
+```
 
 Notes
-
-- This repository is a POC. Keep docs forward-looking and minimal here.
-- Longer operational or user-facing docs should live in the official external docs.
-- See `AI_CONTEXT.md` for a concise machine-friendly summary useful for future AI interactions.

@@ -64,10 +64,19 @@ swagger:
 	go run ./scripts/swagger_fix.go
 
 api:
-	@command -v ogen >/dev/null 2>&1 || go install github.com/ogen-go/ogen/cmd/ogen@latest
-	@echo "Generating types from OpenAPI spec..."
-	mkdir -p internal/api/ogen
-	ogen -target internal/api/ogen -package ogen openapi.yaml
+	@echo "Unable to generate types from code without an existing OpenAPI spec."
+	@echo "Please ensure openapi.yaml is available (from build artifacts or manual generation)."
+	@exit 1
+
+swagger:
+	@echo "Generating Swagger 2.0 spec for local debugging..."
+	go install github.com/swaggo/swag/cmd/swag@latest
+	swag init -g cmd/control-plane/main.go --output docs --parseInternal
+	@echo "Generated docs/swagger.yaml for debugging"
+
+openapi: swagger
+	@echo "OpenAPI/Swagger spec generated at docs/swagger.yaml"
+	@echo "Note: This is generated locally and in CI, not committed to source control"
 
 generate-client-go:
 	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }

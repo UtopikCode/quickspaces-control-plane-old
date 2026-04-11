@@ -93,15 +93,18 @@ func New(db database.DB, cfg *config.Config, logger *zap.SugaredLogger) *Handler
 	// Compute absolute paths for static files
 	projectRoot := getProjectRoot()
 	docsPath := filepath.Join(projectRoot, "docs")
-	specPath := filepath.Join(projectRoot, "openapi.yaml")
 
-	// OpenAPI 3.0 Documentation
+	// OpenAPI/Swagger Documentation (generated from code via swag)
 	// Swagger UI at /docs/swagger-ui.html (interactive "Try it out" testing)
-	// ReDoc UI at /docs/redoc.html (modern read-only documentation viewer)
-	// Spec files at /openapi.json and /openapi.yaml (for code generation)
+	// Spec files at /openapi.* (serve swagger.* as openapi.*)
 	engine.Static("/docs", docsPath)
-	engine.StaticFile("/openapi.json", specPath)
-	engine.StaticFile("/openapi.yaml", specPath)
+	
+	// Serve generated swagger spec as openapi.* for compatibility
+	swaggerYAML := filepath.Join(docsPath, "swagger.yaml")
+	swaggerJSON := filepath.Join(docsPath, "swagger.json")
+	engine.StaticFile("/openapi.yaml", swaggerYAML)
+	engine.StaticFile("/openapi.json", swaggerJSON)
+	
 	engine.GET("/", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/docs/swagger-ui.html")
 	})
