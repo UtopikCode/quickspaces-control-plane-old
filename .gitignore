@@ -42,6 +42,21 @@ Cargo.lock
 # Make
 .make*
 
+# Generated OpenAPI Go code (ogen) - generated in CI/CD, not committed
+internal/api/ogen/
+
+# Generated API specs (Swagger 2.0 - legacy, generated locally, not committed)
+# openapi.yaml is the source spec and IS committed
+docs/swagger.yaml
+docs/swagger.json
+openapi.yaml
+openapi.json
+swagger.yaml
+swagger.json
+docs/openapi.yaml
+docs/openapi.json
+docs/docs.go
+
 # Test coverage
 coverage/
 coverage.out
@@ -49,18 +64,6 @@ coverage.html
 *.coverprofile
 .coverage
 htmlcov/
-
-# Generated files (OpenAPI specs, etc.)
-# These are generated locally and in CI, not committed
-openapi.yaml
-openapi.json
-swagger.yaml
-swagger.json
-docs/openapi.yaml
-docs/openapi.json
-docs/swagger.yaml
-docs/swagger.json
-docs/docs.go
 
 # Logs
 *.log

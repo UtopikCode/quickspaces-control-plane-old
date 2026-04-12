@@ -28,10 +28,11 @@ import (
 // @host            localhost:8080
 // @schemes         http https
 // @basePath        /
-// @securityDefinitions.apikey BearerAuth
-// @in header
-// @name Authorization
-// @description Bearer token for authenticated requests (format: Bearer {token})
+// @securityDefinitions.oauth2.implicit OAuth2Implicit
+// @authorizationUrl http://localhost:8080/api/v1/auth/github/login
+// @description      GitHub OAuth2 authentication
+// @scopes.read:user Read user info
+// @scopes.repo      Access repositories
 
 func main() {
 	// Load .env file for local development (won't fail if missing)

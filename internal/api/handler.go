@@ -94,16 +94,14 @@ func New(db database.DB, cfg *config.Config, logger *zap.SugaredLogger) *Handler
 	projectRoot := getProjectRoot()
 	docsPath := filepath.Join(projectRoot, "docs")
 
-	// OpenAPI/Swagger Documentation (generated from code via swag)
+	// OpenAPI 3.0 Documentation (spec-first development)
 	// Swagger UI at /docs/swagger-ui.html (interactive "Try it out" testing)
-	// Spec files at /openapi.* (serve swagger.* as openapi.*)
+	// OpenAPI 3.0 spec at /openapi.yaml (source of truth for code generation)
 	engine.Static("/docs", docsPath)
 
-	// Serve generated swagger spec as openapi.* for compatibility
-	swaggerYAML := filepath.Join(docsPath, "swagger.yaml")
-	swaggerJSON := filepath.Join(docsPath, "swagger.json")
-	engine.StaticFile("/openapi.yaml", swaggerYAML)
-	engine.StaticFile("/openapi.json", swaggerJSON)
+	// Serve OpenAPI 3.0 spec for Swagger UI and client generation
+	openapi3YAML := filepath.Join(docsPath, "openapi.yaml")
+	engine.StaticFile("/openapi.yaml", openapi3YAML)
 
 	engine.GET("/", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/docs/swagger-ui.html")

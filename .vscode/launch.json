@@ -12,7 +12,7 @@
         "DATABASE_URL": "postgres://postgres:postgres@localhost:5432/quickspaces?sslmode=disable"
       },
       "showLog": true,
-      "preLaunchTask": "go: build",
+      "preLaunchTask": "go: build with openapi",
       "serverReadyAction": {
         "pattern": "starting server on",
         "uriFormat": "http://localhost:8080/docs/swagger-ui.html",
@@ -29,7 +29,7 @@
       "env": {
         "DATABASE_URL": "postgres://postgres:postgres@localhost:5432/quickspaces?sslmode=disable"
       },
-      "preLaunchTask": "go: build",
+      "preLaunchTask": "go: build with openapi",
       "serverReadyAction": {
         "pattern": "starting server on",
         "uriFormat": "http://localhost:8080/docs/swagger-ui.html",

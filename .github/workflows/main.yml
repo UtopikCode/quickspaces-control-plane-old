@@ -29,21 +29,16 @@ jobs:
       - name: Build
         run: go build -v -o ./bin/control-plane ./cmd/control-plane
 
-      - name: Generate OpenAPI spec
-        run: make openapi
+      - name: Generate OpenAPI 3.0 spec from source
+        run: |
+          go install github.com/ogen-go/ogen/cmd/ogen@latest
+          ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: control-plane-binary
-          path: ./bin/control-plane
-          retention-days: 5
-
-      - name: Upload OpenAPI spec (generated)
+      - name: Upload OpenAPI spec (artifact)
         uses: actions/upload-artifact@v4
         with:
           name: openapi-spec
-          path: ./docs/swagger.yaml
+          path: ./docs/openapi.yaml
           retention-days: 30
 
   docker-build:

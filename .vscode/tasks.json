@@ -80,17 +80,33 @@
       }
     },
     {
-      "label": "swagger: generate",
+      "label": "openapi: generate (OpenAPI 3.0)",
       "type": "shell",
       "command": "bash",
-      "args": ["-c", "cd ${workspaceFolder} && go install github.com/swaggo/swag/cmd/swag@latest && swag init -g cmd/control-plane/main.go"],
+      "args": ["-c", "cd ${workspaceFolder} && go install github.com/ogen-go/ogen/cmd/ogen@latest && ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml"],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "go: build with openapi",
+      "type": "shell",
+      "command": "bash",
+      "args": ["-c", "cd ${workspaceFolder} && go install github.com/ogen-go/ogen/cmd/ogen@latest && ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml && go build -o ${workspaceFolder}/bin/control-plane ${workspaceFolder}/cmd/control-plane"],
+      "group": {
+        "kind": "build"
+      },
       "presentation": {
         "echo": true,
         "reveal": "silent",
         "focus": false,
         "panel": "shared"
       },
-      "problemMatcher": []
+      "problemMatcher": ["$go"]
     },
     {
       "label": "make: swagger",

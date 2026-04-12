@@ -64,30 +64,36 @@ fmt:
 clean:
 	rm -f ./bin/control-plane coverage.out coverage.html
 
-swagger:
-	@echo "Generating Swagger 2.0 spec for local debugging..."
-	go install github.com/swaggo/swag/cmd/swag@latest
-	swag init -g cmd/control-plane/main.go --output docs --parseInternal
-	@echo "Generated docs/swagger.yaml for debugging"
+# swagger:
+# 	@echo "Generating Swagger 2.0 spec for local debugging (DEPRECATED)..."
+# 	@echo "Use: make openapi (generates OpenAPI 3.0 from spec)"
 
-openapi: swagger
-	@echo "OpenAPI/Swagger spec generated at docs/swagger.yaml"
-	@echo "Note: This is generated locally and in CI, not committed to source control"
+# swagger-legacy:
+# 	@echo "Generating Swagger 2.0 spec for local debugging..."
+# 	go install github.com/swaggo/swag/cmd/swag@latest
+# 	swag init -g cmd/control-plane/main.go --output docs --parseInternal
+# 	@echo "Generated docs/swagger.yaml for debugging"
 
-generate-client-go:
-	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }
-	@echo "Generating Go client library from OpenAPI spec..."
-	docker run --rm -v ${PWD}:/local openapitools/openapi-generator-cli generate \
-		-i /local/docs/swagger.json \
-		-g go \
-		-o /local/sdk/go \
-		--package-name=quickspaces
+openapi:
+	@echo "Generating Go code from OpenAPI 3.0 spec..."
+	go install github.com/ogen-go/ogen/cmd/ogen@latest
+	ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml
+	@echo "Generated models and handlers in internal/api/ogen/"
 
-generate-client-python:
-	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }
-	@echo "Generating Python client library from OpenAPI spec..."
-	docker run --rm -v ${PWD}:/local openapitools/openapi-generator-cli generate \
-		-i /local/docs/swagger.json \
-		-g python \
-		-o /local/sdk/python \
-		--package-name=quickspaces
+# generate-client-go:
+# 	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }
+# 	@echo "Generating Go client library from OpenAPI spec..."
+# 	docker run --rm -v ${PWD}:/local openapitools/openapi-generator-cli generate \
+# 		-i /local/docs/swagger.json \
+# 		-g go \
+# 		-o /local/sdk/go \
+# 		--package-name=quickspaces
+
+# generate-client-python:
+# 	@command -v docker >/dev/null 2>&1 || { echo "Docker is required for openapi-generator"; exit 1; }
+# 	@echo "Generating Python client library from OpenAPI spec..."
+# 	docker run --rm -v ${PWD}:/local openapitools/openapi-generator-cli generate \
+# 		-i /local/docs/swagger.json \
+# 		-g python \
+# 		-o /local/sdk/python \
+# 		--package-name=quickspaces
