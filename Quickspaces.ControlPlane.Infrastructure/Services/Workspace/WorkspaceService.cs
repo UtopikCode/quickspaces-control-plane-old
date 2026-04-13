@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
+using Quickspaces.ControlPlane.Core.Services.Identity;
 using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Data;
 using Quickspaces.ControlPlane.Infrastructure.Models;
@@ -14,11 +15,16 @@ public class WorkspaceService : IWorkspaceService
 {
     private readonly ControlPlaneDbContext _dbContext;
     private readonly ILogger<WorkspaceService> _logger;
+    private readonly IUserContext _userContext;
 
-    public WorkspaceService(ControlPlaneDbContext dbContext, ILogger<WorkspaceService> logger)
+    public WorkspaceService(
+        ControlPlaneDbContext dbContext,
+        ILogger<WorkspaceService> logger,
+        IUserContext userContext)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
     }
 
     /// <summary>
@@ -38,7 +44,7 @@ public class WorkspaceService : IWorkspaceService
 
         var workspace = new Models.Workspace
         {
-            OwnerId = Guid.NewGuid(), // Would be set to authenticated user's ID in real implementation
+            OwnerId = _userContext.UserId,
             RepositoryOwner = request.RepoOwner,
             RepositoryName = request.RepoName,
             RepositoryUrl = $"https://{request.RepoProvider}.com/{request.RepoOwner}/{request.RepoName}",
@@ -62,9 +68,13 @@ public class WorkspaceService : IWorkspaceService
     /// </summary>
     public async Task<List<WorkspaceResponse>> ListWorkspacesAsync(CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("Listing all workspaces");
+        var ownerId = _userContext.UserId;
+        _logger.LogInformation("Listing workspaces for owner {OwnerId}", ownerId);
 
-        var workspaces = await _dbContext.Workspaces.ToListAsync(cancellationToken);
+        var workspaces = await _dbContext.Workspaces
+            .Where(w => w.OwnerId == ownerId)
+            .ToListAsync(cancellationToken);
+
         return workspaces.Select(MapToResponse).ToList();
     }
 
@@ -80,7 +90,8 @@ public class WorkspaceService : IWorkspaceService
             throw new FormatException($"Invalid workspace ID format: {workspaceId}");
         }
 
-        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid, cancellationToken);
+        var ownerId = _userContext.UserId;
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid && w.OwnerId == ownerId, cancellationToken);
         if (workspace == null)
         {
             throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");
@@ -101,7 +112,8 @@ public class WorkspaceService : IWorkspaceService
             throw new FormatException($"Invalid workspace ID format: {workspaceId}");
         }
 
-        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid, cancellationToken);
+        var ownerId = _userContext.UserId;
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid && w.OwnerId == ownerId, cancellationToken);
         if (workspace == null)
         {
             throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");
@@ -144,7 +156,8 @@ public class WorkspaceService : IWorkspaceService
             throw new FormatException($"Invalid workspace ID format: {workspaceId}");
         }
 
-        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid, cancellationToken);
+        var ownerId = _userContext.UserId;
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid && w.OwnerId == ownerId, cancellationToken);
         if (workspace == null)
         {
             throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");

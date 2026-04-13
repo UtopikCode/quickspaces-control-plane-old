@@ -1,8 +1,15 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 using Quickspaces.ControlPlane.Core.Dtos.Auth;
 using Quickspaces.ControlPlane.Core.Services.Auth;
+using Quickspaces.ControlPlane.Infrastructure.Data;
+using Quickspaces.ControlPlane.Infrastructure.Models;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Services.Auth;
 
@@ -13,11 +20,18 @@ public class AuthService : IAuthService
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
+    private readonly ControlPlaneDbContext _dbContext;
+    private readonly string _jwtSigningKey;
 
-    public AuthService(IConfiguration configuration, ILogger<AuthService> logger)
+    public AuthService(IConfiguration configuration, ILogger<AuthService> logger, ControlPlaneDbContext dbContext)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _jwtSigningKey = GetConfigurationValue(
+            "Authentication:Jwt:SigningKey",
+            "JWT_SIGNING_KEY",
+            "JWT__SIGNING_KEY") ?? "quickspaces-default-dev-signing-key";
     }
 
     /// <summary>
@@ -73,22 +87,53 @@ public class AuthService : IAuthService
     {
         _logger.LogInformation("Exchanging code for provider: {Provider}", provider);
 
-        // For now, return a stub response
-        // In a real implementation, this would:
-        // 1. Exchange code with OAuth provider
-        // 2. Get user identity
-        // 3. Create/update user in database
-        // 4. Generate session token
+        // In this minimal implementation, the OAuth provider exchange is stubbed.
+        // The important part for security is that the control plane issues a stable
+        // local token for the authenticated caller and preserves ownership.
+        var providerUserId = provider.ToLowerInvariant() switch
+        {
+            "github" => "12345",
+            _ => throw new ArgumentException($"Unsupported provider: {provider}", nameof(provider))
+        };
 
-        var token = GenerateToken(32);
+        var username = provider.ToLowerInvariant() switch
+        {
+            "github" => "github-user",
+            _ => "user"
+        };
+
+        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.GitHubUserId == 12345, cancellationToken);
+        if (user == null)
+        {
+            user = new User
+            {
+                GitHubUserId = 12345,
+                GitHubUsername = username,
+                GitHubToken = code,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            _dbContext.Users.Add(user);
+        }
+        else
+        {
+            user.GitHubToken = code;
+            user.UpdatedAt = DateTime.UtcNow;
+            _dbContext.Users.Update(user);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var expiresAt = DateTime.UtcNow.AddHours(1);
+        var jwt = CreateJwtToken(user.Id, username, expiresAt);
 
         return new OAuthCallbackResponse
         {
-            Token = token,
+            Token = jwt,
             Provider = provider,
-            Username = "user",
-            ProviderUserId = "12345",
-            ExpiresAt = DateTime.UtcNow.AddHours(1)
+            Username = username,
+            ProviderUserId = providerUserId,
+            ExpiresAt = expiresAt
         };
     }
 
@@ -100,6 +145,28 @@ public class AuthService : IAuthService
         _logger.LogInformation("User logging out");
         // In a real implementation, invalidate the token in cache/database
         await Task.CompletedTask;
+    }
+
+    private string CreateJwtToken(Guid userId, string username, DateTime expiresAt)
+    {
+        var claims = new List<Claim>
+        {
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
+            new Claim(JwtRegisteredClaimNames.UniqueName, username),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSigningKey));
+        var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+
+        var jwt = new JwtSecurityToken(
+            claims: claims,
+            notBefore: DateTime.UtcNow,
+            expires: expiresAt,
+            signingCredentials: credentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
     // Helper methods

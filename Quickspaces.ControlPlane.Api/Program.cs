@@ -1,5 +1,9 @@
 using Serilog;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using Quickspaces.ControlPlane.Infrastructure;
 using Quickspaces.ControlPlane.Infrastructure.Extensions;
 using Quickspaces.ControlPlane.Infrastructure.Data;
@@ -8,11 +12,14 @@ using Quickspaces.ControlPlane.Core.Services.Auth;
 using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Core.Services.Runner;
 using Quickspaces.ControlPlane.Core.Services.Event;
+using Quickspaces.ControlPlane.Core.Services.Identity;
 using Quickspaces.ControlPlane.Infrastructure.Services.Health;
 using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
 using Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
 using Quickspaces.ControlPlane.Infrastructure.Services.Event;
+using Quickspaces.ControlPlane.Api.Services;
+using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
 
 // Configure Serilog logging
@@ -34,7 +41,30 @@ try
     // Add services
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddControllers();
-    builder.Services.AddOpenApi();
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.SaveToken = true;
+            options.RequireHttpsMetadata = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = false,
+                ValidateAudience = false,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(
+                        builder.Configuration["Authentication:Jwt:SigningKey"] ?? "quickspaces-default-dev-signing-key"))
+            };
+        });
+
+    builder.Services.AddAuthorization();
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<IUserContext, UserContext>();
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    });
 
     // Add distributed cache for session (using in-memory)
     builder.Services.AddDistributedMemoryCache();
@@ -85,6 +115,8 @@ try
     app.UseSession();
     app.UseCors("AllowAll");
     app.UseRouting();
+    app.UseAuthentication();
+    app.UseAuthorization();
 
     if (app.Environment.IsDevelopment())
     {
@@ -94,6 +126,10 @@ try
             options.WithTitle("Quickspaces Control Plane API");
             options.WithOpenApiRoutePattern("/openapi/{documentName}.json");
             options.AddDocument("v1");
+            options.Authentication = new ScalarAuthenticationOptions
+            {
+                PreferredSecuritySchemes = new[] { "OAuth2", "Bearer" }
+            };
         });
     }
 

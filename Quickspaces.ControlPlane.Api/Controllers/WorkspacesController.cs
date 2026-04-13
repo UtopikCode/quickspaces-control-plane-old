@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Quickspaces.ControlPlane.Core.Dtos;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
@@ -9,6 +10,7 @@ namespace Quickspaces.ControlPlane.Api.Controllers;
 /// Workspace management endpoints
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1/workspaces")]
 public class WorkspacesController : ControllerBase
 {
