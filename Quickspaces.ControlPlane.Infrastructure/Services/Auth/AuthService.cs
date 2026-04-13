@@ -26,18 +26,26 @@ public class AuthService : IAuthService
     public AuthProvidersResponse GetAvailableProviders()
     {
         var providers = new List<string>();
+        var authSection = _configuration.GetSection("Authentication");
 
-        // Check which providers are configured
-        var githubClientId = _configuration["GitHub:ClientId"];
-        if (!string.IsNullOrEmpty(githubClientId))
+        foreach (var providerSection in authSection.GetChildren())
         {
-            providers.Add("github");
-        }
+            if (string.IsNullOrEmpty(providerSection.Key))
+            {
+                continue;
+            }
 
-        var gitlabClientId = _configuration["GitLab:ClientId"];
-        if (!string.IsNullOrEmpty(gitlabClientId))
-        {
-            providers.Add("gitlab");
+            var providerName = providerSection.Key.ToLowerInvariant();
+            var clientId = GetConfigurationValue(
+                $"Authentication:{providerSection.Key}:ClientId",
+                $"{providerSection.Key}:ClientId",
+                $"{providerName.ToUpperInvariant()}_CLIENT_ID",
+                $"{providerName.ToUpperInvariant()}__CLIENT_ID");
+
+            if (!string.IsNullOrEmpty(clientId))
+            {
+                providers.Add(providerName);
+            }
         }
 
         _logger.LogInformation("Available providers: {Providers}", string.Join(", ", providers));
@@ -98,19 +106,75 @@ public class AuthService : IAuthService
 
     private string BuildGitHubAuthUrl(string state)
     {
-        var clientId = _configuration["GitHub:ClientId"];
-        var redirectUri = _configuration["GitHub:RedirectUri"] ?? "http://localhost:5000/api/v1/auth/github/callback";
+        var clientId = GetConfigurationValue(
+            "Authentication:GitHub:ClientId",
+            "GitHub:ClientId",
+            "GITHUB_CLIENT_ID",
+            "GITHUB__CLIENT_ID");
+        var redirectUri = GetConfigurationValue(
+            "Authentication:GitHub:RedirectUri",
+            "GitHub:RedirectUri",
+            "GITHUB_REDIRECT_URI",
+            "GITHUB__REDIRECT_URI")
+            ?? "http://localhost:5000/api/v1/auth/github/callback";
 
         return $"https://github.com/login/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&scope=user:email,read:user";
     }
 
     private string BuildGitLabAuthUrl(string state)
     {
-        var clientId = _configuration["GitLab:ClientId"];
-        var baseUrl = _configuration["GitLab:BaseUrl"] ?? "https://gitlab.com";
-        var redirectUri = _configuration["GitLab:RedirectUri"] ?? "http://localhost:5000/api/v1/auth/gitlab/callback";
+        var clientId = GetConfigurationValue(
+            "Authentication:GitLab:ClientId",
+            "GitLab:ClientId",
+            "GITLAB_CLIENT_ID",
+            "GITLAB__CLIENT_ID");
+        var baseUrl = GetConfigurationValue(
+            "Authentication:GitLab:BaseUrl",
+            "GitLab:BaseUrl",
+            "GITLAB_BASE_URL",
+            "GITLAB__BASE_URL")
+            ?? "https://gitlab.com";
+        var redirectUri = GetConfigurationValue(
+            "Authentication:GitLab:RedirectUri",
+            "GitLab:RedirectUri",
+            "GITLAB_REDIRECT_URI",
+            "GITLAB__REDIRECT_URI")
+            ?? "http://localhost:5000/api/v1/auth/gitlab/callback";
 
         return $"{baseUrl}/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&response_type=code&scope=api,read_user";
+    }
+
+    private string? GetConfigurationValue(params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                continue;
+            }
+
+            var value = _configuration[key];
+            if (string.IsNullOrEmpty(value))
+            {
+                continue;
+            }
+
+            if (value.StartsWith("${") && value.EndsWith("}"))
+            {
+                var envKey = value[2..^1];
+                var envValue = Environment.GetEnvironmentVariable(envKey);
+                if (!string.IsNullOrEmpty(envValue))
+                {
+                    return envValue;
+                }
+
+                continue;
+            }
+
+            return value;
+        }
+
+        return null;
     }
 
     private static string GenerateToken(int length)

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Quickspaces.ControlPlane.Core.Dtos;
 using Quickspaces.ControlPlane.Core.Dtos.Auth;
 using Quickspaces.ControlPlane.Core.Services.Auth;
@@ -57,8 +59,8 @@ public class AuthController : ControllerBase
     {
         try
         {
-            // Generate CSRF state token
-            var state = Guid.NewGuid().ToString();
+            // Generate CSRF state token and encode the provider into the state
+            var state = CreateOAuthState(provider);
 
             // Get OAuth URL for provider
             var authUrl = _authService.GetProviderAuthUrl(provider, state);
@@ -184,5 +186,23 @@ public class AuthController : ControllerBase
                     Message = ex.Message
                 });
         }
+    }
+
+    private static string CreateOAuthState(string provider)
+    {
+        var payload = new OAuthState
+        {
+            Provider = provider,
+            Nonce = Guid.NewGuid().ToString("N")
+        };
+
+        var serialized = JsonSerializer.SerializeToUtf8Bytes(payload);
+        return WebEncoders.Base64UrlEncode(serialized);
+    }
+
+    private sealed record OAuthState
+    {
+        public string Provider { get; init; } = string.Empty;
+        public string Nonce { get; init; } = string.Empty;
     }
 }
