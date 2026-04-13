@@ -3,19 +3,31 @@
 .env.local
 
 # Build outputs
+bin/
+obj/
 dist/
-build/
-*.o
-*.a
-*.so
+publish/
 *.exe
 *.dll
-control-plane
-bin/control-plane
+*.pdb
 
-# Go
-/bin/
-__debug_bin*
+# .NET
+.NET/
+.net/
+.vs/
+.vscode/
+*.user
+*.userprefs
+*.resharper
+*.user
+*.orig
+.idea/
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
 
 # Python
 __pycache__/
@@ -39,22 +51,13 @@ Cargo.lock
 *~
 .DS_Store
 
-# Make
-.make*
-
-# Generated OpenAPI Go code (ogen) - generated in CI/CD, not committed
-internal/api/ogen/
-
-# Generated API specs (Swagger 2.0 - legacy, generated locally, not committed)
-# openapi.yaml is the source spec and IS committed
+# Generated API specs (old - not used in .NET)
 docs/swagger.yaml
 docs/swagger.json
 openapi.yaml
 openapi.json
 swagger.yaml
 swagger.json
-docs/openapi.yaml
-docs/openapi.json
 docs/docs.go
 
 # Test coverage
@@ -62,8 +65,9 @@ coverage/
 coverage.out
 coverage.html
 *.coverprofile
-.coverage
-htmlcov/
+.coverage/
+TestResults/
+coverage.cobertura.xml
 
 # Logs
 *.log
@@ -74,9 +78,21 @@ logs/
 *.temp
 .tmp/
 
-# Dependencies (language-specific)
+# Dependencies
 node_modules/
 vendor/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+*.lnk
+
+# Entity Framework
+Migrations/
 
 # OS
 .DS_Store

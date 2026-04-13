@@ -1,103 +1,302 @@
-# Testing Guide
+# Testing Guide - .NET 10
 
-This document describes the testing practices and strategies used in the Quickspaces Control Plane project.
+This document describes testing practices and strategies for the Quickspaces Control Plane using .NET 10.
 
 See [README.md](README.md) for an overview of the system.
 
 ## Overview
 
-The project uses Go's built-in testing framework with comprehensive unit tests, integration tests, and CI/CD automation through GitHub Actions.
+The project uses **xUnit** for unit tests and **xUnit + test containers** for integration tests. Tests are organized in two projects:
 
-## Running Tests Locally
+- `Quickspaces.ControlPlane.Tests/` — Unit tests for services and utilities
+- `Quickspaces.ControlPlane.Integration.Tests/` — Integration tests with real database
 
-### Basic Test Command
+## Running Tests
+
+### All Tests
 
 ```bash
 # Run all tests
-make test
+dotnet test QuickspacesControlPlane.sln
 
-# Run tests with verbose output
-make test-verbose
+# Run with verbose output
+dotnet test QuickspacesControlPlane.sln --verbosity normal
 
-# Run tests with race detector (catches data races)
-make test-race
-
-# Generate coverage report
-make test-coverage
+# Run with detailed logging
+dotnet test QuickspacesControlPlane.sln --logger "console;verbosity=detailed"
 ```
 
-### Using Docker for PostgreSQL
-
-For integration tests requiring a database:
+### Unit Tests Only
 
 ```bash
-# Start PostgreSQL in Docker
-docker-compose up -d postgres
+dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+```
 
-# Run tests
-DATABASE_DSN="postgres://postgres:postgres@localhost/quickspaces_test?sslmode=disable" make test-race
+### Integration Tests Only
 
-# Stop PostgreSQL
-docker-compose down
+```bash
+# Requires PostgreSQL running (docker-compose up postgres)
+dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+```
+
+### Code Coverage
+
+```bash
+# Generate coverage report
+dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
+
+# Coverage is output to: TestResults/[guid]/coverage.cobertura.xml
 ```
 
 ## Test Structure
 
 ### Unit Tests
 
-Unit tests are located alongside the code they test with the `_test.go` suffix:
+Located in `Quickspaces.ControlPlane.Tests/` alongside the code they test:
 
 ```
-internal/
-├── config/
-│   ├── config.go
-│   └── config_test.go      # Unit tests for config package
-├── auth/
-│   ├── provider.go
-│   ├── errors.go
-│   ├── provider_test.go    # Unit tests for auth providers
-│   └── errors_test.go      # Unit tests for auth errors
-└── api/
-    ├── handler.go
-    └── handler_test.go     # Unit tests for API handlers
+Quickspaces.ControlPlane.Tests/
+├── Services/
+│   ├── HealthServiceTests.cs
+│   ├── AuthServiceTests.cs
+│   ├── WorkspaceServiceTests.cs
+│   ├── RunnerServiceTests.cs
+│   └── EventServiceTests.cs
+└── Controllers/
+    └── (API endpoint tests)
 ```
 
-### Test Categories
+### Integration Tests
 
-Each test file should organize tests by functionality:
+Located in `Quickspaces.ControlPlane.Integration.Tests/` for database operations:
 
-```go
-func TestConfigLoad(t *testing.T) { ... }
-func TestGetEnv(t *testing.T) { ... }
-func TestAuthProviderGitHub(t *testing.T) { ... }
+```
+QuickspacesControlPlane.Integration.Tests/
+├── Fixtures/
+│   └── DatabaseFixture.cs     # Shared database setup
+└── Services/
+    ├── WorkspaceServiceIntegrationTests.cs
+    └── (Full integration scenarios)
 ```
 
-## Writing Tests
+## Writing Unit Tests
 
-### Example Test Pattern
+### Example: Service Test
 
-```go
-package config
+```csharp
+using Xunit;
+using Moq;
+using Quickspaces.ControlPlane.Core.Dtos;
+using Quickspaces.ControlPlane.Core.Services;
+using Quickspaces.ControlPlane.Infrastructure.Services;
+using Microsoft.Extensions.Logging;
 
-import (
-    "os"
-    "testing"
-)
-
-func TestLoad(t *testing.T) {
-    tests := []struct {
-        name     string
-        envVars  map[string]string
-        expected string
-    }{
+public class WorkspaceServiceTests
+{
+    private readonly Mock<ILogger<WorkspaceService>> _mockLogger;
+    
+    public WorkspaceServiceTests()
+    {
+        _mockLogger = new Mock<ILogger<WorkspaceService>>();
+    }
+    
+    [Fact]
+    public async Task CreateAsync_WithValidInput_ReturnsWorkspaceDto()
+    {
+        // Arrange
+        var dto = new CreateWorkspaceDto
         {
-            name:     "default configuration",
-            envVars:  map[string]string{},
-            expected: "postgres://localhost/quickspaces?sslmode=disable",
-        },
-        {
-            name: "custom database DSN",
-            envVars: map[string]string{
+            RepositoryUrl = "https://github.com/test/repo",
+            RepositoryRef = "main"
+        };
+        
+        var contextMock = new Mock<ControlPlaneDbContext>();
+        var service = new WorkspaceService(contextMock.Object, _mockLogger.Object);
+        
+        // Act
+        var result = await service.CreateAsync(dto);
+        
+        // Assert
+        Assert.NotNull(result);
+        Assert.NotEmpty(result.WorkspaceId);
+        Assert.Equal(dto.RepositoryUrl, result.RepositoryUrl);
+    }
+    
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task CreateAsync_WithInvalidUrl_ThrowsException(string url)
+    {
+        // Arrange
+        var dto = new CreateWorkspaceDto { RepositoryUrl = url };
+        var service = new WorkspaceService(new Mock<ControlPlaneDbContext>().Object, _mockLogger.Object);
+        
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(dto));
+    }
+}
+```
+
+### Example: Controller Test
+
+```csharp
+using Xunit;
+using Moq;
+using Microsoft.AspNetCore.Mvc;
+using Quickspaces.ControlPlane.Api.Controllers;
+using Quickspaces.ControlPlane.Core.Dtos;
+using Quickspaces.ControlPlane.Core.Services;
+
+public class WorkspacesControllerTests
+{
+    [Fact]
+    public async Task CreateAsync_WithValidRequest_Returns201Created()
+    {
+        // Arrange
+        var mockService = new Mock<IWorkspaceService>();
+        var mockLogger = new Mock<ILogger<WorkspacesController>>();
+        
+        var dto = new CreateWorkspaceDto { RepositoryUrl = "https://github.com/test/repo" };
+        var responseDto = new WorkspaceDto { WorkspaceId = "ws-123" };
+        
+        mockService.Setup(x => x.CreateAsync(It.IsAny<CreateWorkspaceDto>()))
+            .ReturnsAsync(responseDto);
+        
+        var controller = new WorkspacesController(mockService.Object, mockLogger.Object);
+        
+        // Act
+        var result = await controller.CreateAsync(dto);
+        
+        // Assert
+        var createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
+        Assert.Equal(201, createdResult.StatusCode);
+        Assert.Same(responseDto, createdResult.Value);
+        
+        mockService.Verify(x => x.CreateAsync(dto), Times.Once);
+    }
+}
+```
+
+## Writing Integration Tests
+
+### Setup: Database Fixture
+
+```csharp
+using Xunit;
+using Quickspaces.ControlPlane.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+public class DatabaseFixture : IAsyncLifetime
+{
+    private readonly string _connectionString;
+    public ControlPlaneDbContext Context { get; private set; }
+    
+    public DatabaseFixture()
+    {
+        _connectionString = "Server=localhost;Database=quickspaces_test;User Id=postgres;Password=postgres;";
+    }
+    
+    public async Task InitializeAsync()
+    {
+        var options = new DbContextOptionsBuilder<ControlPlaneDbContext>()
+            .UseNpgsql(_connectionString)
+            .Options;
+            
+        Context = new ControlPlaneDbContext(options);
+        await Context.Database.EnsureCreatedAsync();
+    }
+    
+    public async Task DisposeAsync()
+    {
+        await Context.Database.EnsureDeletedAsync();
+        await Context.DisposeAsync();
+    }
+}
+
+public class WorkspaceServiceIntegrationTests : IAsyncLifetime
+{
+    private readonly DatabaseFixture _fixture;
+    private IWorkspaceService _service;
+    
+    public WorkspaceServiceIntegrationTests()
+    {
+        _fixture = new DatabaseFixture();
+    }
+    
+    public async Task InitializeAsync()
+    {
+        await _fixture.InitializeAsync();
+        _service = new WorkspaceService(_fixture.Context, new Mock<ILogger<WorkspaceService>>().Object);
+    }
+    
+    public async Task DisposeAsync()
+    {
+        await _fixture.DisposeAsync();
+    }
+    
+    [Fact]
+    public async Task CreateAsync_SavesWorkspaceToDatabase()
+    {
+        // Arrange
+        var dto = new CreateWorkspaceDto { RepositoryUrl = "https://github.com/test/repo" };
+        
+        // Act
+        var result = await _service.CreateAsync(dto);
+        
+        // Assert
+        var saved = await _fixture.Context.Workspaces
+            .FirstOrDefaultAsync(w => w.WorkspaceId == result.WorkspaceId);
+        
+        Assert.NotNull(saved);
+        Assert.Equal("https://github.com/test/repo", saved.RepositoryUrl);
+    }
+}
+```
+
+## Test Organization
+
+### Naming Conventions
+
+- Test class: `[ClassName]Tests` (e.g., `WorkspaceServiceTests`)
+- Test method: `[Method]_[Scenario]_[Expected]` (e.g., `CreateAsync_WithValidInput_ReturnsWorkspaceDto`)
+
+### Assertion Patterns
+
+```csharp
+// Use xUnit assertions
+Assert.NotNull(obj);
+Assert.Equal(expected, actual);
+Assert.True(condition);
+Assert.Throws<ArgumentException>(() => code);
+await Assert.ThrowsAsync<InvalidOperationException>(() => asyncCode);
+
+// Use Moq for mocking
+var mock = new Mock<IService>();
+mock.Setup(x => x.Method(It.IsAny<string>())).ReturnsAsync(value);
+mock.Verify(x => x.Method(It.IsAny<string>()), Times.Once);
+```
+
+## CI/CD Testing
+
+All tests are automatically run on pull requests via GitHub Actions:
+
+```yaml
+# .github/workflows/test.yml runs:
+- dotnet test QuickspacesControlPlane.sln
+```
+
+PRs cannot merge unless all tests pass.
+
+## Best Practices
+
+1. **One assertion per test** (when possible)
+2. **Use `Theory` and `InlineData`** for parameterized tests
+3. **Mock external dependencies** (database, HTTP, services)
+4. **Use `IAsyncLifetime`** for async setup/teardown
+5. **Keep tests fast** (unit tests < 1ms, integration < 100ms)
+6. **Name tests descriptively** — test names document behavior
+7. **Arrange-Act-Assert pattern** — makes tests readable
+8. **Use `Task` for async tests** — all test methods should be `async Task`
                 "DATABASE_DSN": "postgres://custom:pass@host:5432/db",
             },
             expected: "postgres://custom:pass@host:5432/db",

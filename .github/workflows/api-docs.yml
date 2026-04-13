@@ -1,0 +1,40 @@
+name: API Documentation
+
+on:
+  push:
+    branches: [ main, add-organization, develop ]
+    paths:
+      - 'Quickspaces.ControlPlane.Api/**'
+      - 'docs/**'
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  generate-docs:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+    
+    - name: Restore dependencies
+      run: dotnet restore QuickspacesControlPlane.sln
+    
+    - name: Build API project
+      run: dotnet build Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj --no-restore --configuration Release
+    
+    - name: Generate OpenAPI/Swagger docs
+      run: |
+        cd Quickspaces.ControlPlane.Api
+        dotnet build -c Release
+        # Swagger docs will be available at /swagger/v1/swagger.json when running
+    
+    - name: Upload OpenAPI spec
+      uses: actions/upload-artifact@v3
+      with:
+        name: openapi-spec
+        path: '**/swagger.json'

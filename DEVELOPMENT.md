@@ -1,53 +1,299 @@
-# Development (minimal, forward-focused)
+# Development Guide - .NET 10
 
-This file contains the minimal developer-facing information required to work on the POC.
+This guide covers local development for the Quickspaces Control Plane using .NET 10 LTS.
 
-Purpose
+## Prerequisites
 
-- POC control plane for workspace metadata, runner coordination, and policy enforcement.
+- **.NET 10 SDK** (version 10.0.201+)
+- **PostgreSQL 15+** (or use Docker)
+- **Docker & Docker Compose** (optional, for containerized PostgreSQL)
+- **Visual Studio Code** with C# Dev Kit extension (recommended)
+- **Git**
 
-Quick start (local)
+## Quick Start (5 minutes)
 
-- Start required services: `docker-compose up -d postgres`
-- Build and run: `go build -o bin/control-plane ./cmd/control-plane` then `./bin/control-plane -addr :8080`
-- Run migrations (if needed): `make migrate`
-
-Essential commands
-
-- Build: `go build -o bin/control-plane ./cmd/control-plane`
-- Run (dev): `make run` or `go run ./cmd/control-plane`
-- Tests: `make test` (or `go test ./...`)
-- Lint: `make lint`
-- Format: `make fmt`
-
-Key env vars
-
-- `DATABASE_DSN` — connection DSN for PostgreSQL
-- `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` — GitHub OAuth
-- `PORT` — HTTP listen port (default `8080`)
-
-Important files
-
-- Entrypoint: `cmd/control-plane/main.go`
-- API handlers: `internal/api/`
-- DB & models: `internal/database/`
-- Workspace state: `internal/workspace/`
-
-API Documentation
-
-The OpenAPI spec is **generated from code annotations** using Swag:
-
-**To generate the spec locally:**
+### 1. Clone Repository
 
 ```bash
-make openapi
+git clone https://github.com/UtopikCode/quickspaces-control-plane.git
+cd quickspaces-control-plane
 ```
 
-This generates `docs/swagger.yaml` based on Swag annotations in `cmd/control-plane/main.go` and handler method comments.
+### 2. Start PostgreSQL
 
-**To view API docs with Swagger UI:**
+Using Docker:
 
-1. Generate the spec: `make openapi`
+```bash
+docker-compose up -d postgres
+```
+
+Or use local PostgreSQL:
+```bash
+createdb quickspaces_dev
+```
+
+### 3. Restore Dependencies & Build
+
+```bash
+dotnet restore QuickspacesControlPlane.sln
+dotnet build QuickspacesControlPlane.sln --configuration Debug
+```
+
+### 4. Run Migrations
+
+Migrations run automatically on app startup, but to verify:
+
+```bash
+dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
+```
+
+The API will be available at `http://localhost:5121` with:
+- **Scalar OpenAPI UI**: http://localhost:5121/scalar/v1
+- **OpenAPI JSON**: http://localhost:5121/openapi/v1.json
+
+## Development Workflow
+
+### Building
+
+```bash
+# Debug build (default)
+dotnet build QuickspacesControlPlane.sln
+
+# Release build
+dotnet build QuickspacesControlPlane.sln --configuration Release
+```
+
+### Running the API
+
+```bash
+# Watch mode (recommended for development)
+dotnet watch run --project Quickspaces.ControlPlane.Api --configuration Debug
+
+# Standard run
+dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
+```
+
+### Testing
+
+```bash
+# Run all tests
+dotnet test QuickspacesControlPlane.sln
+
+# Run unit tests only
+dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+
+# Run integration tests
+dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+
+# Run with verbose output
+dotnet test QuickspacesControlPlane.sln --verbosity normal
+
+# Generate coverage report
+dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
+```
+
+### Code Quality
+
+```bash
+# Format code (required before commit)
+dotnet format QuickspacesControlPlane.sln
+
+# Run linting (as part of Release build)
+dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
+```
+
+## Project Structure
+
+```
+Quickspaces.ControlPlane.Core/
+├── Dtos/                # Request/response data transfer objects
+└── Services/            # Service interfaces (contracts only)
+
+Quickspaces.ControlPlane.Infrastructure/
+├── Services/           # Service implementations
+├── Data/               # EF Core DbContext and migrations
+├── Extensions/         # Database setup helpers
+└── Models/             # Domain entities (Workspace, Runner, User, AuditEvent)
+
+Quickspaces.ControlPlane.Api/
+├── Controllers/        # API endpoint controllers
+├── Program.cs          # Dependency injection & middleware setup
+└── Properties/         # Launch settings
+
+Quickspaces.ControlPlane.Tests/
+└── (Unit tests)
+
+Quickspaces.ControlPlane.Integration.Tests/
+└── (Integration tests with database)
+```
+
+## Common Tasks
+
+### Adding a New Service
+
+1. Create interface in `Core/Services/IMyService.cs`
+2. Create implementation in `Infrastructure/Services/MyService.cs`
+3. Register in `Api/Program.cs`: `services.AddScoped<IMyService, MyService>();`
+4. Inject into controller via constructor
+
+### Creating a New Endpoint
+
+1. Create DTOs in `Core/Dtos/`
+2. Add service interface/implementation (see above)
+3. Create controller in `Api/Controllers/MyController.cs`
+4. Use `[HttpGet]`, `[HttpPost]`, etc. attributes
+5. Mark response types with `[ProducesResponseType]`
+
+### Adding Database Migrations
+
+EF Core migrations are automatic for new entity properties:
+
+```csharp
+// Modify a model in Infrastructure/Models/
+public class MyEntity
+{
+    public string NewProperty { get; set; }  // EF will auto-detect
+}
+```
+
+Run the app; migration applies automatically on startup.
+
+## Debugging
+
+### In Visual Studio Code
+
+1. Set breakpoints in code
+2. Press `F5` or Run → Start Debugging
+3. VS Code will launch the API and hit breakpoints
+
+### Viewing Logs
+
+Logs are written to:
+- **Console**: Immediate output
+- **Files**: `logs/` directory with daily rotation
+
+Configure in `Quickspaces.ControlPlane.Api/appsettings.json`
+
+## Environment Variables
+
+Set in `appsettings.Development.json` or as environment variables:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=localhost;Database=quickspaces_dev;User Id=postgres;Password=postgres;"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information"
+    }
+  }
+}
+```
+
+## Troubleshooting
+
+### Port already in use
+```bash
+# Change port in Properties/launchSettings.json
+# Or kill process: lsof -i :5121 && kill <PID>
+```
+
+### Database connection fails
+```bash
+# Verify PostgreSQL is running
+docker ps | grep postgres
+
+# Check connection string in appsettings.json
+```
+
+### Build warnings
+```bash
+# Add XML doc comments to remove warnings
+/// <summary>Description of method.</summary>
+```
+
+### Development Mode (Hot Reload)
+
+```bash
+make watch
+```
+
+### Debugging
+
+Press `F5` in VS Code to start debugging, or use terminal:
+
+```bash
+make debug
+```
+
+## Project Structure
+
+```
+.
+├── Quickspaces.ControlPlane.Api/          # Main ASP.NET Core API
+├── Quickspaces.ControlPlane.Core/         # Domain models
+├── Quickspaces.ControlPlane.Infrastructure/  # Database & services
+├── Quickspaces.ControlPlane.Tests/        # Unit tests
+├── Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
+├── .devcontainer/                         # Dev container config
+├── .github/workflows/                     # CI/CD pipelines
+└── Makefile                               # Common tasks
+```
+
+## Common Tasks
+
+```bash
+make build           # Build solution
+make run             # Run API server
+make test            # Run all tests
+make test-coverage   # Run with coverage
+make format          # Format code
+make lint            # Run static analysis
+make clean           # Clean build artifacts
+```
+
+## Environment Variables
+
+Copy `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+```
+
+## API Documentation
+
+Swagger UI is available at: `http://localhost:5000/swagger`
+
+## Docker Development
+
+```bash
+# Start services
+make docker-up
+
+# Stop services
+make docker-down
+
+#Build image
+make docker-build
+```
+
+## Database Migrations
+
+```bash
+# Create migration
+dotnet ef migrations add MigrationName --project Quickspaces.ControlPlane.Infrastructure
+
+# Apply migrations
+dotnet ef database update --project Quickspaces.ControlPlane.Infrastructure
+```
+
+## Further Reading
+
+- [.NET 10 Documentation](https://learn.microsoft.com/en-us/dotnet/)
+- [ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/)
+- [Entity Framework Core](https://learn.microsoft.com/en-us/ef/core/)
+
 2. Run the server: `make run`
 3. Open http://localhost:8080/docs/swagger-ui.html
 

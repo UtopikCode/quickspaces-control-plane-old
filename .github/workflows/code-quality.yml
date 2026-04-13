@@ -1,0 +1,37 @@
+name: Code Quality
+
+on:
+  push:
+    branches: [ main, add-organization, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  lint-and-format:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+    
+    - name: Restore dependencies
+      run: dotnet restore QuickspacesControlPlane.sln
+    
+    - name: Check formatting with dotnet format
+      run: dotnet format QuickspacesControlPlane.sln --verify-no-changes --verbosity diagnostic
+    
+    - name: Build solution
+      run: dotnet build QuickspacesControlPlane.sln --no-restore --configuration Release /p:TreatWarningsAsErrors=true
+    
+    - name: Run static analysis
+      run: dotnet build QuickspacesControlPlane.sln --no-restore --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
+    
+    - name: Check for TODO comments
+      run: |
+        if grep -r "TODO\|FIXME\|HACK" --include="*.cs" Quickspaces.* 2>/dev/null | grep -v "bin/" | grep -v "obj/"; then
+          echo "Found TODO/FIXME/HACK comments. Consider addressing them."
+        fi

@@ -2,10 +2,15 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "go: build",
+      "label": "dotnet: build",
+      "command": "dotnet",
       "type": "shell",
-      "command": "go",
-      "args": ["build", "-o", "${workspaceFolder}/bin/control-plane", "${workspaceFolder}/cmd/control-plane"],
+      "args": [
+        "build",
+        "QuickspacesControlPlane.sln",
+        "--configuration",
+        "Debug"
+      ],
       "group": {
         "kind": "build",
         "isDefault": true
@@ -16,13 +21,32 @@
         "focus": false,
         "panel": "shared"
       },
-      "problemMatcher": ["$go"]
+      "problemMatcher": "$msCompile"
     },
     {
-      "label": "go: test",
+      "label": "dotnet: build release",
+      "command": "dotnet",
       "type": "shell",
-      "command": "go",
-      "args": ["test", "./...", "-timeout", "30s", "-v"],
+      "args": [
+        "build",
+        "QuickspacesControlPlane.sln",
+        "--configuration",
+        "Release"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "dotnet: test unit",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "test",
+        "Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj",
+        "--configuration",
+        "Debug",
+        "--verbosity",
+        "normal"
+      ],
       "group": {
         "kind": "test"
       },
@@ -32,13 +56,23 @@
         "focus": true,
         "panel": "new"
       },
-      "problemMatcher": []
+      "problemMatcher": "$msCompile"
     },
     {
-      "label": "go: test coverage",
+      "label": "dotnet: test integration",
+      "command": "dotnet",
       "type": "shell",
-      "command": "go",
-      "args": ["test", "./...", "-v", "-race", "-coverprofile=coverage.out", "-covermode=atomic", "-timeout", "30s"],
+      "args": [
+        "test",
+        "Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj",
+        "--configuration",
+        "Debug",
+        "--verbosity",
+        "normal"
+      ],
+      "group": {
+        "kind": "test"
+      },
       "presentation": {
         "echo": true,
         "reveal": "always",
@@ -47,7 +81,91 @@
       }
     },
     {
-      "label": "go: lint",
+      "label": "dotnet: test coverage",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "test",
+        "QuickspacesControlPlane.sln",
+        "--configuration",
+        "Debug",
+        "--collect:XPlat Code Coverage"
+      ],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "new"
+      }
+    },
+    {
+      "label": "dotnet: format",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "format",
+        "QuickspacesControlPlane.sln"
+      ],
+      "presentation": {
+        "echo": true,
+        "reveal": "silent",
+        "focus": false,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "dotnet: lint",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "build",
+        "QuickspacesControlPlane.sln",
+        "--configuration",
+        "Release",
+        "/p:EnableNETAnalyzers=true",
+        "/p:AnalysisModeAll=AllRules"
+      ],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "new"
+      }
+    },
+    {
+      "label": "dotnet: run api",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "run",
+        "--project",
+        "Quickspaces.ControlPlane.Api",
+        "--configuration",
+        "Debug"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      },
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^.*$",
+          "file": 1,
+          "location": 2,
+          "message": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^.*Now listening on:",
+          "endsPattern": "^.*Application started"
+        }
+      }
+    }
+  ]
+}
       "type": "shell",
       "command": "golangci-lint",
       "args": ["run"],

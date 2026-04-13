@@ -1,0 +1,14 @@
+@Quickspaces.ControlPlane.Api_HostAddress = http://localhost:5121
+
+### Get API info
+GET {{Quickspaces.ControlPlane.Api_HostAddress}}/
+Accept: application/json
+
+### Health check
+GET {{Quickspaces.ControlPlane.Api_HostAddress}}/health
+Accept: application/json
+
+### OpenAPI spec
+GET {{Quickspaces.ControlPlane.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+

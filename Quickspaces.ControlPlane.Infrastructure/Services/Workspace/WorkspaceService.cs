@@ -1,0 +1,178 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Quickspaces.ControlPlane.Core.Dtos.Workspace;
+using Quickspaces.ControlPlane.Core.Services.Workspace;
+using Quickspaces.ControlPlane.Infrastructure.Data;
+using Quickspaces.ControlPlane.Infrastructure.Models;
+
+namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
+
+/// <summary>
+/// Workspace service implementation
+/// </summary>
+public class WorkspaceService : IWorkspaceService
+{
+    private readonly ControlPlaneDbContext _dbContext;
+    private readonly ILogger<WorkspaceService> _logger;
+
+    public WorkspaceService(ControlPlaneDbContext dbContext, ILogger<WorkspaceService> logger)
+    {
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    /// <summary>
+    /// Create a new workspace
+    /// </summary>
+    public async Task<WorkspaceResponse> CreateWorkspaceAsync(WorkspaceCreateRequest request, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Creating workspace for {RepoOwner}/{RepoName}", request.RepoOwner, request.RepoName);
+
+        var desiredState = request.DesiredState?.ToLower() switch
+        {
+            "paused" => Models.WorkspaceState.Paused,
+            "stopped" => Models.WorkspaceState.Stopped,
+            "terminated" => Models.WorkspaceState.Terminated,
+            _ => Models.WorkspaceState.Running
+        };
+
+        var workspace = new Models.Workspace
+        {
+            OwnerId = Guid.NewGuid(), // Would be set to authenticated user's ID in real implementation
+            RepositoryOwner = request.RepoOwner,
+            RepositoryName = request.RepoName,
+            RepositoryUrl = $"https://{request.RepoProvider}.com/{request.RepoOwner}/{request.RepoName}",
+            Ref = request.Ref,
+            DesiredState = desiredState,
+            ActualState = Models.WorkspaceState.Created,
+            Labels = request.Labels,
+            TtlPolicy = request.TtlPolicy,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.Workspaces.Add(workspace);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToResponse(workspace);
+    }
+
+    /// <summary>
+    /// List all workspaces
+    /// </summary>
+    public async Task<List<WorkspaceResponse>> ListWorkspacesAsync(CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Listing all workspaces");
+
+        var workspaces = await _dbContext.Workspaces.ToListAsync(cancellationToken);
+        return workspaces.Select(MapToResponse).ToList();
+    }
+
+    /// <summary>
+    /// Get a workspace by ID
+    /// </summary>
+    public async Task<WorkspaceResponse> GetWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Getting workspace with ID: {WorkspaceId}", workspaceId);
+
+        if (!Guid.TryParse(workspaceId, out var guid))
+        {
+            throw new FormatException($"Invalid workspace ID format: {workspaceId}");
+        }
+
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid, cancellationToken);
+        if (workspace == null)
+        {
+            throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");
+        }
+
+        return MapToResponse(workspace);
+    }
+
+    /// <summary>
+    /// Update a workspace
+    /// </summary>
+    public async Task<WorkspaceResponse> UpdateWorkspaceAsync(string workspaceId, WorkspaceCreateRequest request, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Updating workspace with ID: {WorkspaceId}", workspaceId);
+
+        if (!Guid.TryParse(workspaceId, out var guid))
+        {
+            throw new FormatException($"Invalid workspace ID format: {workspaceId}");
+        }
+
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid, cancellationToken);
+        if (workspace == null)
+        {
+            throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");
+        }
+
+        workspace.RepositoryOwner = request.RepoOwner;
+        workspace.RepositoryName = request.RepoName;
+        workspace.Ref = request.Ref;
+        
+        if (request.DesiredState != null)
+        {
+            workspace.DesiredState = request.DesiredState.ToLower() switch
+            {
+                "paused" => Models.WorkspaceState.Paused,
+                "stopped" => Models.WorkspaceState.Stopped,
+                "terminated" => Models.WorkspaceState.Terminated,
+                _ => Models.WorkspaceState.Running
+            };
+        }
+
+        workspace.Labels = request.Labels ?? workspace.Labels;
+        workspace.TtlPolicy = request.TtlPolicy ?? workspace.TtlPolicy;
+        workspace.UpdatedAt = DateTime.UtcNow;
+
+        _dbContext.Workspaces.Update(workspace);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return MapToResponse(workspace);
+    }
+
+    /// <summary>
+    /// Delete a workspace
+    /// </summary>
+    public async Task DeleteWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Deleting workspace with ID: {WorkspaceId}", workspaceId);
+
+        if (!Guid.TryParse(workspaceId, out var guid))
+        {
+            throw new FormatException($"Invalid workspace ID format: {workspaceId}");
+        }
+
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == guid, cancellationToken);
+        if (workspace == null)
+        {
+            throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");
+        }
+
+        _dbContext.Workspaces.Remove(workspace);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    // Helper methods
+
+    private static WorkspaceResponse MapToResponse(Models.Workspace workspace)
+    {
+        return new WorkspaceResponse
+        {
+            WorkspaceId = workspace.Id.ToString(),
+            RepoOwner = workspace.RepositoryOwner,
+            RepoName = workspace.RepositoryName,
+            RepoUrl = workspace.RepositoryUrl ?? $"https://github.com/{workspace.RepositoryOwner}/{workspace.RepositoryName}",
+            RepoProvider = "github", // TODO: Add provider field to model
+            Ref = workspace.Ref,
+            DesiredState = workspace.DesiredState.ToString().ToLower(),
+            ActualState = workspace.ActualState.ToString().ToLower(),
+            RunnerId = workspace.AssignedRunnerId?.ToString(),
+            ConnectionUrl = workspace.ConnectionUrl,
+            CreatedAt = workspace.CreatedAt,
+            UpdatedAt = workspace.UpdatedAt,
+            Labels = workspace.Labels
+        };
+    }
+}
