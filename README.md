@@ -6,6 +6,8 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 
 > Status: **MVP** — Proof of Concept. Actively under development.
 
+> Debugging: supported in **GitHub Codespaces** using the `.devcontainer/` configuration.
+
 ## What this is
 
 - ✅ A control plane for workspace metadata and lifecycle
@@ -24,4 +26,194 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 
 ---
 
-## Technology Stack\n\n| Component | Stack |\n|-----------|-------|\n| **Framework** | ASP.NET Core 10 (.NET 10) |\n| **Database** | PostgreSQL 15+ with EF Core |\n| **API Docs** | OpenAPI 3.1 (Scalar UI) |\n| **Testing** | xUnit, Moq |\n| **Logging** | Serilog (console + rolling files) |\n| **Authentication** | OAuth 2.0 (GitHub, GitLab support) |\n| **Architecture** | Clean Architecture 3-layer pattern |\n\n---\n\n## Quick Start\n\n**5-minute setup:**\n\n```bash\n# Clone and navigate\ngit clone https://github.com/UtopikCode/quickspaces-control-plane.git\ncd quickspaces-control-plane\n\n# Start PostgreSQL (Docker)\ndocker-compose up -d postgres\n\n# Build and run\ndotnet build QuickspacesControlPlane.sln\ndotnet run --project Quickspaces.ControlPlane.Api\n```\n\nAPI available at: **http://localhost:5121**\nAPI Docs: **http://localhost:5121/scalar/v1**\n\nFor detailed setup, see [QUICKSTART.md](QUICKSTART.md).\n\n---\n\n## Documentation\n\n| Document | Purpose |\n|----------|----------|\n| [QUICKSTART.md](QUICKSTART.md) | 5-minute local setup guide |\n| [DEVELOPMENT.md](DEVELOPMENT.md) | Development workflow, debugging, common tasks |\n| [TESTING.md](TESTING.md) | Testing strategy and test patterns |\n| [API.md](API.md) | API contract and endpoint reference |\n| [ARCHITECTURE.md](ARCHITECTURE.md) | System design, data model, decision rationale |\n| [.instructions.md](.instructions.md) | Code generation guidelines for AI |\n\n**Recommended reading order:**\n\n1. This README\n2. [ARCHITECTURE.md](ARCHITECTURE.md) — Understand the model\n3. [QUICKSTART.md](QUICKSTART.md) — Get it running\n4. [DEVELOPMENT.md](DEVELOPMENT.md) — Start developing\n5. [TESTING.md](TESTING.md) — Write tests\n6. [API.md](API.md) — Reference endpoints\n\n---\n\n## Project Structure\n\n```\n┌──────────────────────────────────────────┐\n│  Quickspaces.ControlPlane.Api            │  HTTP Layer\n│  (Controllers, middleware, DI)           │\n└────────────────────┬─────────────────────┘\n                     │\n        ┌────────────┴────────────┐\n        │                         │\n┌───────▼────────────┐    ┌──────▼──────────┐\n│ Core               │    │ Infrastructure  │  Business Logic\n│ (DTOs, Interfaces) │    │ (Services, DB)  │  Data Access\n└────────────────────┘    └─────────────────┘\n        │                         │\n        └────────────┬────────────┘\n                     │\n         ┌───────────▼───────────┐\n         │   PostgreSQL Data     │\n         │   (Workspace, User,   │\n         │    Runner, AuditEvent)│\n         └───────────────────────┘\n```\n\n---\n\n## Build & Run\n\n### Development\n\n```bash\n# Build\ndotnet build QuickspacesControlPlane.sln\n\n# Run\ndotnet run --project Quickspaces.ControlPlane.Api\n\n# Watch mode (auto-reload on save)\ndotnet watch run --project Quickspaces.ControlPlane.Api\n```\n\n### Testing\n\n```bash\n# All tests\ndotnet test QuickspacesControlPlane.sln\n\n# Unit tests only\ndotnet test Quickspaces.ControlPlane.Tests\n\n# Integration tests\ndotnet test Quickspaces.ControlPlane.Integration.Tests\n```\n\n### Code Quality\n\n```bash\n# Format\ndotnet format QuickspacesControlPlane.sln\n\n# Lint (release build with analyzers)\ndotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true\n```\n\n---\n\n## API Overview\n\n### Health Check (Public)\n```\nGET /api/v1/health → {\"status\": \"healthy\"}\n```\n\n### Authentication (OAuth 2.0)\n```\nGET    /api/v1/auth/github/callback      # GitHub callback\nGET    /api/v1/auth/me                    # Get current user\nPOST   /api/v1/auth/logout                # Clear session\n```\n\n### Workspaces\n```\nGET    /api/v1/workspaces                 # List user's workspaces\nPOST   /api/v1/workspaces                 # Create workspace\nGET    /api/v1/workspaces/{id}            # Get workspace\nPUT    /api/v1/workspaces/{id}            # Update workspace\nDELETE /api/v1/workspaces/{id}            # Delete workspace\n```\n\n### Runners\n```\nPOST   /api/v1/runners/register           # Register runner\nGET    /api/v1/runners/{id}               # Get runner status\nPOST   /api/v1/runners/{id}/heartbeat     # Heartbeat\nDELETE /api/v1/runners/{id}               # Unregister\n```\n\n### Audit Events\n```\nGET    /api/v1/events                     # List events\nGET    /api/v1/events/{id}                # Get event\n```\n\n**Full interactive API docs:** http://localhost:5121/scalar/v1 (when running)\n\nFor detailed spec, see [API.md](API.md).\n\n---\n\n## Key Files\n\n- `Quickspaces.ControlPlane.Api/Program.cs` — DI setup, middleware, configuration\n- `Quickspaces.ControlPlane.Infrastructure/Data/ControlPlaneDbContext.cs` — EF Core DbContext\n- `Quickspaces.ControlPlane.Infrastructure/Models/` — Domain entities\n- `QuickspacesControlPlane.sln` — Solution file (all projects)\n\n---\n\n## Contributing\n\nSee [CONTRIBUTING.md](CONTRIBUTING.md) and [.instructions.md](.instructions.md) for contribution guidelines and code generation standards.\n\n---\n\n## Notes for Contributors and AI\n\n- This repository contains **only** the control plane implementation\n- All documentation is kept **local and minimal** — operational docs are external\n- Code generation should follow [.instructions.md](.instructions.md)\n- Architecture decisions are documented in [ARCHITECTURE.md](ARCHITECTURE.md)\n- Tests are mandatory for all new code (see [TESTING.md](TESTING.md))
+## Technology Stack
+
+| Component | Stack |
+|-----------|-------|
+| **Framework** | ASP.NET Core 10 (.NET 10) |
+| **Database** | PostgreSQL 15+ with EF Core |
+| **API Docs** | OpenAPI 3.1 (Scalar UI) |
+| **Testing** | xUnit, Moq |
+| **Logging** | Serilog (console + rolling files) |
+| **Authentication** | OAuth 2.0 (GitHub, GitLab support) |
+| **Architecture** | Clean Architecture 3-layer pattern |
+
+---
+
+## Quick Start
+
+**5-minute setup:**
+
+```bash
+# Clone and navigate
+git clone https://github.com/UtopikCode/quickspaces-control-plane.git
+cd quickspaces-control-plane
+
+# Start PostgreSQL (Docker)
+docker-compose up -d postgres
+
+# Build and run
+dotnet build QuickspacesControlPlane.sln
+dotnet run --project Quickspaces.ControlPlane.Api
+```
+
+API available at: **http://localhost:5121**
+API Docs: **http://localhost:5121/scalar/v1**
+
+For detailed setup, see [QUICKSTART.md](QUICKSTART.md).
+
+---
+
+## Documentation
+
+| Document | Purpose |
+|----------|----------|
+| [QUICKSTART.md](QUICKSTART.md) | 5-minute local setup guide |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Development workflow, debugging, common tasks |
+| [TESTING.md](TESTING.md) | Testing strategy and test patterns |
+| [API.md](API.md) | API contract and endpoint reference |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System design, data model, decision rationale |
+| [.instructions.md](.instructions.md) | Code generation guidelines for AI |
+
+**Recommended reading order:**
+
+1. This README
+2. [ARCHITECTURE.md](ARCHITECTURE.md) — Understand the model
+3. [QUICKSTART.md](QUICKSTART.md) — Get it running
+4. [DEVELOPMENT.md](DEVELOPMENT.md) — Start developing
+5. [TESTING.md](TESTING.md) — Write tests
+6. [API.md](API.md) — Reference endpoints
+
+---
+
+## Project Structure
+
+```
+┌──────────────────────────────────────────┐
+│  Quickspaces.ControlPlane.Api            │  HTTP Layer
+│  (Controllers, middleware, DI)           │
+└────────────────────┬─────────────────────┘
+                     │
+        ┌────────────┴────────────┐
+        │                         │
+┌───────▼────────────┐    ┌──────▼──────────┐
+│ Core               │    │ Infrastructure  │  Business Logic
+│ (DTOs, Interfaces) │    │ (Services, DB)  │  Data Access
+└────────────────────┘    └─────────────────┘
+        │                         │
+        └────────────┬────────────┘
+                     │
+         ┌───────────▼───────────┐
+         │   PostgreSQL Data     │
+         │   (Workspace, User,   │
+         │    Runner, AuditEvent)│
+         └───────────────────────┘
+```
+
+---
+
+## Build & Run
+
+### Development
+
+```bash
+# Build
+dotnet build QuickspacesControlPlane.sln
+
+# Run
+dotnet run --project Quickspaces.ControlPlane.Api
+
+# Watch mode (auto-reload on save)
+dotnet watch run --project Quickspaces.ControlPlane.Api
+```
+
+### Testing
+
+```bash
+# All tests
+dotnet test QuickspacesControlPlane.sln
+
+# Unit tests only
+dotnet test Quickspaces.ControlPlane.Tests
+
+# Integration tests
+dotnet test Quickspaces.ControlPlane.Integration.Tests
+```
+
+### Code Quality
+
+```bash
+# Format
+dotnet format QuickspacesControlPlane.sln
+
+# Lint (release build with analyzers)
+dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true
+```
+
+---
+
+## API Overview
+
+### Health Check (Public)
+```
+GET /api/v1/health → {"status": "healthy"}
+```
+
+### Authentication (OAuth 2.0)
+```
+GET    /api/v1/auth/github/callback      # GitHub callback
+GET    /api/v1/auth/me                    # Get current user
+POST   /api/v1/auth/logout                # Clear session
+```
+
+### Workspaces
+```
+GET    /api/v1/workspaces                 # List user's workspaces
+POST   /api/v1/workspaces                 # Create workspace
+GET    /api/v1/workspaces/{id}            # Get workspace
+PUT    /api/v1/workspaces/{id}            # Update workspace
+DELETE /api/v1/workspaces/{id}            # Delete workspace
+```
+
+### Runners
+```
+POST   /api/v1/runners/register           # Register runner
+GET    /api/v1/runners/{id}               # Get runner status
+POST   /api/v1/runners/{id}/heartbeat     # Heartbeat
+DELETE /api/v1/runners/{id}               # Unregister
+```
+
+### Audit Events
+```
+GET    /api/v1/events                     # List events
+GET    /api/v1/events/{id}                # Get event
+```
+
+**Full interactive API docs:** http://localhost:5121/scalar/v1 (when running)
+
+For detailed spec, see [API.md](API.md).
+
+---
+
+## Key Files
+
+- `Quickspaces.ControlPlane.Api/Program.cs` — DI setup, middleware, configuration
+- `Quickspaces.ControlPlane.Infrastructure/Data/ControlPlaneDbContext.cs` — EF Core DbContext
+- `Quickspaces.ControlPlane.Infrastructure/Models/` — Domain entities
+- `QuickspacesControlPlane.sln` — Solution file (all projects)
+
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [.instructions.md](.instructions.md) for contribution guidelines and code generation standards.
+
+---
+
+## Notes for Contributors and AI
+
+- This repository contains **only** the control plane implementation
+- All documentation is kept **local and minimal** — operational docs are external
+- Code generation should follow [.instructions.md](.instructions.md)
+- Architecture decisions are documented in [ARCHITECTURE.md](ARCHITECTURE.md)
+- Tests are mandatory for all new code (see [TESTING.md](TESTING.md))

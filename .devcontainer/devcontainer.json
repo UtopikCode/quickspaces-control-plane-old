@@ -41,11 +41,16 @@
                     }
                 },
                 "extensions.ignoreRecommendations": true,
-                "pgsql.host": "postgres",
-                "pgsql.port": 5432,
-                "pgsql.user": "postgres",
-                "pgsql.password": "postgres",
-                "pgsql.database": "quickspaces"
+                "pgsql.connections": [
+                    {
+                        "profileName": "Quickspaces Local",
+                        "server": "postgres",
+                        "database": "quickspaces",
+                        "user": "postgres",
+                        "password": "postgres",
+                        "port": "5432"
+                    }
+                ]
             }
         }
     }

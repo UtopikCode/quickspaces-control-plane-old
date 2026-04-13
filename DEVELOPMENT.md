@@ -166,6 +166,10 @@ Run the app; migration applies automatically on startup.
 2. Press `F5` or Run → Start Debugging
 3. VS Code will launch the API and hit breakpoints
 
+### In GitHub Codespaces
+
+This repository is configured to debug inside **GitHub Codespaces** using the `.devcontainer/` configuration. Open the project in Codespaces and use the built-in VS Code debugger to run the API from the decontainer environment.
+
 ### Viewing Logs
 
 Logs are written to:
