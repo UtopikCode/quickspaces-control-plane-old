@@ -82,15 +82,20 @@ try
     }
 
     // Configure the HTTP request pipeline
+    app.UseSession();
+    app.UseCors("AllowAll");
+    app.UseRouting();
+
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
-        app.MapScalarApiReference();
+        app.MapScalarApiReference(options =>
+        {
+            options.WithTitle("Quickspaces Control Plane API");
+            options.WithOpenApiRoutePattern("/openapi/{documentName}.json");
+            options.AddDocument("v1");
+        });
     }
-
-    app.UseSession();
-    app.UseRouting();
-    app.UseCors("AllowAll");
 
     app.MapHealthChecks("/health");
 
