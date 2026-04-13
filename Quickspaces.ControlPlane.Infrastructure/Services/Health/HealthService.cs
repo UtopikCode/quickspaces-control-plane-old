@@ -29,7 +29,7 @@ public class HealthService : IHealthService
         {
             // Test database connection
             await _dbContext.Database.CanConnectAsync(cancellationToken);
-            
+
             return new HealthResponse { Status = "healthy" };
         }
         catch (Exception)

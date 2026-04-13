@@ -1,4 +1,4 @@
-﻿namespace Quickspaces.ControlPlane.Integration.Tests;
+namespace Quickspaces.ControlPlane.Integration.Tests;
 
 public class UnitTest1
 {

@@ -110,7 +110,7 @@ public class WorkspaceService : IWorkspaceService
         workspace.RepositoryOwner = request.RepoOwner;
         workspace.RepositoryName = request.RepoName;
         workspace.Ref = request.Ref;
-        
+
         if (request.DesiredState != null)
         {
             workspace.DesiredState = request.DesiredState.ToLower() switch

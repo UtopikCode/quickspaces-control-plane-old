@@ -59,13 +59,13 @@ public class AuthController : ControllerBase
         {
             // Generate CSRF state token
             var state = Guid.NewGuid().ToString();
-            
+
             // Get OAuth URL for provider
             var authUrl = _authService.GetProviderAuthUrl(provider, state);
-            
+
             // Store state in session for callback validation
             HttpContext.Session.SetString($"oauth_state_{provider}", state);
-            
+
             _logger.LogInformation("Redirecting to {Provider} OAuth login", provider);
             return Redirect(authUrl);
         }
@@ -132,7 +132,7 @@ public class AuthController : ControllerBase
 
             // Exchange code for token
             var response = await _authService.ExchangeCodeAsync(provider, code, cancellationToken);
-            
+
             _logger.LogInformation("User authenticated with {Provider}", provider);
             return Ok(response);
         }
@@ -161,14 +161,14 @@ public class AuthController : ControllerBase
         try
         {
             var token = authorizationHeader?.Replace("Bearer ", string.Empty) ?? string.Empty;
-            
+
             if (string.IsNullOrEmpty(token))
             {
                 return Ok(new { message = "logged_out" });
             }
 
             await _authService.LogoutAsync(token, cancellationToken);
-            
+
             _logger.LogInformation("User logged out");
             return Ok(new { message = "logged_out" });
         }

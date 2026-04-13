@@ -51,15 +51,6 @@ Cargo.lock
 *~
 .DS_Store
 
-# Generated API specs (old - not used in .NET)
-docs/swagger.yaml
-docs/swagger.json
-openapi.yaml
-openapi.json
-swagger.yaml
-swagger.json
-docs/docs.go
-
 # Test coverage
 coverage/
 coverage.out

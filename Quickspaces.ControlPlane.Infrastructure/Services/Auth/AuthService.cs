@@ -71,9 +71,9 @@ public class AuthService : IAuthService
         // 2. Get user identity
         // 3. Create/update user in database
         // 4. Generate session token
-        
+
         var token = GenerateToken(32);
-        
+
         return new OAuthCallbackResponse
         {
             Token = token,
@@ -100,7 +100,7 @@ public class AuthService : IAuthService
     {
         var clientId = _configuration["GitHub:ClientId"];
         var redirectUri = _configuration["GitHub:RedirectUri"] ?? "http://localhost:5000/api/v1/auth/github/callback";
-        
+
         return $"https://github.com/login/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&scope=user:email,read:user";
     }
 
@@ -109,7 +109,7 @@ public class AuthService : IAuthService
         var clientId = _configuration["GitLab:ClientId"];
         var baseUrl = _configuration["GitLab:BaseUrl"] ?? "https://gitlab.com";
         var redirectUri = _configuration["GitLab:RedirectUri"] ?? "http://localhost:5000/api/v1/auth/gitlab/callback";
-        
+
         return $"{baseUrl}/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&response_type=code&scope=api,read_user";
     }
 

@@ -40,7 +40,7 @@ public class EventsController : ControllerBase
             }
 
             var events = await _eventService.ListEventsAsync(workspaceId, runnerId, limit, cancellationToken);
-            
+
             _logger.LogInformation("Listed {Count} events", events.Count);
             return Ok(events);
         }

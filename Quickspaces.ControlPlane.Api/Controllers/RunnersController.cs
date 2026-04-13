@@ -43,7 +43,7 @@ public class RunnersController : ControllerBase
             }
 
             var runner = await _runnerService.RegisterRunnerAsync(request, cancellationToken);
-            
+
             _logger.LogInformation("Registered runner: {RunnerId}", runner.RunnerId);
             return CreatedAtAction(nameof(GetRunner), new { id = runner.RunnerId }, runner);
         }
@@ -71,7 +71,7 @@ public class RunnersController : ControllerBase
         try
         {
             var runners = await _runnerService.ListRunnersAsync(cancellationToken);
-            
+
             _logger.LogInformation("Listed {Count} runners", runners.Count);
             return Ok(runners);
         }
@@ -138,7 +138,7 @@ public class RunnersController : ControllerBase
         try
         {
             await _runnerService.RecordHeartbeatAsync(id, cancellationToken);
-            
+
             _logger.LogInformation("Recorded heartbeat for runner: {RunnerId}", id);
             return Ok(new { message = "heartbeat_recorded" });
         }

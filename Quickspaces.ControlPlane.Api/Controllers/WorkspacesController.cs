@@ -43,7 +43,7 @@ public class WorkspacesController : ControllerBase
             }
 
             var workspace = await _workspaceService.CreateWorkspaceAsync(request, cancellationToken);
-            
+
             _logger.LogInformation("Created workspace: {WorkspaceId}", workspace.WorkspaceId);
             return CreatedAtAction(nameof(GetWorkspace), new { id = workspace.WorkspaceId }, workspace);
         }
@@ -71,7 +71,7 @@ public class WorkspacesController : ControllerBase
         try
         {
             var workspaces = await _workspaceService.ListWorkspacesAsync(cancellationToken);
-            
+
             _logger.LogInformation("Listed {Count} workspaces", workspaces.Count);
             return Ok(workspaces);
         }
@@ -150,7 +150,7 @@ public class WorkspacesController : ControllerBase
             }
 
             var workspace = await _workspaceService.UpdateWorkspaceAsync(id, request, cancellationToken);
-            
+
             _logger.LogInformation("Updated workspace: {WorkspaceId}", id);
             return Ok(workspace);
         }
@@ -190,7 +190,7 @@ public class WorkspacesController : ControllerBase
         try
         {
             await _workspaceService.DeleteWorkspaceAsync(id, cancellationToken);
-            
+
             _logger.LogInformation("Deleted workspace: {WorkspaceId}", id);
             return NoContent();
         }

@@ -2,12 +2,12 @@ name: API Documentation
 
 on:
   push:
-    branches: [ main, add-organization, develop ]
+    branches: [ main ]
+    tags:
+      - 'v*'
     paths:
       - 'Quickspaces.ControlPlane.Api/**'
       - 'docs/**'
-  pull_request:
-    branches: [ main, develop ]
 
 jobs:
   generate-docs:
@@ -27,14 +27,15 @@ jobs:
     - name: Build API project
       run: dotnet build Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj --no-restore --configuration Release
     
-    - name: Generate OpenAPI/Swagger docs
+    - name: Generate OpenAPI 3 docs
       run: |
         cd Quickspaces.ControlPlane.Api
         dotnet build -c Release
-        # Swagger docs will be available at /swagger/v1/swagger.json when running
+        # OpenAPI 3 spec will be available at /openapi.json when running
     
     - name: Upload OpenAPI spec
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: openapi-spec
-        path: '**/swagger.json'
+        path: '**/openapi.json'
+  

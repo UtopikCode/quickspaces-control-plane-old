@@ -25,20 +25,20 @@ Log.Logger = new LoggerConfiguration()
 try
 {
     Log.Information("Starting Quickspaces Control Plane API...");
-    
+
     var builder = WebApplication.CreateBuilder(args);
-    
+
     // Add logging
     builder.Host.UseSerilog();
-    
+
     // Add services
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
-    
+
     // Add distributed cache for session (using in-memory)
     builder.Services.AddDistributedMemoryCache();
-    
+
     // Add session support for OAuth state management
     builder.Services.AddSession(options =>
     {
@@ -46,7 +46,7 @@ try
         options.Cookie.HttpOnly = true;
         options.Cookie.IsEssential = true;
     });
-    
+
     // Add CORS
     builder.Services.AddCors(options =>
     {
@@ -57,50 +57,50 @@ try
                   .AllowAnyHeader();
         });
     });
-    
+
     // Add database
     builder.Services.AddDatabase(builder.Configuration);
-    
+
     // Add health checks
     builder.Services.AddHealthChecks()
         .AddDbContextCheck<ControlPlaneDbContext>();
-    
+
     // Register application services
     builder.Services.AddScoped<IHealthService, HealthService>();
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
     builder.Services.AddScoped<IRunnerService, RunnerService>();
     builder.Services.AddScoped<IEventService, EventService>();
-    
+
     var app = builder.Build();
-    
+
     // Apply migrations if needed
     using (var scope = app.Services.CreateScope())
     {
         var dbContext = scope.ServiceProvider.GetRequiredService<ControlPlaneDbContext>();
         await dbContext.Database.MigrateAsync();
     }
-    
+
     // Configure the HTTP request pipeline
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
         app.MapScalarApiReference();
     }
-    
+
     app.UseSession();
     app.UseRouting();
     app.UseCors("AllowAll");
-    
+
     app.MapHealthChecks("/health");
-    
+
     // Map API endpoints
     app.MapControllers();
-    
+
     // Default route
     app.MapGet("/", () => new { message = "Quickspaces Control Plane API", version = "1.0" })
         .WithName("Index");
-    
+
     await app.RunAsync();
 }
 catch (Exception ex)

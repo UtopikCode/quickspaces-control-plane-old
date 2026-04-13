@@ -58,7 +58,7 @@ public class HealthController : ControllerBase
         var isDevelopment = HttpContext.RequestServices
             .GetRequiredService<IWebHostEnvironment>()
             .IsDevelopment();
-        
+
         var response = _healthService.GetStatus(debug: isDevelopment);
         return Ok(response);
     }

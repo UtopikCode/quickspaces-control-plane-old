@@ -28,20 +28,18 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          go-version: '1.25.9'
-          cache: true
-          cache-dependency-path: go.mod
+          global-json-file: global.json
 
-      - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: latest
-          args: --timeout=5m
+      - name: Restore dependencies
+        run: dotnet restore QuickspacesControlPlane.sln
 
-  fmt:
+      - name: Run code analysis
+        run: dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules --no-restore
+
+  format:
     if: github.event_name == 'pull_request'
     name: Format Check
     runs-on: ubuntu-latest
@@ -55,79 +53,16 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          go-version: '1.25.9'
-          cache: true
-          cache-dependency-path: go.mod
+          global-json-file: global.json
 
-      - name: Check gofmt
-        run: |
-          UNFORMATTED=$(gofmt -l .)
-          if [ -n "$UNFORMATTED" ]; then
-            echo "Go files need to be formatted:"
-            echo "$UNFORMATTED"
-            exit 1
-          fi
+      - name: Restore dependencies
+        run: dotnet restore QuickspacesControlPlane.sln
 
-      - name: Check go mod tidy
-        run: |
-          go mod tidy
-          git diff --exit-code go.mod go.sum || (echo "go.mod/go.sum not tidied" && exit 1)
-
-  swagger-check:
-    if: github.event_name == 'pull_request'
-    name: Swagger Check
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Check if API files changed
-        id: api-changed
-        run: |
-          if git diff --name-only origin/main...HEAD | grep -E '^(cmd/control-plane|internal/api)/' > /dev/null; then
-            echo "changed=true" >> $GITHUB_OUTPUT
-          else
-            echo "changed=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Set up Go
-        if: steps.api-changed.outputs.changed == 'true'
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.25.9'
-          cache: true
-          cache-dependency-path: go.mod
-
-      - name: Install swag
-        if: steps.api-changed.outputs.changed == 'true'
-        run: go install github.com/swaggo/swag/cmd/swag@latest
-
-      - name: Generate Swagger docs
-        if: steps.api-changed.outputs.changed == 'true'
-        run: |
-          go install github.com/swaggo/swag/cmd/swag@latest
-          swag init -g cmd/control-plane/main.go
-
-      - name: Verify Swagger docs are up-to-date
-        if: steps.api-changed.outputs.changed == 'true'
-        run: |
-          git diff --exit-code docs/swagger.json docs/swagger.yaml || (
-            echo "❌ Swagger documentation is outdated!"
-            echo "Please regenerate it locally with: 'make swagger' or run the 'swagger: generate' task"
-            echo ""
-            echo "Changed files:"
-            git diff --name-only
-            exit 1
-          )
+      - name: Check code format
+        run: dotnet format QuickspacesControlPlane.sln --verify-no-changes --verbosity diagnostic
 
   test:
     if: github.event_name == 'pull_request'
@@ -157,26 +92,21 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          go-version: '1.25.9'
-          cache: true
-          cache-dependency-path: go.mod
+          global-json-file: global.json
 
-      - name: Run tests and collect coverage
-        run: |
-          go test ./... -v -count=1 -race -coverprofile=coverage.out -covermode=atomic -timeout 30s
+      - name: Restore dependencies
+        run: dotnet restore QuickspacesControlPlane.sln
+
+      - name: Run unit tests
+        run: dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal
+
+      - name: Run integration tests
+        run: dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal
         env:
-          DATABASE_DSN: "postgres://postgres:postgres@localhost/quickspaces_test?sslmode=disable"
-
-      - name: Install govulncheck
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
-
-      - name: Run vulnerability scan
-        run: govulncheck ./...
+          ConnectionStrings__DefaultConnection: "Host=localhost;Database=quickspaces_test;Username=postgres;Password=postgres;"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v6
@@ -190,7 +120,7 @@ jobs:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     name: Build PR Docker image
     runs-on: ubuntu-latest
-    needs: [lint, fmt, swagger-check, test]
+    needs: [lint, format, test]
 
     steps:
       - name: Checkout PR head commit
