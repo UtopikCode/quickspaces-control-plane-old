@@ -83,7 +83,6 @@ Thumbs.db
 *.lnk
 
 # Entity Framework
-Migrations/
 
 # OS
 .DS_Store

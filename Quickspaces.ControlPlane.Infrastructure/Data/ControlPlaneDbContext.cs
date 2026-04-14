@@ -45,6 +45,10 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.GitHubUsername).IsRequired().HasMaxLength(255);
             entity.Property(e => e.GitHubUserId).IsRequired();
             entity.Property(e => e.GitHubToken).IsRequired();
+            entity.Property(e => e.Metadata)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? new Dictionary<string, string>() : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, string>());
             entity.HasIndex(e => e.GitHubUserId).IsUnique();
             entity.HasIndex(e => e.GitHubUsername);
         });
@@ -60,6 +64,10 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.Ref).IsRequired().HasMaxLength(255);
             entity.Property(e => e.DesiredState).IsRequired();
             entity.Property(e => e.ActualState).IsRequired();
+            entity.Property(e => e.Labels)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? new Dictionary<string, string>() : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, string>());
             entity.HasOne(e => e.Owner).WithMany().HasForeignKey(e => e.OwnerId);
             entity.HasIndex(e => new { e.RepositoryOwner, e.RepositoryName });
         });

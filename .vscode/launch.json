@@ -8,7 +8,8 @@
             "preLaunchTask": "dotnet: build",
             "program": "${workspaceFolder}/Quickspaces.ControlPlane.Api/bin/Debug/net10.0/Quickspaces.ControlPlane.Api.dll",
             "args": [],
-            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}/Quickspaces.ControlPlane.Api",
             "stopAtEntry": false,
             "serverReadyAction": {
                 "pattern": "Now listening on:\\s+(https?://\\S+)",
@@ -17,7 +18,7 @@
             },
             "env": {
                 "ASPNETCORE_ENVIRONMENT": "Development",
-                "ASPNETCORE_URLS": "http://0.0.0.0:8080"
+                "ASPNETCORE_URLS": "http://0.0.0.0:8080",
             }
         },
         {

@@ -1,11 +1,16 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Core.Dtos.Auth;
 using Quickspaces.ControlPlane.Core.Services.Auth;
 using Quickspaces.ControlPlane.Infrastructure.Data;
@@ -18,21 +23,32 @@ namespace Quickspaces.ControlPlane.Infrastructure.Services.Auth;
 /// </summary>
 public class AuthService : IAuthService
 {
-    private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
     private readonly ControlPlaneDbContext _dbContext;
-    private readonly string _jwtSigningKey;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly GitHubSettings _githubSettings;
+    private readonly GitHubAppSettings _githubAppSettings;
+    private readonly JwtSettings _jwtSettings;
 
-    public AuthService(IConfiguration configuration, ILogger<AuthService> logger, ControlPlaneDbContext dbContext)
+    /// <summary>
+    /// Initializes a new instance of the AuthService
+    /// </summary>
+    public AuthService(
+        ILogger<AuthService> logger,
+        ControlPlaneDbContext dbContext,
+        IHttpClientFactory httpClientFactory,
+        IOptions<GitHubSettings> githubSettings,
+        IOptions<GitHubAppSettings> githubAppSettings,
+        IOptions<JwtSettings> jwtSettings)
     {
-        _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
-        _jwtSigningKey = GetConfigurationValue(
-            "Authentication:Jwt:SigningKey",
-            "JWT_SIGNING_KEY",
-            "JWT__SIGNING_KEY") ?? "quickspaces-default-dev-signing-key";
+        _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
+        _githubSettings = githubSettings?.Value ?? throw new ArgumentNullException(nameof(githubSettings));
+        _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
+        _jwtSettings = jwtSettings?.Value ?? throw new ArgumentNullException(nameof(jwtSettings));
     }
+
 
     /// <summary>
     /// Get available authentication providers
@@ -40,30 +56,18 @@ public class AuthService : IAuthService
     public AuthProvidersResponse GetAvailableProviders()
     {
         var providers = new List<string>();
-        var authSection = _configuration.GetSection("Authentication");
 
-        foreach (var providerSection in authSection.GetChildren())
+        if (!string.IsNullOrEmpty(_githubSettings.ClientId))
         {
-            if (string.IsNullOrEmpty(providerSection.Key))
-            {
-                continue;
-            }
+            providers.Add("github");
+        }
 
-            var providerName = providerSection.Key.ToLowerInvariant();
-            var clientId = GetConfigurationValue(
-                $"Authentication:{providerSection.Key}:ClientId",
-                $"{providerSection.Key}:ClientId",
-                $"{providerName.ToUpperInvariant()}_CLIENT_ID",
-                $"{providerName.ToUpperInvariant()}__CLIENT_ID");
-
-            if (!string.IsNullOrEmpty(clientId))
-            {
-                providers.Add(providerName);
-            }
+        if (IsGitHubAppConfigured())
+        {
+            providers.Add("github-app");
         }
 
         _logger.LogInformation("Available providers: {Providers}", string.Join(", ", providers));
-
         return new AuthProvidersResponse { Providers = providers };
     }
 
@@ -72,10 +76,10 @@ public class AuthService : IAuthService
     /// </summary>
     public string GetProviderAuthUrl(string provider, string state)
     {
-        return provider.ToLower() switch
+        return provider.ToLowerInvariant() switch
         {
             "github" => BuildGitHubAuthUrl(state),
-            "gitlab" => BuildGitLabAuthUrl(state),
+            "github-app" => BuildGitHubAppInstallUrl(),
             _ => throw new ArgumentException($"Unknown provider: {provider}", nameof(provider))
         };
     }
@@ -87,29 +91,43 @@ public class AuthService : IAuthService
     {
         _logger.LogInformation("Exchanging code for provider: {Provider}", provider);
 
-        // In this minimal implementation, the OAuth provider exchange is stubbed.
-        // The important part for security is that the control plane issues a stable
-        // local token for the authenticated caller and preserves ownership.
-        var providerUserId = provider.ToLowerInvariant() switch
+        return provider.ToLowerInvariant() switch
         {
-            "github" => "12345",
+            "github" => await ExchangeGitHubCodeAsync(code, cancellationToken),
             _ => throw new ArgumentException($"Unsupported provider: {provider}", nameof(provider))
         };
+    }
 
-        var username = provider.ToLowerInvariant() switch
+    /// <summary>
+    /// Exchange GitHub App installation ID for user identity and session token
+    /// </summary>
+    public async Task<OAuthCallbackResponse> ExchangeGitHubAppInstallationAsync(string installationId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(installationId) || !long.TryParse(installationId, out var installationIdValue))
         {
-            "github" => "github-user",
-            _ => "user"
-        };
+            throw new ArgumentException("GitHub App installation ID is required and must be numeric", nameof(installationId));
+        }
 
-        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.GitHubUserId == 12345, cancellationToken);
+        var appJwt = CreateGitHubAppJwt();
+        var client = _httpClientFactory.CreateClient("GitHub");
+        var tokenResponse = await PostGitHubAppInstallationTokenAsync(client, installationIdValue, appJwt, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(tokenResponse.Token))
+        {
+            throw new InvalidOperationException("GitHub App installation token response did not include a token.");
+        }
+
+        var username = $"{_githubAppSettings.Slug}-installation-{installationIdValue}";
+        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.GitHubUserId == -installationIdValue, cancellationToken);
+
         if (user == null)
         {
             user = new User
             {
-                GitHubUserId = 12345,
+                GitHubUserId = -installationIdValue,
                 GitHubUsername = username,
-                GitHubToken = code,
+                GitHubToken = tokenResponse.Token,
+                TokenExpiresAt = tokenResponse.ExpiresAt?.UtcDateTime,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -117,7 +135,8 @@ public class AuthService : IAuthService
         }
         else
         {
-            user.GitHubToken = code;
+            user.GitHubToken = tokenResponse.Token;
+            user.TokenExpiresAt = tokenResponse.ExpiresAt?.UtcDateTime;
             user.UpdatedAt = DateTime.UtcNow;
             _dbContext.Users.Update(user);
         }
@@ -130,9 +149,9 @@ public class AuthService : IAuthService
         return new OAuthCallbackResponse
         {
             Token = jwt,
-            Provider = provider,
+            Provider = "github-app",
             Username = username,
-            ProviderUserId = providerUserId,
+            ProviderUserId = installationId,
             ExpiresAt = expiresAt
         };
     }
@@ -143,9 +162,9 @@ public class AuthService : IAuthService
     public async Task LogoutAsync(string token, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("User logging out");
-        // In a real implementation, invalidate the token in cache/database
         await Task.CompletedTask;
     }
+
 
     private string CreateJwtToken(Guid userId, string username, DateTime expiresAt)
     {
@@ -157,7 +176,7 @@ public class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
-        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSigningKey));
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SigningKey));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
 
         var jwt = new JwtSecurityToken(
@@ -169,88 +188,197 @@ public class AuthService : IAuthService
         return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
-    // Helper methods
+    private async Task<OAuthCallbackResponse> ExchangeGitHubCodeAsync(string code, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new ArgumentException("Authorization code is required", nameof(code));
+        }
+
+        var tokenResponse = await GetGitHubAccessTokenAsync(code, cancellationToken);
+        if (string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
+        {
+            throw new InvalidOperationException("GitHub did not return an access token.");
+        }
+
+        var userResponse = await GetGitHubUserAsync(tokenResponse.AccessToken, cancellationToken);
+        var providerUserId = userResponse.Id.ToString();
+        var username = userResponse.Login ?? userResponse.Name ?? "github-user";
+
+        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.GitHubUserId == userResponse.Id, cancellationToken);
+        if (user == null)
+        {
+            user = new User
+            {
+                GitHubUserId = userResponse.Id,
+                GitHubUsername = username,
+                GitHubToken = tokenResponse.AccessToken,
+                TokenExpiresAt = tokenResponse.ExpiresIn.HasValue ? DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn.Value) : null,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            _dbContext.Users.Add(user);
+        }
+        else
+        {
+            user.GitHubToken = tokenResponse.AccessToken;
+            user.TokenExpiresAt = tokenResponse.ExpiresIn.HasValue ? DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn.Value) : user.TokenExpiresAt;
+            user.UpdatedAt = DateTime.UtcNow;
+            _dbContext.Users.Update(user);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var expiresAt = DateTime.UtcNow.AddHours(1);
+        var jwt = CreateJwtToken(user.Id, username, expiresAt);
+
+        return new OAuthCallbackResponse
+        {
+            Token = jwt,
+            Provider = "github",
+            Username = username,
+            ProviderUserId = providerUserId,
+            ExpiresAt = expiresAt
+        };
+    }
 
     private string BuildGitHubAuthUrl(string state)
     {
-        var clientId = GetConfigurationValue(
-            "Authentication:GitHub:ClientId",
-            "GitHub:ClientId",
-            "GITHUB_CLIENT_ID",
-            "GITHUB__CLIENT_ID");
-        var redirectUri = GetConfigurationValue(
-            "Authentication:GitHub:RedirectUri",
-            "GitHub:RedirectUri",
-            "GITHUB_REDIRECT_URI",
-            "GITHUB__REDIRECT_URI")
-            ?? "http://localhost:5000/api/v1/auth/github/callback";
+        var clientId = _githubSettings.ClientId;
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            throw new InvalidOperationException("GitHub Client ID is not configured.");
+        }
 
+        var redirectUri = "http://localhost:5000/api/v1/auth/github/callback";
         return $"https://github.com/login/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&scope=user:email,read:user";
     }
 
-    private string BuildGitLabAuthUrl(string state)
+    private string BuildGitHubAppInstallUrl()
     {
-        var clientId = GetConfigurationValue(
-            "Authentication:GitLab:ClientId",
-            "GitLab:ClientId",
-            "GITLAB_CLIENT_ID",
-            "GITLAB__CLIENT_ID");
-        var baseUrl = GetConfigurationValue(
-            "Authentication:GitLab:BaseUrl",
-            "GitLab:BaseUrl",
-            "GITLAB_BASE_URL",
-            "GITLAB__BASE_URL")
-            ?? "https://gitlab.com";
-        var redirectUri = GetConfigurationValue(
-            "Authentication:GitLab:RedirectUri",
-            "GitLab:RedirectUri",
-            "GITLAB_REDIRECT_URI",
-            "GITLAB__REDIRECT_URI")
-            ?? "http://localhost:5000/api/v1/auth/gitlab/callback";
-
-        return $"{baseUrl}/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&response_type=code&scope=api,read_user";
-    }
-
-    private string? GetConfigurationValue(params string[] keys)
-    {
-        foreach (var key in keys)
+        if (string.IsNullOrWhiteSpace(_githubAppSettings.Slug))
         {
-            if (string.IsNullOrEmpty(key))
-            {
-                continue;
-            }
-
-            var value = _configuration[key];
-            if (string.IsNullOrEmpty(value))
-            {
-                continue;
-            }
-
-            if (value.StartsWith("${") && value.EndsWith("}"))
-            {
-                var envKey = value[2..^1];
-                var envValue = Environment.GetEnvironmentVariable(envKey);
-                if (!string.IsNullOrEmpty(envValue))
-                {
-                    return envValue;
-                }
-
-                continue;
-            }
-
-            return value;
+            throw new InvalidOperationException("GitHub App slug is not configured.");
         }
 
-        return null;
+        return $"https://github.com/apps/{_githubAppSettings.Slug}/installations/new";
     }
 
-    private static string GenerateToken(int length)
+    private string CreateGitHubAppJwt()
     {
-        var randomBytes = new byte[length];
-        using (var rng = RandomNumberGenerator.Create())
+        if (string.IsNullOrWhiteSpace(_githubAppSettings.AppId) || string.IsNullOrWhiteSpace(_githubAppSettings.PrivateKey))
         {
-            rng.GetBytes(randomBytes);
+            throw new InvalidOperationException("GitHub App ID and PrivateKey are required.");
         }
-        return Convert.ToBase64String(randomBytes);
+
+        var normalizedKey = _githubAppSettings.PrivateKey.Replace("\\n", "\n", StringComparison.Ordinal).Trim();
+        using var rsa = RSA.Create();
+        rsa.ImportFromPem(normalizedKey);
+
+        var signingCredentials = new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256);
+        var now = DateTimeOffset.UtcNow;
+
+        var jwt = new JwtSecurityToken(
+            issuer: _githubAppSettings.AppId,
+            notBefore: now.UtcDateTime,
+            expires: now.AddMinutes(9).UtcDateTime,
+            signingCredentials: signingCredentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
+
+    private async Task<GitHubAccessTokenResponse> GetGitHubAccessTokenAsync(string code, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_githubSettings.ClientId) || string.IsNullOrWhiteSpace(_githubSettings.ClientSecret))
+        {
+            throw new InvalidOperationException("GitHub ClientId and ClientSecret are required.");
+        }
+
+        var client = _httpClientFactory.CreateClient("GitHub");
+        var request = new HttpRequestMessage(HttpMethod.Post, "https://github.com/login/oauth/access_token")
+        {
+            Content = new FormUrlEncodedContent(new[]
+            {
+                new KeyValuePair<string, string>("client_id", _githubSettings.ClientId),
+                new KeyValuePair<string, string>("client_secret", _githubSettings.ClientSecret),
+                new KeyValuePair<string, string>("code", code),
+                new KeyValuePair<string, string>("redirect_uri", "http://localhost:5000/api/v1/auth/github/callback")
+            })
+        };
+        request.Headers.Accept.Clear();
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        var response = await client.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var tokenResponse = await response.Content.ReadFromJsonAsync<GitHubAccessTokenResponse>(new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }, cancellationToken);
+
+        return tokenResponse ?? throw new InvalidOperationException("Unable to parse GitHub access token response.");
+    }
+
+    private async Task<GitHubUserResponse> GetGitHubUserAsync(string token, CancellationToken cancellationToken)
+    {
+        var client = _httpClientFactory.CreateClient("GitHub");
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/user");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.Clear();
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+
+        var response = await client.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var userResponse = await response.Content.ReadFromJsonAsync<GitHubUserResponse>(new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }, cancellationToken);
+
+        return userResponse ?? throw new InvalidOperationException("Unable to parse GitHub user response.");
+    }
+
+    private async Task<GitHubAppInstallationTokenResponse> PostGitHubAppInstallationTokenAsync(
+        HttpClient client,
+        long installationId,
+        string appJwt,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"app/installations/{installationId}/access_tokens");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", appJwt);
+        request.Headers.Accept.Clear();
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+
+        var response = await client.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var tokenResponse = await response.Content.ReadFromJsonAsync<GitHubAppInstallationTokenResponse>(new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }, cancellationToken);
+
+        return tokenResponse ?? throw new InvalidOperationException("Unable to parse GitHub App installation token response.");
+    }
+
+    private bool IsGitHubAppConfigured()
+    {
+        return !string.IsNullOrWhiteSpace(_githubAppSettings.AppId)
+            && !string.IsNullOrWhiteSpace(_githubAppSettings.PrivateKey)
+            && !string.IsNullOrWhiteSpace(_githubAppSettings.Slug);
+    }
+
+    private sealed record GitHubAccessTokenResponse(
+        [property: JsonPropertyName("access_token")] string? AccessToken,
+        [property: JsonPropertyName("token_type")] string? TokenType,
+        [property: JsonPropertyName("scope")] string? Scope,
+        [property: JsonPropertyName("expires_in")] int? ExpiresIn);
+
+    private sealed record GitHubUserResponse(
+        [property: JsonPropertyName("id")] long Id,
+        [property: JsonPropertyName("login")] string? Login,
+        [property: JsonPropertyName("name")] string? Name);
+
+    private sealed record GitHubAppInstallationTokenResponse(
+        [property: JsonPropertyName("token")] string? Token,
+        [property: JsonPropertyName("expires_at")] DateTimeOffset? ExpiresAt);
 }

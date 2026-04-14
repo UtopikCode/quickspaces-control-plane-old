@@ -23,6 +23,11 @@ public interface IAuthService
     Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Exchange GitHub App installation ID for user identity and session token
+    /// </summary>
+    Task<OAuthCallbackResponse> ExchangeGitHubAppInstallationAsync(string installationId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Logout user (revoke session token)
     /// </summary>
     Task LogoutAsync(string token, CancellationToken cancellationToken = default);

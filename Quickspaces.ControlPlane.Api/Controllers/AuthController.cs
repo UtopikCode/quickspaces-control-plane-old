@@ -102,10 +102,29 @@ public class AuthController : ControllerBase
     [HttpGet("{provider}/callback")]
     [ProducesResponseType(typeof(OAuthCallbackResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Callback(string provider, [FromQuery] string code, [FromQuery] string state, CancellationToken cancellationToken)
+    public async Task<IActionResult> Callback(string provider, [FromQuery] string code, [FromQuery] string state, [FromQuery] string? installationId, CancellationToken cancellationToken)
     {
         try
         {
+            // Handle GitHub App installation flow separately
+            if (provider.Equals("github-app", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrEmpty(installationId))
+                {
+                    return BadRequest(
+                        new ErrorResponse
+                        {
+                            Error = "invalid_installation_id",
+                            Code = StatusCodes.Status400BadRequest,
+                            Message = "Installation ID not provided"
+                        });
+                }
+
+                var appResponse = await _authService.ExchangeGitHubAppInstallationAsync(installationId, cancellationToken);
+                _logger.LogInformation("GitHub App installation authenticated: {InstallationId}", installationId);
+                return Ok(appResponse);
+            }
+
             // Validate code
             if (string.IsNullOrEmpty(code))
             {
@@ -146,6 +165,45 @@ public class AuthController : ControllerBase
                 new ErrorResponse
                 {
                     Error = "code_exchange_failed",
+                    Code = StatusCodes.Status500InternalServerError,
+                    Message = ex.Message
+                });
+        }
+    }
+
+    /// <summary>
+    /// Exchange GitHub App installation ID for a session token
+    /// </summary>
+    [HttpPost("github-app/token")]
+    [ProducesResponseType(typeof(OAuthCallbackResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateGitHubAppToken([FromBody] Core.Dtos.Auth.GitHubAppInstallationTokenRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.InstallationId))
+            {
+                return BadRequest(
+                    new ErrorResponse
+                    {
+                        Error = "invalid_installation_id",
+                        Code = StatusCodes.Status400BadRequest,
+                        Message = "GitHub App installation ID is required"
+                    });
+            }
+
+            var response = await _authService.ExchangeGitHubAppInstallationAsync(request.InstallationId, cancellationToken);
+            _logger.LogInformation("GitHub App installation authenticated: {InstallationId}", request.InstallationId);
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to exchange GitHub App installation token");
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new ErrorResponse
+                {
+                    Error = "installation_exchange_failed",
                     Code = StatusCodes.Status500InternalServerError,
                     Message = ex.Message
                 });

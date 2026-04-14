@@ -13,6 +13,7 @@ using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Core.Services.Runner;
 using Quickspaces.ControlPlane.Core.Services.Event;
 using Quickspaces.ControlPlane.Core.Services.Identity;
+using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Infrastructure.Services.Health;
 using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
 using Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
@@ -64,6 +65,19 @@ try
     builder.Services.AddOpenApi(options =>
     {
         options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    });
+
+    // Configure authentication options
+    builder.Services
+        .Configure<GitHubSettings>(builder.Configuration.GetSection("Authentication:GitHub"))
+        .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
+
+    builder.Services.AddHttpClient("GitHub", client =>
+    {
+        client.BaseAddress = new Uri("https://api.github.com/");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("QuickspacesControlPlane/1.0");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     });
 
     // Add distributed cache for session (using in-memory)
@@ -120,16 +134,27 @@ try
 
     if (app.Environment.IsDevelopment())
     {
+        var gitHubClientId = app.Configuration["Authentication:GitHub:ClientId"] ?? "empty";
+        var gitHubClientSecret = app.Configuration["Authentication:GitHub:ClientSecret"] ?? "";
+        var oauthRedirectUrl = app.Configuration["OAuth:RedirectUrl"] ?? "http://localhost:8080/api/v1/auth/github/callback";
+
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
         {
             options.WithTitle("Quickspaces Control Plane API");
             options.WithOpenApiRoutePattern("/openapi/{documentName}.json");
             options.AddDocument("v1");
-            options.Authentication = new ScalarAuthenticationOptions
-            {
-                PreferredSecuritySchemes = new[] { "OAuth2", "Bearer" }
-            };
+            options
+                .AddPreferredSecuritySchemes("OAuth2", "Bearer")
+                .AddAuthorizationCodeFlow("OAuth2", flow =>
+                {
+                    flow.ClientId = gitHubClientId;
+                    flow.ClientSecret = gitHubClientSecret;
+                    flow.RedirectUri = oauthRedirectUrl;
+                    flow.Pkce = Pkce.Sha256;
+                })
+                .AddDefaultScopes("OAuth2", ["user", "repo"])
+                .EnablePersistentAuthentication();
         });
     }
 
