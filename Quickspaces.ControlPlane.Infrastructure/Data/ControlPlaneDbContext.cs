@@ -8,6 +8,9 @@ namespace Quickspaces.ControlPlane.Infrastructure.Data;
 /// </summary>
 public class ControlPlaneDbContext : DbContext
 {
+    /// <summary>
+    /// Initializes a new instance of the database context
+    /// </summary>
     public ControlPlaneDbContext(DbContextOptions<ControlPlaneDbContext> options)
         : base(options)
     {
@@ -33,6 +36,9 @@ public class ControlPlaneDbContext : DbContext
     /// </summary>
     public DbSet<AuditEvent> Events { get; set; } = null!;
 
+    /// <summary>
+    /// Configures the entity model for the database context
+    /// </summary>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

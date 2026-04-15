@@ -5,8 +5,19 @@ namespace Quickspaces.ControlPlane.Infrastructure.Models;
 /// </summary>
 public enum EventSeverity
 {
+    /// <summary>
+    /// Informational event severity
+    /// </summary>
     Info = 0,
+
+    /// <summary>
+    /// Warning level event severity
+    /// </summary>
     Warning = 1,
+
+    /// <summary>
+    /// Error level event severity
+    /// </summary>
     Error = 2
 }
 

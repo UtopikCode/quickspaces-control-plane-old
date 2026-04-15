@@ -14,6 +14,9 @@ public class HealthService : IHealthService
     private readonly ControlPlaneDbContext _dbContext;
     private readonly ILogger<HealthService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="HealthService" />
+    /// </summary>
     public HealthService(ControlPlaneDbContext dbContext, ILogger<HealthService> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));

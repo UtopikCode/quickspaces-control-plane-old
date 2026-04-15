@@ -11,13 +11,22 @@ public sealed class UserContext : IUserContext
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserContext" />
+    /// </summary>
     public UserContext(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
     }
 
+    /// <summary>
+    /// Gets a value indicating whether the current request is authenticated
+    /// </summary>
     public bool IsAuthenticated => _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated == true;
 
+    /// <summary>
+    /// Gets the current authenticated user's identifier
+    /// </summary>
     public Guid UserId
     {
         get

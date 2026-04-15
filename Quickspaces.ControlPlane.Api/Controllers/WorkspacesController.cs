@@ -17,6 +17,9 @@ public class WorkspacesController : ControllerBase
     private readonly IWorkspaceService _workspaceService;
     private readonly ILogger<WorkspacesController> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="WorkspacesController" />
+    /// </summary>
     public WorkspacesController(IWorkspaceService workspaceService, ILogger<WorkspacesController> logger)
     {
         _workspaceService = workspaceService ?? throw new ArgumentNullException(nameof(workspaceService));

@@ -15,6 +15,9 @@ public class HealthController : ControllerBase
     private readonly IHealthService _healthService;
     private readonly ILogger<HealthController> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="HealthController" />
+    /// </summary>
     public HealthController(IHealthService healthService, ILogger<HealthController> logger)
     {
         _healthService = healthService ?? throw new ArgumentNullException(nameof(healthService));

@@ -15,6 +15,9 @@ public class EventService : IEventService
     private readonly ControlPlaneDbContext _dbContext;
     private readonly ILogger<EventService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="EventService" />
+    /// </summary>
     public EventService(ControlPlaneDbContext dbContext, ILogger<EventService> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));

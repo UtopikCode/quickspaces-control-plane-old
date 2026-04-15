@@ -17,6 +17,9 @@ public class WorkspaceService : IWorkspaceService
     private readonly ILogger<WorkspaceService> _logger;
     private readonly IUserContext _userContext;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="WorkspaceService" />
+    /// </summary>
     public WorkspaceService(
         ControlPlaneDbContext dbContext,
         ILogger<WorkspaceService> logger,

@@ -5,10 +5,29 @@ namespace Quickspaces.ControlPlane.Infrastructure.Models;
 /// </summary>
 public enum WorkspaceState
 {
+    /// <summary>
+    /// Workspace has been created but not started
+    /// </summary>
     Created = 0,
+
+    /// <summary>
+    /// Workspace is currently running
+    /// </summary>
     Running = 1,
+
+    /// <summary>
+    /// Workspace is paused
+    /// </summary>
     Paused = 2,
+
+    /// <summary>
+    /// Workspace has been stopped
+    /// </summary>
     Stopped = 3,
+
+    /// <summary>
+    /// Workspace has been terminated
+    /// </summary>
     Terminated = 4
 }
 
@@ -108,5 +127,8 @@ public class Workspace
     public string? WorkspaceSettings { get; set; }
 
     // Navigation properties
+    /// <summary>
+    /// Navigation property for the workspace owner
+    /// </summary>
     public virtual User? Owner { get; set; }
 }

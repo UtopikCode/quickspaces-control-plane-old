@@ -5,8 +5,19 @@ namespace Quickspaces.ControlPlane.Infrastructure.Models;
 /// </summary>
 public enum RunnerStatus
 {
+    /// <summary>
+    /// Runner is available for work
+    /// </summary>
     Online = 0,
+
+    /// <summary>
+    /// Runner is draining and will stop accepting new workloads
+    /// </summary>
     Draining = 1,
+
+    /// <summary>
+    /// Runner is offline and unavailable
+    /// </summary>
     Offline = 2
 }
 

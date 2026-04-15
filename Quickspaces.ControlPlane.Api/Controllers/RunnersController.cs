@@ -15,6 +15,9 @@ public class RunnersController : ControllerBase
     private readonly IRunnerService _runnerService;
     private readonly ILogger<RunnersController> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RunnersController" />
+    /// </summary>
     public RunnersController(IRunnerService runnerService, ILogger<RunnersController> logger)
     {
         _runnerService = runnerService ?? throw new ArgumentNullException(nameof(runnerService));

@@ -15,6 +15,9 @@ public class EventsController : ControllerBase
     private readonly IEventService _eventService;
     private readonly ILogger<EventsController> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="EventsController" />
+    /// </summary>
     public EventsController(IEventService eventService, ILogger<EventsController> logger)
     {
         _eventService = eventService ?? throw new ArgumentNullException(nameof(eventService));

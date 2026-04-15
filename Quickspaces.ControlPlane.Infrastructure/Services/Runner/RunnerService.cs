@@ -15,6 +15,9 @@ public class RunnerService : IRunnerService
     private readonly ControlPlaneDbContext _dbContext;
     private readonly ILogger<RunnerService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RunnerService" />
+    /// </summary>
     public RunnerService(ControlPlaneDbContext dbContext, ILogger<RunnerService> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
