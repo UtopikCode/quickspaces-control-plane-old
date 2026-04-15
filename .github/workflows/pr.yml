@@ -3,11 +3,6 @@ name: Pull Request
 on:
   pull_request:
     branches: [main]
-    # types:
-    #   - opened
-    #   - reopened
-    #   - synchronize
-    #   - ready_for_review
 
 permissions:
   contents: read
@@ -101,17 +96,17 @@ jobs:
         run: dotnet restore QuickspacesControlPlane.sln
 
       - name: Run unit tests
-        run: dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal
+        run: dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
 
       - name: Run integration tests
-        run: dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal
+        run: dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Database=quickspaces_test;Username=postgres;Password=postgres;"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v6
         with:
-          files: ./coverage.out
+          files: '**/coverage.cobertura.xml'
           flags: unittests
           name: codecov-umbrella
           fail_ci_if_error: false
