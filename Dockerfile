@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:1-10.0-noble AS builder
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS builder
 
 WORKDIR /src
 
@@ -11,7 +11,7 @@ RUN dotnet restore QuickspacesControlPlane.sln
 
 RUN dotnet publish -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:1-10.0-noble-slim
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
 
 RUN apt-get update && apt-get install -y \
     ca-certificates \
