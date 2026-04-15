@@ -1,6 +1,7 @@
 using Serilog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -43,19 +44,39 @@ try
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddControllers();
 
+    var jwtSettings = builder.Configuration.GetSection("Authentication:Jwt").Get<JwtSettings>() ?? new JwtSettings();
+
+    if (string.IsNullOrWhiteSpace(jwtSettings.SigningKey))
+    {
+        throw new InvalidOperationException("JWT signing key is not configured. Set Authentication:Jwt:SigningKey.");
+    }
+
+    if (string.IsNullOrWhiteSpace(jwtSettings.Issuer))
+    {
+        throw new InvalidOperationException("JWT issuer is not configured. Set Authentication:Jwt:Issuer.");
+    }
+
+    if (string.IsNullOrWhiteSpace(jwtSettings.Audience))
+    {
+        throw new InvalidOperationException("JWT audience is not configured. Set Authentication:Jwt:Audience.");
+    }
+
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
         {
             options.SaveToken = true;
-            options.RequireHttpsMetadata = false;
+            options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
             options.TokenValidationParameters = new TokenValidationParameters
             {
-                ValidateIssuer = false,
-                ValidateAudience = false,
+                ValidateIssuer = true,
+                ValidIssuer = jwtSettings.Issuer,
+                ValidateAudience = true,
+                ValidAudience = jwtSettings.Audience,
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+                ClockSkew = TimeSpan.FromMinutes(2),
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(
-                    Encoding.UTF8.GetBytes(
-                        builder.Configuration["Authentication:Jwt:SigningKey"] ?? "quickspaces-default-dev-signing-key"))
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey))
             };
         });
 
@@ -89,16 +110,38 @@ try
         options.IdleTimeout = TimeSpan.FromMinutes(30);
         options.Cookie.HttpOnly = true;
         options.Cookie.IsEssential = true;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.None
+            : CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
     });
 
     // Add CORS
+    var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+    var corsMethods = builder.Configuration.GetSection("Cors:AllowedMethods").Get<string[]>() ?? new[] { "GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS" };
+    var corsHeaders = builder.Configuration.GetSection("Cors:AllowedHeaders").Get<string[]>() ?? new[] { "Content-Type", "Authorization" };
+
+    if (corsOrigins.Length == 0)
+    {
+        corsOrigins = new[] { "http://localhost:8080" };
+    }
+
     builder.Services.AddCors(options =>
     {
-        options.AddPolicy("AllowAll", policy =>
+        options.AddPolicy("DefaultCors", policy =>
         {
-            policy.AllowAnyOrigin()
-                  .AllowAnyMethod()
-                  .AllowAnyHeader();
+            if (corsOrigins.Length == 1 && corsOrigins[0] == "*")
+            {
+                policy.AllowAnyOrigin();
+            }
+            else
+            {
+                policy.WithOrigins(corsOrigins)
+                      .AllowCredentials();
+            }
+
+            policy.WithMethods(corsMethods)
+                  .WithHeaders(corsHeaders);
         });
     });
 
@@ -127,7 +170,7 @@ try
 
     // Configure the HTTP request pipeline
     app.UseSession();
-    app.UseCors("AllowAll");
+    app.UseCors("DefaultCors");
     app.UseRouting();
     app.UseAuthentication();
     app.UseAuthorization();
