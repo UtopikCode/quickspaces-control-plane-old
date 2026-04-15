@@ -16,6 +16,7 @@ jobs:
       security-events: write
     env:
       CODEQL_ACTION_FILE_COVERAGE_ON_PRS: true
+      CODEQL_OVERLAY_DATABASE_MODE: none
 
     steps:
       - name: Checkout repository
