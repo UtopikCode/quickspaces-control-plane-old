@@ -136,7 +136,10 @@ vBtxIEWrKweOPxMH10iTelZT
     {
         var githubAppMock = Options.Create(githubAppSettings ?? new GitHubAppSettings());
         var githubMock = Options.Create(githubSettings ?? new GitHubSettings());
-        var jwtMock = Options.Create(jwtSettings ?? new JwtSettings());
+        var jwtMock = Options.Create(jwtSettings ?? new JwtSettings
+        {
+            SigningKey = "default-test-signing-key-1234567890"
+        });
 
         return new AuthService(
             NullLogger<AuthService>.Instance,

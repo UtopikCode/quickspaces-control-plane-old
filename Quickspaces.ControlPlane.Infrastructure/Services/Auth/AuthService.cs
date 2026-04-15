@@ -176,6 +176,11 @@ public class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 
+        if (string.IsNullOrWhiteSpace(_jwtSettings.SigningKey))
+        {
+            throw new InvalidOperationException("JWT signing key is not configured.");
+        }
+
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SigningKey));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
 
