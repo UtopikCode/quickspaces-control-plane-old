@@ -1,6 +1,6 @@
 version: 2
 updates:
-  - package-ecosystem: "gomod"
+  - package-ecosystem: "nuget"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -15,7 +15,7 @@ updates:
       - "UtopikCode"
     labels:
       - "dependencies"
-      - "go"
+      - "nuget"
     commit-message:
       prefix: "chore"
       prefix-scope: "deps"
