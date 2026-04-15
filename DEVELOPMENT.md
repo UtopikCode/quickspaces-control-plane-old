@@ -1,363 +1,324 @@
-# Quickspaces Control Plane Development Guide
+# Development Guide - .NET 10
 
-## Local Development Setup
+This guide covers local development for the Quickspaces Control Plane using .NET 10 LTS.
 
-See [README.md](README.md) for an overview of the system.
+## Prerequisites
 
-### Prerequisites
+- **.NET 10 SDK** (version 10.0.201+)
+- **PostgreSQL 15+** (or use Docker)
+- **Docker & Docker Compose** (optional, for containerized PostgreSQL)
+- **Visual Studio Code** with C# Dev Kit extension (recommended)
+- **Git**
 
-- Go 1.22+
-- PostgreSQL 13+ (or Docker)
-- Make
+## Quick Start (5 minutes)
 
-### Using Dev Container (Recommended)
-
-The project includes a VS Code Dev Container configuration with all dependencies pre-installed.
-
-```bash
-# Open in VS Code Dev Container
-# Press Cmd+Shift+P and select "Dev Containers: Reopen in Container"
-```
-
-The devcontainer includes:
-- Go 1.22
-- PostgreSQL 15
-- Development tools (golangci-lint, dlv for debugging)
-- All VS Code extensions for Go development
-
-### Local Setup (Without Docker)
-
-1. **Install PostgreSQL**
-
-   ```bash
-   # macOS
-   brew install postgresql
-   
-   # Ubuntu/Debian
-   sudo apt-get install postgresql postgresql-contrib
-   ```
-
-2. **Start PostgreSQL**
-
-   ```bash
-   # macOS
-   brew services start postgresql
-   
-   # Ubuntu/Debian
-   sudo service postgresql start
-   ```
-
-3. **Create database**
-
-   ```bash
-   createdb quickspaces
-   ```
-
-4. **Run migrations**
-
-   ```bash
-   make migrate
-   ```
-
-### Using Docker Compose
-
-For a containerized PostgreSQL without Dev Container:
+### 1. Clone Repository
 
 ```bash
-# Start services
-docker-compose up
-
-# In another terminal, run migrations
-go run ./cmd/control-plane -migrate
-
-# Access API at http://localhost:8080
+git clone https://github.com/UtopikCode/quickspaces-control-plane.git
+cd quickspaces-control-plane
 ```
 
-## Development Commands
+### 2. Start PostgreSQL
+
+Using Docker:
 
 ```bash
-# Run with auto-migrations
-make run
-
-# Run tests
-make test
-
-# Run with coverage
-make test-coverage
-
-# Format code
-make fmt
-
-# Lint code
-make lint
-
-# Verify dependencies
-make deps
-
-# Clean build artifacts
-make clean
+docker-compose up -d postgres
 ```
 
-## Debugging
+Or use local PostgreSQL:
+```bash
+createdb quickspaces_dev
+```
 
-### VS Code Debugger
-
-1. Set a breakpoint in the code
-2. Open the Debug view (Cmd+Shift+D on macOS, Ctrl+Shift+D on Linux/Windows)
-3. Select "Connect to Server" from the dropdown
-4. Press the green play button or F5
-5. The debugger will start and the program will run until it hits a breakpoint
-
-**Launch configurations available:**
-
-- **Connect to Server** – Run with existing database, no migrations
-- **Debug with Migration** – Run and apply migrations automatically
-- **Test Package** – Debug tests in the current file
-
-### Adding Debug Points
-
-Simply click to the left of the line number to add a breakpoint. When the code hits that line, execution pauses and you can:
-
-- Inspect variables in the Variables panel
-- Step over (F10), step into (F11), or continue (F5)
-- Evaluate expressions in the Debug Console
-
-## Database
-
-### Schema
-
-The control plane uses PostgreSQL with the following core tables:
-
-- `users` – GitHub users
-- `runners` – Compute nodes
-- `workspaces` – Execution contexts
-- `events` – Audit/observability log
-- `runner_capabilities` – Runner features
-
-### Running Migrations
-
-Migrations run automatically on startup if you pass `-migrate`:
+### 3. Restore Dependencies & Build
 
 ```bash
-go run ./cmd/control-plane -migrate
+dotnet restore QuickspacesControlPlane.sln
+dotnet build QuickspacesControlPlane.sln --configuration Debug
 ```
 
-Or explicitly:
+### 4. Run Migrations
+
+Migrations run automatically on app startup, but to verify:
 
 ```bash
-make migrate
+dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
-### Database Administration
+The API will be available at `http://localhost:5121` with:
+- **Scalar OpenAPI UI**: http://localhost:5121/scalar/v1
+- **OpenAPI JSON**: http://localhost:5121/openapi/v1.json
+
+## Development Workflow
+
+### Building
 
 ```bash
-# Connect to database
-psql -d quickspaces
+# Debug build (default)
+dotnet build QuickspacesControlPlane.sln
 
-# List tables
-\dt
-
-# View schema for a table
-\d workspaces
-
-# Exit
-\q
+# Release build
+dotnet build QuickspacesControlPlane.sln --configuration Release
 ```
 
-## Environment Variables
+### Running the API
 
-| Variable              | Default                                                 | Description             |
-| --------------------- | ------------------------------------------------------- | ----------------------- |
-| `DATABASE_DSN`        | `postgres://localhost/quickspaces?sslmode=disable` | PostgreSQL connection  |
-| `GITHUB_CLIENT_ID`    | (required for OAuth)                                    | GitHub OAuth app ID    |
-| `GITHUB_CLIENT_SECRET`| (required for OAuth)                                    | GitHub OAuth secret    |
-| `GITHUB_REDIRECT_URL` | `http://localhost:8080/auth/github/callback`            | OAuth callback URL    |
-| `DEBUG`               | `false`                                                 | Enable debug logging    |
-| `PORT`                | `8080`                                                   | HTTP listen port       |
+```bash
+# Watch mode (recommended for development)
+dotnet watch run --project Quickspaces.ControlPlane.Api --configuration Debug
 
-## Testing
+# Standard run
+dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
+```
 
-### Running Tests
+### Testing
 
 ```bash
 # Run all tests
-make test
+dotnet test QuickspacesControlPlane.sln
 
-# Run tests with verbose output
-make test-verbose
+# Run unit tests only
+dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
 
-# Run with race detector (detects data races)
-make test-race
+# Run integration tests
+dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 
-# Run with coverage report
-make test-coverage
+# Run with verbose output
+dotnet test QuickspacesControlPlane.sln --verbosity normal
+
+# Generate coverage report
+dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
 ```
 
-### Test Coverage
-
-Coverage reports help identify untested code:
+### Code Quality
 
 ```bash
-# Generate coverage HTML report
-make test-coverage
+# Format code (required before commit)
+dotnet format QuickspacesControlPlane.sln
 
-# View the report
-open coverage.html
+# Run linting (as part of Release build)
+dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
 ```
 
-Coverage goals:
-- **Main packages**: 80% minimum
-- **Critical packages** (auth, database): 95% target
-- **API handlers**: 90% target
+## Project Structure
 
-### Writing Tests
+```
+Quickspaces.ControlPlane.Core/
+├── Dtos/                # Request/response data transfer objects
+└── Services/            # Service interfaces (contracts only)
 
-See [TESTING.md](TESTING.md) for detailed testing documentation including:
-- Test structure and organization
-- Writing test patterns
-- Using mocks and fixtures
-- Integration testing with PostgreSQL
+Quickspaces.ControlPlane.Infrastructure/
+├── Services/           # Service implementations
+├── Data/               # EF Core DbContext and migrations
+├── Extensions/         # Database setup helpers
+└── Models/             # Domain entities (Workspace, Runner, User, AuditEvent)
 
-## Code Quality
+Quickspaces.ControlPlane.Api/
+├── Controllers/        # API endpoint controllers
+├── Program.cs          # Dependency injection & middleware setup
+└── Properties/         # Launch settings
 
-### Pre-commit Hooks
+Quickspaces.ControlPlane.Tests/
+└── (Unit tests)
 
-Automatically run checks before committing:
+Quickspaces.ControlPlane.Integration.Tests/
+└── (Integration tests with database)
+```
+
+## Common Tasks
+
+### Adding a New Service
+
+1. Create interface in `Core/Services/IMyService.cs`
+2. Create implementation in `Infrastructure/Services/MyService.cs`
+3. Register in `Api/Program.cs`: `services.AddScoped<IMyService, MyService>();`
+4. Inject into controller via constructor
+
+### Creating a New Endpoint
+
+1. Create DTOs in `Core/Dtos/`
+2. Add service interface/implementation (see above)
+3. Create controller in `Api/Controllers/MyController.cs`
+4. Use `[HttpGet]`, `[HttpPost]`, etc. attributes
+5. Mark response types with `[ProducesResponseType]`
+
+### Adding Database Migrations
+
+EF Core migrations are automatic for new entity properties:
+
+```csharp
+// Modify a model in Infrastructure/Models/
+public class MyEntity
+{
+    public string NewProperty { get; set; }  // EF will auto-detect
+}
+```
+
+Run the app; migration applies automatically on startup.
+
+## Debugging
+
+### In Visual Studio Code
+
+1. Set breakpoints in code
+2. Press `F5` or Run → Start Debugging
+3. VS Code will launch the API and hit breakpoints
+
+### In GitHub Codespaces
+
+This repository is configured to debug inside **GitHub Codespaces** using the `.devcontainer/` configuration. Open the project in Codespaces and use the built-in VS Code debugger to run the API from the decontainer environment.
+
+### Viewing Logs
+
+Logs are written to:
+- **Console**: Immediate output
+- **Files**: `logs/` directory with daily rotation
+
+Configure in `Quickspaces.ControlPlane.Api/appsettings.json`
+
+## Environment Variables
+
+Set in `appsettings.Development.json` or as environment variables:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=localhost;Database=quickspaces_dev;User Id=postgres;Password=postgres;"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information"
+    }
+  }
+}
+```
+
+## Troubleshooting
+
+### Port already in use
+```bash
+# Change port in Properties/launchSettings.json
+# Or kill process: lsof -i :5121 && kill <PID>
+```
+
+### Database connection fails
+```bash
+# Verify PostgreSQL is running
+docker ps | grep postgres
+
+# Check connection string in appsettings.json
+```
+
+### Build warnings
+```bash
+# Add XML doc comments to remove warnings
+/// <summary>Description of method.</summary>
+```
+
+### Development Mode (Hot Reload)
 
 ```bash
-# Install pre-commit if not already installed
-pip install pre-commit
-
-# Install git hooks
-pre-commit install
-
-# Run hooks on all files
-pre-commit run --all-files
+make watch
 ```
 
-Pre-commit checks:
-- Trailing whitespace
-- YAML/JSON validation
-- Go formatting (gofmt)
-- Go vet analysis
-- Module tidiness (go mod tidy)
-- golangci-lint
+### Debugging
 
-### Linting
+Press `F5` in VS Code to start debugging, or use terminal:
 
 ```bash
-# Run all linters
-make lint
-
-# Run specific linter checks
-golangci-lint run
-
-# Automatically fix formatting issues
-make fmt
+make debug
 ```
-
-### Code Formatting
-
-```bash
-# Format all Go files
-make fmt
-
-# This runs:
-# - gofmt (code formatting)
-# - go mod tidy (dependency management)
-# - goimports (import optimization)
-```
-
-## Continuous Integration
-
-The project uses GitHub Actions for automated testing and building.
-
-### Workflows
-
-**Test Workflow** (`.github/workflows/test.yml`)
-- Runs on: Push to main/develop, PRs
-- Services: PostgreSQL 15
-- Runs: Unit tests with race detector, coverage upload
-
-**Lint Workflow** (`.github/workflows/lint.yml`)
-- Runs on: Push to main/develop, PRs
-- Checks: golangci-lint, gofmt, go mod tidy
-
-**Build Workflow** (`.github/workflows/build.yml`)
-- Runs on: Push to main/develop, tags, PRs
-- Builds: Binary artifacts and Docker images
-
-### PR Requirements
-
-Before submitting a PR, ensure:
-- [ ] All tests pass: `make test-race`
-- [ ] Linting passes: `make lint`
-- [ ] Code is formatted: `make fmt`
-- [ ] Coverage is maintained
-- [ ] New tests added for new features
-- [ ] Documentation updated
 
 ## Project Structure
 
 ```
 .
-├── cmd/control-plane/       # Entrypoint
-├── internal/
-│   ├── api/                 # HTTP handlers
-│   ├── auth/                # GitHub OAuth & tokens
-│   ├── database/            # Database connection & models
-│   ├── workspace/           # Workspace state machine & reconciliation
-│   ├── runner/              # Runner registry & scheduling
-│   ├── policy/              # Policy enforcement logic
-│   └── config/              # Configuration management
-├── .devcontainer/           # Dev container config
-├── .vscode/                 # VS Code settings & debugging
-├── .github/                 # GitHub configuration
-│   ├── workflows/           # CI/CD workflows
-│   ├── pull_request_template.md
-│   └── CODEOWNERS
-├── docker-compose.yml       # Local development stack
-├── Makefile                 # Development tasks
-├── go.mod / go.sum          # Dependencies
-├── TESTING.md               # Testing guide
-├── DEVELOPMENT.md           # This file
-└── README.md                # Project documentation
+├── Quickspaces.ControlPlane.Api/          # Main ASP.NET Core API
+├── Quickspaces.ControlPlane.Core/         # Domain models
+├── Quickspaces.ControlPlane.Infrastructure/  # Database & services
+├── Quickspaces.ControlPlane.Tests/        # Unit tests
+├── Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
+├── .devcontainer/                         # Dev container config
+├── .github/workflows/                     # CI/CD pipelines
+└── Makefile                               # Common tasks
 ```
 
-## Troubleshooting
-
-### "Cannot connect to database"
-
-1. Ensure PostgreSQL is running: `psql -U postgres -c "SELECT 1"`
-2. Check the `DATABASE_DSN` environment variable
-3. Verify the database exists: `createdb quickspaces`
-
-### "Port 8080 is in use"
-
-Use a different port:
+## Common Tasks
 
 ```bash
-go run ./cmd/control-plane -addr :8081
+make build           # Build solution
+make run             # Run API server
+make test            # Run all tests
+make test-coverage   # Run with coverage
+make format          # Format code
+make lint            # Run static analysis
+make clean           # Clean build artifacts
 ```
 
-### "Migrations already applied"
+## Environment Variables
 
-Migrations are idempotent, but if you get errors, check the `schema_migrations` table:
+Copy `.env.example` to `.env`:
 
-```sql
-SELECT * FROM schema_migrations;
+```bash
+cp .env.example .env
 ```
 
-### Debugger Not Stopping at Breakpoint
+## API Documentation
 
-- Ensure you're running in debug mode (`F5` in VS Code)
-- Check that the breakpoint is on an executable line (not a comment or blank line)
-- Rebuild the project: `make clean && make build`
+Scalar API Reference is available at: `http://localhost:8080/scalar/v1`
 
-## Next Steps
+## Docker Development
 
-1. Implement workspace CRUD endpoints (`internal/api/workspace.go`)
-2. Implement runner registration endpoints (`internal/api/runner.go`)
-3. Implement GitHub OAuth flow (`internal/auth/github_oauth.go`)
-4. Add comprehensive test coverage
-5. Integrate with runners for state synchronization
+```bash
+# Start services
+make docker-up
+
+# Stop services
+make docker-down
+
+#Build image
+make docker-build
+```
+
+## Database Migrations
+
+```bash
+# Create migration
+dotnet ef migrations add MigrationName --project Quickspaces.ControlPlane.Infrastructure
+
+# Apply migrations
+dotnet ef database update --project Quickspaces.ControlPlane.Infrastructure
+```
+
+## Further Reading
+
+- [.NET 10 Documentation](https://learn.microsoft.com/en-us/dotnet/)
+- [ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/)
+- [Entity Framework Core](https://learn.microsoft.com/en-us/ef/core/)
+
+2. Run the server: `make run`
+3. Open http://localhost:8080/scalar/v1 to view the API documentation
+
+**When adding/updating APIs:**
+
+1. Update controller endpoints and DTOs in the API project
+2. Add XML documentation comments to your methods and parameters for automatic OpenAPI schema generation
+3. The OpenAPI schema is automatically generated by .NET 10's native `Microsoft.AspNetCore.OpenApi` package
+4. Scalar UI automatically reflects changes when you refresh the page
+
+**Example handler annotation:**
+
+```go
+// @Summary Get workspace
+// @Description Get a single workspace by ID
+// @Tags workspaces
+// @Param id path string true "Workspace ID"
+// @Success 200 {object} api.WorkspaceResponse
+// @Failure 404 {object} api.ErrorResponse
+// @Router /api/v1/workspaces/{id} [get]
+func (h *Handler) getWorkspace(c *gin.Context) {
+```
+
+Notes

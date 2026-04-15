@@ -1,103 +1,203 @@
-# API Overview
+# API Reference
 
-The Quickspaces control plane exposes a REST API (or gRPC in the future) for:
+The Quickspaces control plane exposes a REST API for:
 
 - **Clients** (VS Code extension, web UI) to manage workspaces
 - **Runners** (external executors) to register, heartbeat, and receive assignments
-- **Admin tools** to manage policy and monitor the system
+- **Admin tools** to monitor system health
+
+**Full API documentation** is interactive at: **http://localhost:5121/scalar/v1** (when running locally)
 
 See [README.md](../README.md) for an overview of the system.
 
 ---
 
-## Authentication
+## Quick Access
 
-All requests require GitHub OAuth bearer token:
-
-```
-Authorization: Bearer <github_oauth_token>
-```
-
-Token is validated on every request:
-
-- Check scope: `user:email repo`
-- Check expiry
-- Refresh if needed
+### Live API Docs
+- **Scalar UI** (recommended): http://localhost:5121/scalar/v1
+- **OpenAPI JSON**: http://localhost:5121/openapi/v1.json
+- **OpenAPI YAML** (if configured): http://localhost:5121/openapi/v1.yaml
 
 ---
 
-## Endpoints (High-Level)
+## Authentication
 
-### Workspaces
+All endpoints require a valid OAuth token in the request header:
 
-```
-POST   /api/v1/workspaces                        # Create workspace
-GET    /api/v1/workspaces/{workspace_id}         # Get workspace details
-PUT    /api/v1/workspaces/{workspace_id}         # Update workspace metadata
-DELETE /api/v1/workspaces/{workspace_id}         # Request workspace termination
-
-POST   /api/v1/workspaces/{workspace_id}/start   # Transition to running
-POST   /api/v1/workspaces/{workspace_id}/pause   # Transition to paused
-POST   /api/v1/workspaces/{workspace_id}/stop    # Transition to stopped
-
-GET    /api/v1/workspaces                        # List my workspaces
-GET    /api/v1/workspaces/{workspace_id}/events  # Stream workspace events
+```http
+Authorization: Bearer <github_oauth_token>
 ```
 
-### Runners
+Token validation:
+- GitHub OAuth scope: `user:email` and `repo`
+- Token expiry checked on every request
+- Tokens automatically refreshed if expired
 
-```
-POST   /api/v1/runners/register                  # Register a new runner
-GET    /api/v1/runners/{runner_id}               # Get runner status
-POST   /api/v1/runners/{runner_id}/heartbeat     # Runner health check
-DELETE /api/v1/runners/{runner_id}               # Deregister runner
+---
+
+## Endpoint Summary
+
+### Health
+
+```http
+GET    /api/v1/health                            # Service health check
 ```
 
 ### Authentication
 
+```http
+GET    /api/v1/auth/github/callback              # GitHub OAuth callback
+GET    /api/v1/auth/me                           # Get current user info
+POST   /api/v1/auth/logout                       # Invalidate session
 ```
-POST   /api/v1/auth/github                       # GitHub OAuth callback
-GET    /api/v1/auth/me                           # Get current user
-POST   /api/v1/auth/refresh                      # Refresh GitHub token
+
+### Workspaces
+
+```http
+GET    /api/v1/workspaces                        # List user's workspaces
+POST   /api/v1/workspaces                        # Create new workspace
+GET    /api/v1/workspaces/{workspaceId}          # Get workspace details
+PUT    /api/v1/workspaces/{workspaceId}          # Update workspace
+DELETE /api/v1/workspaces/{workspaceId}          # Delete workspace
+```
+
+### Runners
+
+```http
+GET    /api/v1/runners                           # List runners
+POST   /api/v1/runners/register                  # Register new runner
+GET    /api/v1/runners/{runnerId}                # Get runner status
+POST   /api/v1/runners/{runnerId}/heartbeat      # Runner heartbeat
+DELETE /api/v1/runners/{runnerId}                # Unregister runner
+```
+
+### Audit Events
+
+```http
+GET    /api/v1/events                            # List audit events
+GET    /api/v1/events/{eventId}                  # Get event details
 ```
 
 ---
 
-## Request/Response Format
+## Example Requests
 
-### Example: Create Workspace
+### Get Current User
 
-```
-POST /api/v1/workspaces
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "repository": {
-    "owner": "doomemacs",
-    "name": "doom"
-  },
-  "configuration": {
-    "ref": "refs/heads/develop",
-    "devcontainer_config": {
-      "image": "node:18"
-    }
-  }
-}
+```http
+GET /api/v1/auth/me
+Authorization: Bearer ghp_1234567890...
 
 200 OK
 Content-Type: application/json
 
 {
-  "workspace_id": "ws-550e8400-e29b-41d4-a716-446655440000",
-  "owner_id": "github-user-123",
-  "repository": {
-    "owner": "doomemacs",
-    "name": "doom",
-    "url": "https://github.com/doomemacs/doom"
-  },
+  "userId": "github-12345",
+  "githubUsername": "octocat",
+  "email": "user@example.com"
+}
+```
+
+### Create Workspace
+
+```http
+POST /api/v1/workspaces
+Authorization: Bearer ghp_1234567890...
+Content-Type: application/json
+
+{
+  "repositoryUrl": "https://github.com/doomemacs/doom",
+  "repositoryRef": "main",
   "configuration": {
-    "ref": "refs/heads/develop"
+    "image": "node:18"
+  }
+}
+
+201 Created
+Content-Type: application/json
+
+{
+  "workspaceId": "ws-550e8400-e29b-41d4-a716-446655440000",
+  "ownerId": "github-12345",
+  "repositoryUrl": "https://github.com/doomemacs/doom",
+  "repositoryRef": "main",
+  "state": "pending",
+  "createdAt": "2026-04-12T16:30:00Z"
+}
+```
+
+### Register Runner
+
+```http
+POST /api/v1/runners/register
+Authorization: Bearer ghp_1234567890...
+Content-Type: application/json
+
+{
+  "name": "runner-1",
+  "version": "1.0.0",
+  "capacity": 5,
+  "tags": ["docker", "linux", "x86_64"]
+}
+
+201 Created
+Content-Type: application/json
+
+{
+  "runnerId": "runner-abc123",
+  "name": "runner-1",
+  "status": "registered",
+  "capacity": 5,
+  "tags": ["docker", "linux", "x86_64"],
+  "registeredAt": "2026-04-12T16:30:00Z"
+}
+```
+
+---
+
+## Response Status Codes
+
+| Code | Meaning |
+|------|----------|
+| 200 | OK — Request succeeded |
+| 201 | Created — New resource created |
+| 204 | No Content — Request succeeded, no response body |
+| 400 | Bad Request — Invalid request format |
+| 401 | Unauthorized — Missing or invalid token |
+| 403 | Forbidden — Token valid but not authorized for this resource |
+| 404 | Not Found — Resource does not exist |
+| 500 | Internal Server Error — Unexpected server error |
+
+---
+
+## Error Format
+
+All errors return JSON with consistent format:
+
+```json
+{
+  "error": "BadRequest",
+  "message": "Invalid workspace ID format",
+  "traceId": "0HN12345ABCDE"
+}
+```
+
+---
+
+## Rate Limiting
+
+Currently no rate limiting. This will be added in a future release.
+
+---
+
+## Changelog
+
+### v1.0 (Current)
+- Initial API implementation
+- Health, Auth, Workspaces, Runners, Events endpoints
+- OAuth 2.0 authentication
+- PostgreSQL persistence
   },
   "desired_state": "created",
   "actual_state": null,
@@ -319,13 +419,14 @@ GET /api/v1/workspaces?limit=20&offset=0
 
 ## Full Spec
 
-See `api/workspaces.openapi.yaml` for complete OpenAPI specification (forthcoming).
+See `docs/openapi.yaml` for complete OpenAPI specification.
 
 ---
 
 ## Changelog
 
 **v1.0.0 (forthcoming)**
+
 - Initial API design
 - Workspace CRUD
 - Runner registration

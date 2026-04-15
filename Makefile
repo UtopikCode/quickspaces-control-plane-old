@@ -1,59 +1,118 @@
-.PHONY: help build run test test-api test-e2e test-coverage lint fmt clean swagger install-tools
+.PHONY: help build clean restore test test-unit test-integration test-coverage lint format run debug publish docker-build docker-up docker-down db-migrate watch
 
+# Default target
 help:
-	@echo "Usage:"
-	@echo "  make install-tools - Install development tools"
-	@echo "  make build         - Build binary"
-	@echo "  make run           - Run locally (requires postgres running via docker-compose)"
-	@echo "  make test          - Run tests"
-	@echo "  make test-api       - Run API package tests"
-	@echo "  make test-e2e       - Run API end-to-end tests"
-	@echo "  make test-verbose  - Run tests with verbose output"
-	@echo "  make test-race     - Run tests with race detector"
-	@echo "  make test-coverage - Run tests with coverage report"
-	@echo "  make lint          - Run linter (golangci-lint)"
-	@echo "  make fmt           - Format code and tidy modules"
-	@echo "  make swagger       - Generate Swagger documentation"
-	@echo "  make clean         - Clean build artifacts"
+	@echo "Quickspaces Control Plane - Available Targets"
+	@echo "=============================================="
+	@echo "  make build              Build the solution"
+	@echo "  make restore            Restore dependencies"
+	@echo "  make clean              Clean build artifacts"
+	@echo "  make run                Run the API server"
+	@echo "  make debug              Run with debugger support"
+	@echo "  make test               Run all tests"
+	@echo "  make test-unit          Run unit tests only"
+	@echo "  make test-integration   Run integration tests only"
+	@echo "  make test-coverage      Run tests with code coverage"
+	@echo "  make lint               Run static analysis"
+	@echo "  make format             Format code"
+	@echo "  make format-check       Check code formatting"
+	@echo "  make publish            Publish for production"
+	@echo "  make docker-build       Build Docker image"
+	@echo "  make docker-up          Start Docker containers"
+	@echo "  make docker-down        Stop Docker containers"
+	@echo "  make db-migrate         Run database migrations"
+	@echo "  make watch              Watch and reload in development"
 
-install-tools:
-	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-	go install github.com/swaggo/swag/cmd/swag@latest
-	go install golang.org/x/tools/cmd/goimports@latest
+# Restore NuGet packages
+restore:
+	dotnet restore QuickspacesControlPlane.sln
 
-run:
-	go run ./cmd/control-plane -addr :8080 -migrate
+# Build the solution
+build: restore
+	dotnet build QuickspacesControlPlane.sln --configuration Release --no-restore
 
-build:
-	go build -o ./bin/control-plane ./cmd/control-plane
-
-test:
-	go test ./... -timeout 30s
-
-test-api:
-	go test ./internal/api -timeout 30s
-
-test-e2e:
-	go test ./internal/api -run TestHandlerE2EHealthAndStatus -v -timeout 30s
-
-test-verbose:
-	go test ./... -v -race -timeout 30s
-
-test-coverage:
-	go test ./... -v -race -coverprofile=coverage.out -covermode=atomic -timeout 30s
-	go tool cover -html=coverage.out -o coverage.html
-	@echo "Coverage report generated: coverage.html"
-
-lint:
-	golangci-lint run
-
-fmt:
-	go fmt ./...
-	go mod tidy
-	go run golang.org/x/tools/cmd/goimports@latest -w .
-
+# Clean build artifacts
 clean:
-	rm -f ./bin/control-plane coverage.out coverage.html
+	dotnet clean QuickspacesControlPlane.sln
+	rm -rf bin obj .vs
 
-swagger:
-	go run github.com/swaggo/swag/cmd/swag@latest init -g cmd/control-plane/main.go --output docs
+# Run unit tests
+test-unit: build
+	dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj \
+		--configuration Release \
+		--no-build \
+		--verbosity normal
+
+# Run integration tests
+test-integration: build
+	dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj \
+		--configuration Release \
+		--no-build \
+		--verbosity normal
+
+# Run all tests
+test: test-unit test-integration
+
+# Run tests with code coverage
+test-coverage: build
+	dotnet test QuickspacesControlPlane.sln \
+		--configuration Release \
+		--no-build \
+		--collect:"XPlat Code Coverage"
+
+# Lint code with static analysis
+lint: build
+	dotnet build QuickspacesControlPlane.sln --configuration Release --no-restore \
+		/p:EnableNETAnalyzers=true \
+		/p:AnalysisModeAll=AllRules
+
+# Format code
+format:
+	dotnet format QuickspacesControlPlane.sln
+
+# Check formatting without changes
+format-check:
+	dotnet format QuickspacesControlPlane.sln --verify-no-changes
+
+# Run the API server
+run: build
+	dotnet run --project Quickspaces.ControlPlane.Api --configuration Release --no-build
+
+# Run with debugger support
+debug: restore
+	dotnet watch run --project Quickspaces.ControlPlane.Api
+
+# Publish for production
+publish: clean restore
+	dotnet publish QuickspacesControlPlane.sln \
+		--configuration Release \
+		--no-restore \
+		--output ./publish
+
+# Build Docker image
+docker-build: publish
+	docker build -t quickspaces-control-plane:latest \
+		-f Dockerfile .
+
+# Start Docker containers
+docker-up:
+	docker-compose up -d
+
+# Stop Docker containers  
+docker-down:
+	docker-compose down
+
+# Run database migrations
+db-migrate: build
+	dotnet ef database update --project Quickspaces.ControlPlane.Infrastructure
+
+# Development setup
+setup: restore format
+	@echo "✓ Development environment ready"
+
+# Full CI pipeline
+ci: clean restore format-check lint test build
+
+# Watch mode for development
+watch:
+	dotnet watch run --project Quickspaces.ControlPlane.Api

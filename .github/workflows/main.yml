@@ -29,12 +29,17 @@ jobs:
       - name: Build
         run: go build -v -o ./bin/control-plane ./cmd/control-plane
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Generate OpenAPI 3.0 spec from source
+        run: |
+          go install github.com/ogen-go/ogen/cmd/ogen@latest
+          ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml
+
+      - name: Upload OpenAPI spec (artifact)
+        uses: actions/upload-artifact@v7
         with:
-          name: control-plane-binary
-          path: ./bin/control-plane
-          retention-days: 5
+          name: openapi-spec
+          path: ./docs/openapi.yaml
+          retention-days: 30
 
   docker-build:
     name: Docker Build
@@ -64,7 +69,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v6
         with:
           images: |
             ghcr.io/utopikcode/quickspaces-control-plane

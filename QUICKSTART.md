@@ -1,53 +1,144 @@
-# Quick Start Guide
+# Quick Start Guide - .NET 10
 
 ## 5-Minute Local Setup
 
 See [README.md](README.md) for an overview of the system.
 
 ### Prerequisites
-- Go 1.22+
-- PostgreSQL 13+ (or Docker)
+- **.NET 10 SDK** (10.0.201+)
+- **PostgreSQL 15+** (or Docker for local dev)
+- **Get a GitHub OAuth token** (for authentication testing)
+  - Go to https://github.com/settings/tokens
+  - Create a personal access token with `user:email` and `repo` scopes
+  - Save it for use in API requests
 
-### Option A: Docker (Recommended)
+### Option A: Docker (Recommended for DB)
 
 ```bash
 cd /workspaces/quickspaces-control-plane
 
-# Start PostgreSQL + control plane
-docker-compose up
+# Start PostgreSQL in background
+docker-compose up -d postgres
 
-# In a new terminal, test it
-curl http://localhost:8080/api/v1/health
+# Build and run
+dotnet build QuickspacesControlPlane.sln
+dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
-**Output:**
-```json
-{"status": "healthy"}
-```
+API available at: **http://localhost:5121**
 
 ### Option B: Local PostgreSQL
 
 ```bash
 # 1. Create database
-createdb quickspaces
+createdb quickspaces_dev
 
-# 2. Download dependencies
-go mod download
+# 2. Restore and build
+dotnet restore QuickspacesControlPlane.sln
+dotnet build QuickspacesControlPlane.sln
 
-# 3. Run with migrations
-go run ./cmd/control-plane -migrate -debug
-
-# 4. Test
-curl http://localhost:8080/api/v1/health
+# 3. Run (migrations apply automatically)
+dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
-## VS Code Dev Container (Best for Development)
+API available at: **http://localhost:5121**
+
+### Option C: VS Code Dev Container
 
 1. Install Docker + VS Code Remote Container extension
 2. Open folder in VS Code
 3. Press `Cmd+Shift+P` → "Dev Containers: Reopen in Container"
-4. Wait for container to build (first time only)
-5. Terminal automatically opens in container
+4. Wait for container to build (first time only, ~2 minutes)
+5. Container automatically opens terminal inside:
+   ```bash
+   dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
+   ```
+
+---
+
+## First Test
+
+Once the API is running:
+
+### 1. Check Health (no auth needed)
+
+```bash
+curl http://localhost:5121/api/v1/health
+```
+
+**Output:**
+```json
+{"status":"healthy"}
+```
+
+### 2. View API Documentation
+
+Open in browser: **http://localhost:5121/scalar/v1**
+
+This shows interactive OpenAPI 3.1 documentation with all endpoints.
+
+### 3. Test Authentication
+
+```bash
+# Get your GitHub OAuth token first (see Prerequisites)
+curl -H "Authorization: Bearer YOUR_GITHUB_TOKEN" \
+     http://localhost:5121/api/v1/auth/me
+```
+
+**Expected output:**
+```json
+{
+  "userId": "github-12345",
+  "githubUsername": "your-username",
+  "email": "you@example.com"
+}
+```
+
+---
+
+## Next Steps
+
+1. Read [ARCHITECTURE.md](ARCHITECTURE.md) for design overview
+2. Read [DEVELOPMENT.md](DEVELOPMENT.md) for development workflow
+3. Read [API.md](API.md) for endpoint reference
+4. Read [TESTING.md](TESTING.md) for writing tests
+
+---
+
+## Troubleshooting
+
+### Port 5121 already in use
+
+```bash
+# Kill process using the port
+lsof -i :5121 | grep LISTEN | awk '{print $2}' | xargs kill -9
+```
+
+### PostgreSQL connection failed
+
+```bash
+# Check if PostgreSQL is running
+docker ps | grep postgres
+
+# If not running, start it
+docker-compose up -d postgres
+
+# Wait a few seconds for setup, then retry
+```
+
+### API won't start - migrations failed
+
+```bash
+# Check database permissions
+psql -U postgres -d quickspaces_dev -c "SELECT 1;"
+
+# If permissions issue, drop and recreate
+dropdb quickspaces_dev
+createdb quickspaces_dev
+
+# Then run API again (migrations will re-apply)
+dotnet run --project Quickspaces.ControlPlane.Api
+```
 6. Run: `make run`
 
 This gives you:

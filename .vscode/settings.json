@@ -1,0 +1,45 @@
+{
+  "[go]": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit",
+      "source.fixAll": "explicit"
+    }
+  },
+  "go.formatTool": "goimports",
+  "go.lintOnSave": "package",
+  "go.lintTool": "golangci-lint",
+  "go.lintArgs": ["--fast", "--timeout", "5m"],
+  "go.useLanguageServer": true,
+  "go.languageServerFlags": ["-v"],
+  "go.coverageDecorator": {
+    "backgroundColor": "rgba(130,80,120,0.5)",
+    "borderColor": "rgba(130,80,120,0.8)"
+  },
+  "go.coverOnSave": false,
+  "go.coverOnSingleTest": false,
+  "go.buildOnSave": "off",
+  "go.testOnSave": false,
+  "editor.defaultFormatter": "golang.go",
+  "editor.formatOnPaste": true,
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "files.exclude": {
+    "**/.git": false,
+    "**/bin": true,
+    "**/coverage.out": true,
+    "**/coverage.html": true
+  },
+  "runOnSave.commands": [
+    {
+      "match": "\\.go$",
+      "command": "golangci-lint run --fix",
+      "runIn": "terminal",
+      "workingDirectoryAware": true
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 {
-    "name": "Quickspaces Control Plane",
+    "name": "Quickspaces Control Plane (.NET 10)",
     "dockerComposeFile": "docker-compose.yml",
     "service": "devcontainer",
+    "workspaceFolder": "/workspaces/quickspaces-control-plane",
+    "postCreateCommand": "dotnet restore QuickspacesControlPlane.sln && dotnet build QuickspacesControlPlane.sln",
     "forwardPorts": [
         8080,
         5432
@@ -16,27 +18,40 @@
             "onAutoForward": "silent"
         }
     },
-    "workspaceFolder": "/workspaces/quickspaces-control-plane",
-    "postCreateCommand": "bash .devcontainer/init.sh",
     "remoteUser": "vscode",
     "customizations": {
         "vscode": {
             "extensions": [
-                "golang.go",
-                "ms-vscode.live-server"
+                "ms-dotnettools.csharp",
+                "ms-dotnettools.vscode-dotnet-runtime",
+                "ms-vscode.makefile-tools",
+                "ms-azuretools.vscode-docker",
+                "GitHub.Copilot",
+                "ms-ossdata.vscode-pgsql"
             ],
             "settings": {
-                "go.useLanguageServer": true,
-                "go.lspUseDaemonMode": true,
-                "go.formatOnSave": true,
+                "dotnet.defaultSolutionOrFolder": "${workspaceFolder}/QuickspacesControlPlane.sln",
+                "omnisharp.enableEditorConfigSupport": true,
+                "omnisharp.enableRoslynAnalyzers": true,
                 "editor.formatOnSave": true,
-                "editor.defaultFormatter": "golang.go",
-                "[go]": {
+                "editor.defaultFormatter": "ms-dotnettools.csharp",
+                "[csharp]": {
                     "editor.codeActionsOnSave": {
                         "source.organizeImports": "explicit"
                     }
                 },
-                "extensions.ignoreRecommendations": true
+                "extensions.ignoreRecommendations": true,
+                "pgsql.connections": [
+                    {
+                        "profileName": "Quickspaces Local",
+                        "server": "postgres",
+                        "database": "quickspaces",
+                        "user": "postgres",
+                        "password": "postgres",
+                        "port": "5432",
+                        "sslmode": "disable"
+                    }
+                ]
             }
         }
     }

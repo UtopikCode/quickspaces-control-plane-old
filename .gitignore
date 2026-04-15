@@ -3,19 +3,31 @@
 .env.local
 
 # Build outputs
+bin/
+obj/
 dist/
-build/
-*.o
-*.a
-*.so
+publish/
 *.exe
 *.dll
-control-plane
-bin/control-plane
+*.pdb
 
-# Go
-/bin/
-__debug_bin*
+# .NET
+.NET/
+.net/
+.vs/
+.vscode/
+*.user
+*.userprefs
+*.resharper
+*.user
+*.orig
+.idea/
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+.nuget/
 
 # Python
 __pycache__/
@@ -33,23 +45,20 @@ target/
 Cargo.lock
 
 # IDE
-.vscode/
 .idea/
 *.swp
 *.swo
 *~
 .DS_Store
 
-# Make
-.make*
-
 # Test coverage
 coverage/
 coverage.out
 coverage.html
 *.coverprofile
-.coverage
-htmlcov/
+.coverage/
+TestResults/
+coverage.cobertura.xml
 
 # Logs
 *.log
@@ -60,9 +69,20 @@ logs/
 *.temp
 .tmp/
 
-# Dependencies (language-specific)
+# Dependencies
 node_modules/
 vendor/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+*.lnk
+
+# Entity Framework
 
 # OS
 .DS_Store
