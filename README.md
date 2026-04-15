@@ -57,8 +57,8 @@ dotnet build QuickspacesControlPlane.sln
 dotnet run --project Quickspaces.ControlPlane.Api
 ```
 
-API available at: **http://localhost:5121**
-API Docs: **http://localhost:5121/scalar/v1**
+API available at: **http://localhost:8080**
+API Docs: **http://localhost:8080/scalar/v1**
 
 For detailed setup, see [QUICKSTART.md](QUICKSTART.md).
 
@@ -189,7 +189,7 @@ GET    /api/v1/events                     # List events
 GET    /api/v1/events/{id}                # Get event
 ```
 
-**Full interactive API docs:** http://localhost:5121/scalar/v1 (when running)
+**Full interactive API docs:** http://localhost:8080/scalar/v1 (when running)
 
 For detailed spec, see [API.md](API.md).
 

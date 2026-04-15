@@ -43,7 +43,7 @@ try
         if (urls.Contains("https://", StringComparison.OrdinalIgnoreCase))
         {
             Log.Warning("Development HTTPS profile detected. Falling back to HTTP only because a local ASP.NET Core developer certificate is not available.");
-            builder.WebHost.UseUrls("http://localhost:5121");
+            builder.WebHost.UseUrls("http://localhost:8080");
         }
     }
 

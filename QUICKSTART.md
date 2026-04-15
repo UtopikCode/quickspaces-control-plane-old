@@ -25,7 +25,7 @@ dotnet build QuickspacesControlPlane.sln
 dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
-API available at: **http://localhost:5121**
+API available at: **http://localhost:8080**
 
 ### Option B: Local PostgreSQL
 
@@ -41,7 +41,7 @@ dotnet build QuickspacesControlPlane.sln
 dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
-API available at: **http://localhost:5121**
+API available at: **http://localhost:8080**
 
 ### Option C: VS Code Dev Container
 
@@ -63,7 +63,7 @@ Once the API is running:
 ### 1. Check Health (no auth needed)
 
 ```bash
-curl http://localhost:5121/api/v1/health
+curl http://localhost:8080/api/v1/health
 ```
 
 **Output:**
@@ -73,7 +73,7 @@ curl http://localhost:5121/api/v1/health
 
 ### 2. View API Documentation
 
-Open in browser: **http://localhost:5121/scalar/v1**
+Open in browser: **http://localhost:8080/scalar/v1**
 
 This shows interactive OpenAPI 3.1 documentation with all endpoints.
 
@@ -82,7 +82,7 @@ This shows interactive OpenAPI 3.1 documentation with all endpoints.
 ```bash
 # Get your GitHub OAuth token first (see Prerequisites)
 curl -H "Authorization: Bearer YOUR_GITHUB_TOKEN" \
-     http://localhost:5121/api/v1/auth/me
+     http://localhost:8080/api/v1/auth/me
 ```
 
 **Expected output:**
@@ -107,11 +107,11 @@ curl -H "Authorization: Bearer YOUR_GITHUB_TOKEN" \
 
 ## Troubleshooting
 
-### Port 5121 already in use
+### Port 8080 already in use
 
 ```bash
 # Kill process using the port
-lsof -i :5121 | grep LISTEN | awk '{print $2}' | xargs kill -9
+lsof -i :8080 | grep LISTEN | awk '{print $2}' | xargs kill -9
 ```
 
 ### PostgreSQL connection failed
