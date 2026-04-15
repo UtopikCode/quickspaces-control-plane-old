@@ -37,6 +37,16 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
+    if (builder.Environment.IsDevelopment())
+    {
+        var urls = builder.Configuration["ASPNETCORE_URLS"] ?? string.Empty;
+        if (urls.Contains("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning("Development HTTPS profile detected. Falling back to HTTP only because a local ASP.NET Core developer certificate is not available.");
+            builder.WebHost.UseUrls("http://localhost:5121");
+        }
+    }
+
     // Add logging
     builder.Host.UseSerilog();
 
