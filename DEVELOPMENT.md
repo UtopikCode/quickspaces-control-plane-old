@@ -47,9 +47,9 @@ Migrations run automatically on app startup, but to verify:
 dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
-The API will be available at `http://localhost:5121` with:
-- **Scalar OpenAPI UI**: http://localhost:5121/scalar/v1
-- **OpenAPI JSON**: http://localhost:5121/openapi/v1.json
+The API will be available at `http://localhost:8080` with:
+- **Scalar OpenAPI UI**: http://localhost:8080/scalar/v1
+- **OpenAPI JSON**: http://localhost:8080/openapi/v1.json
 
 ## Development Workflow
 
@@ -200,7 +200,7 @@ Set in `appsettings.Development.json` or as environment variables:
 ### Port already in use
 ```bash
 # Change port in Properties/launchSettings.json
-# Or kill process: lsof -i :5121 && kill <PID>
+# Or kill process: lsof -i :8080 && kill <PID>
 ```
 
 ### Database connection fails

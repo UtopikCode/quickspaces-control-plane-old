@@ -11,6 +11,9 @@
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}/Quickspaces.ControlPlane.Api",
             "stopAtEntry": false,
+            "launchBrowser": {
+                "enabled": false
+            },
             "serverReadyAction": {
                 "pattern": "Now listening on:\\s+(https?://\\S+)",
                 "action": "openExternally",
@@ -18,7 +21,7 @@
             },
             "env": {
                 "ASPNETCORE_ENVIRONMENT": "Development",
-                "ASPNETCORE_URLS": "http://0.0.0.0:8080",
+                "ASPNETCORE_URLS": "http://localhost:8080"
             }
         },
         {

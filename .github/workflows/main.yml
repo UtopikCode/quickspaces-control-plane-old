@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    name: Build
+    name: Build and test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -19,27 +19,22 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          go-version: '1.25.9'
-          cache: true
-          cache-dependency-path: go.mod
+          dotnet-version: '10.0.0'
 
-      - name: Build
-        run: go build -v -o ./bin/control-plane ./cmd/control-plane
+      - name: Restore dependencies
+        run: dotnet restore QuickspacesControlPlane.sln
 
-      - name: Generate OpenAPI 3.0 spec from source
-        run: |
-          go install github.com/ogen-go/ogen/cmd/ogen@latest
-          ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml
+      - name: Build solution
+        run: dotnet build QuickspacesControlPlane.sln --configuration Release --no-restore
 
-      - name: Upload OpenAPI spec (artifact)
-        uses: actions/upload-artifact@v7
-        with:
-          name: openapi-spec
-          path: ./docs/openapi.yaml
-          retention-days: 30
+      - name: Run unit tests
+        run: dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Release --no-restore
+
+      - name: Run integration tests
+        run: dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Release --no-restore
 
   docker-build:
     name: Docker Build

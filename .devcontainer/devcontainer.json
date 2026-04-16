@@ -3,31 +3,25 @@
     "dockerComposeFile": "docker-compose.yml",
     "service": "devcontainer",
     "workspaceFolder": "/workspaces/quickspaces-control-plane",
-    "postCreateCommand": "dotnet restore QuickspacesControlPlane.sln && dotnet build QuickspacesControlPlane.sln",
-    "forwardPorts": [
-        8080,
-        5432
-    ],
+    "postCreateCommand": "dotnet restore QuickspacesControlPlane.sln",
+    "forwardPorts": [8080],
     "portsAttributes": {
         "8080": {
-            "label": "API Server",
-            "onAutoForward": "notify"
-        },
-        "5432": {
-            "label": "PostgreSQL",
-            "onAutoForward": "silent"
+            "label": "Web Server",
+            "onAutoForward": "notify",
+            "visibility": "public"
         }
     },
     "remoteUser": "vscode",
     "customizations": {
         "vscode": {
             "extensions": [
+                "GitHub.Copilot",
+                "ms-azuretools.vscode-docker",
                 "ms-dotnettools.csharp",
                 "ms-dotnettools.vscode-dotnet-runtime",
-                "ms-vscode.makefile-tools",
-                "ms-azuretools.vscode-docker",
-                "GitHub.Copilot",
-                "ms-ossdata.vscode-pgsql"
+                "ms-ossdata.vscode-pgsql",
+                "ms-vscode.makefile-tools"
             ],
             "settings": {
                 "dotnet.defaultSolutionOrFolder": "${workspaceFolder}/QuickspacesControlPlane.sln",

@@ -6,7 +6,7 @@ The Quickspaces control plane exposes a REST API for:
 - **Runners** (external executors) to register, heartbeat, and receive assignments
 - **Admin tools** to monitor system health
 
-**Full API documentation** is interactive at: **http://localhost:5121/scalar/v1** (when running locally)
+**Full API documentation** is interactive at: **http://localhost:8080/scalar/v1** (when running locally)
 
 See [README.md](../README.md) for an overview of the system.
 
@@ -15,9 +15,9 @@ See [README.md](../README.md) for an overview of the system.
 ## Quick Access
 
 ### Live API Docs
-- **Scalar UI** (recommended): http://localhost:5121/scalar/v1
-- **OpenAPI JSON**: http://localhost:5121/openapi/v1.json
-- **OpenAPI YAML** (if configured): http://localhost:5121/openapi/v1.yaml
+- **Scalar UI** (recommended): http://localhost:8080/scalar/v1
+- **OpenAPI JSON**: http://localhost:8080/openapi/v1.json
+- **OpenAPI YAML** (if configured): http://localhost:8080/openapi/v1.yaml
 
 ---
 

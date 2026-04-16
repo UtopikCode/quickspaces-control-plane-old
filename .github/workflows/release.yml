@@ -22,17 +22,13 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          go-version: '1.25.9'
-          cache: true
-          cache-dependency-path: go.mod
+          dotnet-version: '10.0.0'
 
-      - name: Generate OpenAPI 3.0 code from spec
-        run: |
-          go install github.com/ogen-go/ogen/cmd/ogen@latest
-          ogen -target github.com/UtopikCode/quickspaces-control-plane/internal/api/ogen -package ogen ./docs/openapi.yaml
+      - name: Restore dependencies
+        run: dotnet restore QuickspacesControlPlane.sln
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4

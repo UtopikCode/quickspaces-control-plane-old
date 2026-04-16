@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Core.Dtos.Auth;
+using Quickspaces.ControlPlane.Core.Services.Auth;
 using Quickspaces.ControlPlane.Infrastructure.Data;
 using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
 using Xunit;
@@ -141,10 +142,15 @@ vBtxIEWrKweOPxMH10iTelZT
             SigningKey = "default-test-signing-key-1234567890"
         });
 
+        // Create a mock provider factory
+        var providerFactoryMock = new Mock<IOAuthProviderFactory>();
+        providerFactoryMock.Setup(f => f.GetAvailableProviders()).Returns(new[] { "github" });
+
         return new AuthService(
             NullLogger<AuthService>.Instance,
             dbContext,
             httpClientFactory,
+            providerFactoryMock.Object,
             githubMock,
             githubAppMock,
             jwtMock);
