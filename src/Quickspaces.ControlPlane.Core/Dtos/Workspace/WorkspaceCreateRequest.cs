@@ -26,7 +26,7 @@ public class WorkspaceCreateRequest
     public required string Ref { get; set; }
 
     /// <summary>
-    /// Desired state (running, paused, stopped, terminated)
+    /// Desired state for initial workspace creation (running or stopped)
     /// </summary>
     public string? DesiredState { get; set; }
 

@@ -30,7 +30,7 @@ public class WorkspacesController : ControllerBase
     /// Create a new workspace
     /// </summary>
     [HttpPost]
-    [ProducesResponseType(typeof(WorkspaceResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(WorkspaceDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateWorkspace([FromBody] WorkspaceCreateRequest request, CancellationToken cancellationToken)
     {
@@ -70,7 +70,7 @@ public class WorkspacesController : ControllerBase
     /// List all workspaces
     /// </summary>
     [HttpGet]
-    [ProducesResponseType(typeof(List<WorkspaceResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<WorkspaceDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListWorkspaces(CancellationToken cancellationToken)
     {
         try
@@ -98,7 +98,7 @@ public class WorkspacesController : ControllerBase
     /// Get a workspace by ID
     /// </summary>
     [HttpGet("{id}")]
-    [ProducesResponseType(typeof(WorkspaceResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkspaceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetWorkspace(string id, CancellationToken cancellationToken)
     {
@@ -136,7 +136,7 @@ public class WorkspacesController : ControllerBase
     /// Update a workspace
     /// </summary>
     [HttpPatch("{id}")]
-    [ProducesResponseType(typeof(WorkspaceResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkspaceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateWorkspace(string id, [FromBody] WorkspaceCreateRequest request, CancellationToken cancellationToken)

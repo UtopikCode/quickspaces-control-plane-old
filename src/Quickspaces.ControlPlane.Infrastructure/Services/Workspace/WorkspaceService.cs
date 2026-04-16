@@ -33,16 +33,14 @@ public class WorkspaceService : IWorkspaceService
     /// <summary>
     /// Create a new workspace
     /// </summary>
-    public async Task<WorkspaceResponse> CreateWorkspaceAsync(WorkspaceCreateRequest request, CancellationToken cancellationToken = default)
+    public async Task<WorkspaceDto> CreateWorkspaceAsync(WorkspaceCreateRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Creating workspace for {RepoOwner}/{RepoName}", request.RepoOwner, request.RepoName);
 
         var desiredState = request.DesiredState?.ToLower() switch
         {
-            "paused" => Models.WorkspaceState.Paused,
-            "stopped" => Models.WorkspaceState.Stopped,
-            "terminated" => Models.WorkspaceState.Terminated,
-            _ => Models.WorkspaceState.Running
+            "stopped" => Models.WorkspaceDesiredState.Stopped,
+            _ => Models.WorkspaceDesiredState.Running
         };
 
         var workspace = new Models.Workspace
@@ -50,26 +48,28 @@ public class WorkspaceService : IWorkspaceService
             OwnerId = _userContext.UserId,
             RepositoryOwner = request.RepoOwner,
             RepositoryName = request.RepoName,
+            RepositoryProvider = request.RepoProvider,
             RepositoryUrl = $"https://{request.RepoProvider}.com/{request.RepoOwner}/{request.RepoName}",
             Ref = request.Ref,
             DesiredState = desiredState,
-            ActualState = Models.WorkspaceState.Created,
+            ActualState = Models.WorkspaceActualState.Unknown,
             Labels = request.Labels,
             TtlPolicy = request.TtlPolicy,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            UpdatedAt = DateTime.UtcNow,
+            LastStateChangeAt = DateTime.UtcNow
         };
 
         _dbContext.Workspaces.Add(workspace);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(workspace);
+        return MapToDto(workspace);
     }
 
     /// <summary>
     /// List all workspaces
     /// </summary>
-    public async Task<List<WorkspaceResponse>> ListWorkspacesAsync(CancellationToken cancellationToken = default)
+    public async Task<List<WorkspaceDto>> ListWorkspacesAsync(CancellationToken cancellationToken = default)
     {
         var ownerId = _userContext.UserId;
         _logger.LogInformation("Listing workspaces for owner {OwnerId}", ownerId);
@@ -78,13 +78,13 @@ public class WorkspaceService : IWorkspaceService
             .Where(w => w.OwnerId == ownerId)
             .ToListAsync(cancellationToken);
 
-        return workspaces.Select(MapToResponse).ToList();
+        return workspaces.Select(MapToDto).ToList();
     }
 
     /// <summary>
     /// Get a workspace by ID
     /// </summary>
-    public async Task<WorkspaceResponse> GetWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
+    public async Task<WorkspaceDto> GetWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Getting workspace with ID: {WorkspaceId}", workspaceId);
 
@@ -100,13 +100,13 @@ public class WorkspaceService : IWorkspaceService
             throw new KeyNotFoundException($"Workspace with ID '{workspaceId}' not found");
         }
 
-        return MapToResponse(workspace);
+        return MapToDto(workspace);
     }
 
     /// <summary>
     /// Update a workspace
     /// </summary>
-    public async Task<WorkspaceResponse> UpdateWorkspaceAsync(string workspaceId, WorkspaceCreateRequest request, CancellationToken cancellationToken = default)
+    public async Task<WorkspaceDto> UpdateWorkspaceAsync(string workspaceId, WorkspaceCreateRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Updating workspace with ID: {WorkspaceId}", workspaceId);
 
@@ -124,17 +124,19 @@ public class WorkspaceService : IWorkspaceService
 
         workspace.RepositoryOwner = request.RepoOwner;
         workspace.RepositoryName = request.RepoName;
+        workspace.RepositoryProvider = request.RepoProvider;
         workspace.Ref = request.Ref;
 
         if (request.DesiredState != null)
         {
             workspace.DesiredState = request.DesiredState.ToLower() switch
             {
-                "paused" => Models.WorkspaceState.Paused,
-                "stopped" => Models.WorkspaceState.Stopped,
-                "terminated" => Models.WorkspaceState.Terminated,
-                _ => Models.WorkspaceState.Running
+                "paused" => Models.WorkspaceDesiredState.Paused,
+                "stopped" => Models.WorkspaceDesiredState.Stopped,
+                "deleted" => Models.WorkspaceDesiredState.Deleted,
+                _ => Models.WorkspaceDesiredState.Running
             };
+            workspace.LastStateChangeAt = DateTime.UtcNow;
         }
 
         workspace.Labels = request.Labels ?? workspace.Labels;
@@ -144,7 +146,7 @@ public class WorkspaceService : IWorkspaceService
         _dbContext.Workspaces.Update(workspace);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(workspace);
+        return MapToDto(workspace);
     }
 
     /// <summary>
@@ -172,23 +174,36 @@ public class WorkspaceService : IWorkspaceService
 
     // Helper methods
 
-    private static WorkspaceResponse MapToResponse(Models.Workspace workspace)
+    private static WorkspaceDto MapToDto(Models.Workspace workspace)
     {
-        return new WorkspaceResponse
+        return new WorkspaceDto
         {
             WorkspaceId = workspace.Id.ToString(),
-            RepoOwner = workspace.RepositoryOwner,
-            RepoName = workspace.RepositoryName,
-            RepoUrl = workspace.RepositoryUrl ?? $"https://github.com/{workspace.RepositoryOwner}/{workspace.RepositoryName}",
-            RepoProvider = "github", // TODO: Add provider field to model
-            Ref = workspace.Ref,
+            AccountId = workspace.OwnerId.ToString(),
+            Source = new WorkspaceSource
+            {
+                Config = new WorkspaceSourceConfig
+                {
+                    Provider = workspace.RepositoryProvider,
+                    Owner = workspace.RepositoryOwner,
+                    Repo = workspace.RepositoryName,
+                    Ref = workspace.Ref
+                }
+            },
+            AdapterType = null,
+            RuntimeConfig = null,
             DesiredState = workspace.DesiredState.ToString().ToLower(),
             ActualState = workspace.ActualState.ToString().ToLower(),
-            RunnerId = workspace.AssignedRunnerId?.ToString(),
-            ConnectionUrl = workspace.ConnectionUrl,
-            CreatedAt = workspace.CreatedAt,
-            UpdatedAt = workspace.UpdatedAt,
-            Labels = workspace.Labels
+            RunnerId = workspace.RunnerId,
+            Labels = workspace.Labels,
+            TtlPolicy = workspace.TtlPolicy,
+            Error = null,
+            Timestamps = new WorkspaceTimestamps
+            {
+                CreatedAt = workspace.CreatedAt,
+                UpdatedAt = workspace.UpdatedAt,
+                LastStateChangeAt = workspace.LastStateChangeAt
+            }
         };
     }
 }

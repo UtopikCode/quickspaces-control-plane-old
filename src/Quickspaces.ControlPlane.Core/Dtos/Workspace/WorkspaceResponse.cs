@@ -1,9 +1,9 @@
 namespace Quickspaces.ControlPlane.Core.Dtos.Workspace;
 
 /// <summary>
-/// Workspace response
+/// Canonical workspace state returned by the control plane
 /// </summary>
-public class WorkspaceResponse
+public class WorkspaceDto
 {
     /// <summary>
     /// Workspace unique identifier
@@ -11,29 +11,24 @@ public class WorkspaceResponse
     public required string WorkspaceId { get; set; }
 
     /// <summary>
-    /// Repository owner
+    /// Account identifier for the workspace owner
     /// </summary>
-    public required string RepoOwner { get; set; }
+    public required string AccountId { get; set; }
 
     /// <summary>
-    /// Repository name
+    /// Source metadata for the workspace
     /// </summary>
-    public required string RepoName { get; set; }
+    public required WorkspaceSource Source { get; set; }
 
     /// <summary>
-    /// Repository URL
+    /// Execution adapter type, if assigned
     /// </summary>
-    public required string RepoUrl { get; set; }
+    public string? AdapterType { get; set; }
 
     /// <summary>
-    /// Repository provider (github, gitlab)
+    /// Opaque runtime adapter configuration
     /// </summary>
-    public required string RepoProvider { get; set; }
-
-    /// <summary>
-    /// Branch/tag/commit reference
-    /// </summary>
-    public required string Ref { get; set; }
+    public Dictionary<string, object>? RuntimeConfig { get; set; }
 
     /// <summary>
     /// Desired workspace state
@@ -41,32 +36,116 @@ public class WorkspaceResponse
     public required string DesiredState { get; set; }
 
     /// <summary>
-    /// Actual workspace state (as reported by runner)
+    /// Actual workspace state reported by the adapter
     /// </summary>
     public required string ActualState { get; set; }
 
     /// <summary>
-    /// Runner ID if workspace is active
+    /// Runner assignment identifier
     /// </summary>
     public string? RunnerId { get; set; }
-
-    /// <summary>
-    /// Connection URL to the running workspace
-    /// </summary>
-    public string? ConnectionUrl { get; set; }
-
-    /// <summary>
-    /// When the workspace was created
-    /// </summary>
-    public DateTime CreatedAt { get; set; }
-
-    /// <summary>
-    /// When the workspace was last updated
-    /// </summary>
-    public DateTime UpdatedAt { get; set; }
 
     /// <summary>
     /// Workspace labels
     /// </summary>
     public Dictionary<string, string>? Labels { get; set; }
+
+    /// <summary>
+    /// TTL policy for the workspace
+    /// </summary>
+    public string? TtlPolicy { get; set; }
+
+    /// <summary>
+    /// Optional runtime error details
+    /// </summary>
+    public WorkspaceError? Error { get; set; }
+
+    /// <summary>
+    /// System timestamps for the workspace
+    /// </summary>
+    public required WorkspaceTimestamps Timestamps { get; set; }
+}
+
+/// <summary>
+/// Source metadata for Git workspaces
+/// </summary>
+public class WorkspaceSource
+{
+    /// <summary>
+    /// Source type identifier
+    /// </summary>
+    public string Type { get; set; } = "git";
+
+    /// <summary>
+    /// Source configuration values
+    /// </summary>
+    public required WorkspaceSourceConfig Config { get; set; }
+}
+
+/// <summary>
+/// Git source configuration
+/// </summary>
+public class WorkspaceSourceConfig
+{
+    /// <summary>
+    /// Git provider name
+    /// </summary>
+    public required string Provider { get; set; }
+
+    /// <summary>
+    /// Repository owner/organization
+    /// </summary>
+    public required string Owner { get; set; }
+
+    /// <summary>
+    /// Repository name
+    /// </summary>
+    public required string Repo { get; set; }
+
+    /// <summary>
+    /// Repository reference (branch, tag, or commit SHA)
+    /// </summary>
+    public required string Ref { get; set; }
+}
+
+/// <summary>
+/// Runtime error details for workspace state
+/// </summary>
+public class WorkspaceError
+{
+    /// <summary>
+    /// Adapter error code
+    /// </summary>
+    public required string Code { get; set; }
+
+    /// <summary>
+    /// Error message
+    /// </summary>
+    public required string Message { get; set; }
+
+    /// <summary>
+    /// When the error was reported
+    /// </summary>
+    public required DateTime Timestamp { get; set; }
+}
+
+/// <summary>
+/// Workspace timestamp metadata
+/// </summary>
+public class WorkspaceTimestamps
+{
+    /// <summary>
+    /// When the workspace was created
+    /// </summary>
+    public required DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// When the workspace was last updated
+    /// </summary>
+    public required DateTime UpdatedAt { get; set; }
+
+    /// <summary>
+    /// When the last lifecycle state change occurred
+    /// </summary>
+    public DateTime? LastStateChangeAt { get; set; }
 }

@@ -165,11 +165,16 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<int>("ActualState")
                         .HasColumnType("integer");
 
-                    b.Property<Guid?>("AssignedRunnerId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("RepositoryProvider")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
 
-                    b.Property<string>("ConnectionUrl")
+                    b.Property<string>("RunnerId")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastStateChangeAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -185,9 +190,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("PausedAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Ref")
                         .IsRequired()
@@ -206,9 +208,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
 
                     b.Property<string>("RepositoryUrl")
                         .HasColumnType("text");
-
-                    b.Property<DateTime?>("StartedAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("TtlPolicy")
                         .HasColumnType("text");

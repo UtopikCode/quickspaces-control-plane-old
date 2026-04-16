@@ -1,34 +1,70 @@
 namespace Quickspaces.ControlPlane.Infrastructure.Models;
 
 /// <summary>
-/// Workspace state enumeration
+/// Desired workspace state (control plane intent)
 /// </summary>
-public enum WorkspaceState
+public enum WorkspaceDesiredState
 {
     /// <summary>
-    /// Workspace has been created but not started
+    /// Workspace should be stopped
     /// </summary>
-    Created = 0,
+    Stopped = 0,
 
     /// <summary>
-    /// Workspace is currently running
+    /// Workspace should be running
     /// </summary>
     Running = 1,
 
     /// <summary>
-    /// Workspace is paused
+    /// Workspace should be paused
     /// </summary>
     Paused = 2,
 
     /// <summary>
-    /// Workspace has been stopped
+    /// Workspace should be deleted
     /// </summary>
-    Stopped = 3,
+    Deleted = 3
+}
+
+/// <summary>
+/// Actual workspace state as reported by the execution adapter
+/// </summary>
+public enum WorkspaceActualState
+{
+    /// <summary>
+    /// Adapter has not reported a known state yet
+    /// </summary>
+    Unknown = 0,
 
     /// <summary>
-    /// Workspace has been terminated
+    /// Workspace is starting
     /// </summary>
-    Terminated = 4
+    Starting = 1,
+
+    /// <summary>
+    /// Workspace is currently running
+    /// </summary>
+    Running = 2,
+
+    /// <summary>
+    /// Workspace is paused
+    /// </summary>
+    Paused = 3,
+
+    /// <summary>
+    /// Workspace is stopping
+    /// </summary>
+    Stopping = 4,
+
+    /// <summary>
+    /// Workspace has stopped
+    /// </summary>
+    Stopped = 5,
+
+    /// <summary>
+    /// Workspace is in an error state
+    /// </summary>
+    Error = 6
 }
 
 /// <summary>
@@ -42,7 +78,7 @@ public class Workspace
     public Guid Id { get; set; }
 
     /// <summary>
-    /// Owner's user ID (GitHub user ID)
+    /// Owner's user ID
     /// </summary>
     public Guid OwnerId { get; set; }
 
@@ -57,7 +93,12 @@ public class Workspace
     public required string RepositoryName { get; set; }
 
     /// <summary>
-    /// Repository URL
+    /// Repository provider (github, gitlab, etc.)
+    /// </summary>
+    public required string RepositoryProvider { get; set; }
+
+    /// <summary>
+    /// Optional repository URL
     /// </summary>
     public string? RepositoryUrl { get; set; }
 
@@ -67,34 +108,24 @@ public class Workspace
     public required string Ref { get; set; }
 
     /// <summary>
-    /// Desired workspace state
+    /// Desired workspace state set by the control plane
     /// </summary>
-    public WorkspaceState DesiredState { get; set; } = WorkspaceState.Created;
+    public WorkspaceDesiredState DesiredState { get; set; } = WorkspaceDesiredState.Stopped;
 
     /// <summary>
-    /// Actual workspace state (as reported by runner)
+    /// Actual workspace state reported by the adapter
     /// </summary>
-    public WorkspaceState ActualState { get; set; } = WorkspaceState.Created;
+    public WorkspaceActualState ActualState { get; set; } = WorkspaceActualState.Unknown;
 
     /// <summary>
-    /// Assigned runner ID
+    /// Runner assignment identifier
     /// </summary>
-    public Guid? AssignedRunnerId { get; set; }
+    public string? RunnerId { get; set; }
 
     /// <summary>
-    /// Connection URL for accessing the workspace
+    /// When the last lifecycle state change occurred
     /// </summary>
-    public string? ConnectionUrl { get; set; }
-
-    /// <summary>
-    /// When the workspace was initially started
-    /// </summary>
-    public DateTime? StartedAt { get; set; }
-
-    /// <summary>
-    /// When the workspace was paused
-    /// </summary>
-    public DateTime? PausedAt { get; set; }
+    public DateTime? LastStateChangeAt { get; set; }
 
     /// <summary>
     /// When the workspace was created

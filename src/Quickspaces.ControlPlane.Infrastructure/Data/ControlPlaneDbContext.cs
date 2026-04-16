@@ -67,9 +67,12 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.OwnerId).IsRequired();
             entity.Property(e => e.RepositoryOwner).IsRequired().HasMaxLength(255);
             entity.Property(e => e.RepositoryName).IsRequired().HasMaxLength(255);
+            entity.Property(e => e.RepositoryProvider).IsRequired().HasMaxLength(255);
             entity.Property(e => e.Ref).IsRequired().HasMaxLength(255);
             entity.Property(e => e.DesiredState).IsRequired();
             entity.Property(e => e.ActualState).IsRequired();
+            entity.Property(e => e.RunnerId).HasMaxLength(512);
+            entity.Property(e => e.LastStateChangeAt);
             entity.Property(e => e.Labels)
                 .HasConversion(
                     v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
