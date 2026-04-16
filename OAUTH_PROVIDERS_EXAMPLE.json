@@ -1,0 +1,61 @@
+{
+  "Authentication": {
+    "Jwt": {
+      "SigningKey": "quickspaces-default-dev-signing-key",
+      "Issuer": "quickspaces-control-plane",
+      "Audience": "quickspaces-control-plane-users"
+    },
+    "OAuth": {
+      "Providers": {
+        "github": {
+          "ClientId": "your-github-client-id",
+          "ClientSecret": "your-github-client-secret",
+          "AuthorizationUrl": "https://github.com/login/oauth/authorize",
+          "TokenUrl": "https://github.com/login/oauth/access_token",
+          "UserUrl": "https://api.github.com/user",
+          "Scope": "user:email read:user",
+          "UserIdPath": "id",
+          "UserLoginPath": "login",
+          "UserNamePath": "name",
+          "UserEmailPath": "email"
+        },
+        "gitlab": {
+          "ClientId": "your-gitlab-app-id",
+          "ClientSecret": "your-gitlab-app-secret",
+          "AuthorizationUrl": "https://gitlab.com/oauth/authorize",
+          "TokenUrl": "https://gitlab.com/oauth/token",
+          "UserUrl": "https://gitlab.com/api/v4/user",
+          "Scope": "api read_user",
+          "UserIdPath": "id",
+          "UserLoginPath": "username",
+          "UserNamePath": "name",
+          "UserEmailPath": "email"
+        },
+        "gitea": {
+          "ClientId": "your-gitea-client-id",
+          "ClientSecret": "your-gitea-client-secret",
+          "AuthorizationUrl": "https://your-gitea-instance.com/login/oauth/authorize",
+          "TokenUrl": "https://your-gitea-instance.com/login/oauth/access_token",
+          "UserUrl": "https://your-gitea-instance.com/api/v1/user",
+          "Scope": "read:user",
+          "UserIdPath": "id",
+          "UserLoginPath": "login",
+          "UserNamePath": "full_name",
+          "UserEmailPath": "email"
+        },
+        "bitbucket": {
+          "ClientId": "your-bitbucket-client-id",
+          "ClientSecret": "your-bitbucket-client-secret",
+          "AuthorizationUrl": "https://bitbucket.org/site/oauth2/authorize",
+          "TokenUrl": "https://bitbucket.org/site/oauth2/access_token",
+          "UserUrl": "https://api.bitbucket.org/2.0/user",
+          "Scope": "account",
+          "UserIdPath": "uuid",
+          "UserLoginPath": "username",
+          "UserNamePath": "display_name",
+          "UserEmailPath": "email"
+        }
+      }
+    }
+  }
+}

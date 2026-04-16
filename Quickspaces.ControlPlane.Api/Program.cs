@@ -110,7 +110,8 @@ try
     builder.Services
         .Configure<GitHubSettings>(builder.Configuration.GetSection("Authentication:GitHub"))
         .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
-        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
+        .Configure<OAuthProvidersConfig>(builder.Configuration.GetSection("Authentication:OAuth"));
 
     builder.Services.AddHttpClient("GitHub", client =>
     {
@@ -118,6 +119,9 @@ try
         client.DefaultRequestHeaders.UserAgent.ParseAdd("QuickspacesControlPlane/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     });
+
+    // Register OAuth provider factory for agnostic OAuth2 support
+    builder.Services.AddSingleton<IOAuthProviderFactory, OAuthProviderFactory>();
 
     // Add distributed cache for session (using in-memory)
     builder.Services.AddDistributedMemoryCache();
@@ -201,9 +205,8 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        var gitHubClientId = app.Configuration["Authentication:GitHub:ClientId"] ?? "empty";
-        var gitHubClientSecret = app.Configuration["Authentication:GitHub:ClientSecret"] ?? "";
-        var oauthRedirectUrl = app.Configuration["OAuth:RedirectUrl"] ?? "/api/v1/auth/github/callback";
+        var gitHubClientId = app.Configuration["Authentication:OAuth:Providers:github:ClientId"] ?? "empty";
+        var gitHubClientSecret = app.Configuration["Authentication:OAuth:Providers:github:ClientSecret"] ?? "";
 
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
@@ -217,7 +220,7 @@ try
                 {
                     flow.ClientId = gitHubClientId;
                     flow.ClientSecret = gitHubClientSecret;
-                    flow.RedirectUri = oauthRedirectUrl;
+                    flow.RedirectUri = "/api/v1/auth/github/callback";
                 })
                 .AddDefaultScopes("OAuth2", ["user", "repo"])
                 .EnablePersistentAuthentication();

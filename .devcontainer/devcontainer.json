@@ -3,7 +3,7 @@
     "dockerComposeFile": "docker-compose.yml",
     "service": "devcontainer",
     "workspaceFolder": "/workspaces/quickspaces-control-plane",
-    "postCreateCommand": "dotnet restore QuickspacesControlPlane.sln && dotnet build QuickspacesControlPlane.sln",
+    "postCreateCommand": "dotnet restore QuickspacesControlPlane.sln",
     "forwardPorts": [8080],
     "portsAttributes": {
         "8080": {

@@ -19,17 +19,15 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly ILogger<AuthController> _logger;
-    private readonly IDataProtector _stateProtector;
     private readonly IMemoryCache _cache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthController" />
     /// </summary>
-    public AuthController(IAuthService authService, ILogger<AuthController> logger, IDataProtectionProvider dataProtectionProvider, IMemoryCache cache)
+    public AuthController(IAuthService authService, ILogger<AuthController> logger, IMemoryCache cache)
     {
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _stateProtector = dataProtectionProvider?.CreateProtector("Quickspaces.ControlPlane.AuthState") ?? throw new ArgumentNullException(nameof(dataProtectionProvider));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
     }
 
@@ -421,6 +419,7 @@ public class AuthController : ControllerBase
 
     private string CreateOAuthState(string provider)
     {
+        var stateId = Guid.NewGuid().ToString("N");
         var payload = new OAuthState
         {
             Provider = provider,
@@ -428,29 +427,37 @@ public class AuthController : ControllerBase
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        var serialized = JsonSerializer.Serialize(payload);
-        var protectedText = _stateProtector.Protect(serialized);
-        return WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(protectedText));
+        // Store state in cache for 10 minutes
+        _cache.Set($"oauth_state_{stateId}", payload, TimeSpan.FromMinutes(10));
+        return stateId;
     }
 
     private bool ValidateOAuthState(string provider, string state)
     {
         try
         {
-            var protectedBytes = WebEncoders.Base64UrlDecode(state);
-            var protectedText = Encoding.UTF8.GetString(protectedBytes);
-            var unprotected = _stateProtector.Unprotect(protectedText);
-            var payload = JsonSerializer.Deserialize<OAuthState>(unprotected);
-
-            if (payload == null || payload.Provider != provider)
+            var cacheKey = $"oauth_state_{state}";
+            if (!_cache.TryGetValue(cacheKey, out OAuthState? payload) || payload == null)
             {
+                _logger.LogWarning("OAuth state not found in cache: {State}", state);
                 return false;
             }
 
-            return payload.CreatedAt >= DateTimeOffset.UtcNow.AddMinutes(-15);
+            // Remove state from cache after validation (one-time use)
+            _cache.Remove(cacheKey);
+
+            if (payload.Provider != provider)
+            {
+                _logger.LogWarning("Provider mismatch - expected {Expected}, got {Actual}", provider, payload.Provider);
+                return false;
+            }
+
+            // Validate state is fresh (not older than 10 minutes)
+            return payload.CreatedAt >= DateTimeOffset.UtcNow.AddMinutes(-10);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Error validating OAuth state");
             return false;
         }
     }
