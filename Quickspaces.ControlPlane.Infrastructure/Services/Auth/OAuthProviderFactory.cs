@@ -31,6 +31,9 @@ public class OAuthProviderFactory : IOAuthProviderFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<string, IOAuthProvider> _providers;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OAuthProviderFactory"/> class.
+    /// </summary>
     public OAuthProviderFactory(
         IOptions<OAuthProvidersConfig> config,
         IHttpClientFactory httpClientFactory,
@@ -51,6 +54,9 @@ public class OAuthProviderFactory : IOAuthProviderFactory
         }
     }
 
+    /// <summary>
+    /// Gets a provider by name.
+    /// </summary>
     public IOAuthProvider GetProvider(string providerName)
     {
         if (!_providers.TryGetValue(providerName, out var provider))
@@ -60,6 +66,9 @@ public class OAuthProviderFactory : IOAuthProviderFactory
         return provider;
     }
 
+    /// <summary>
+    /// Gets all available provider names.
+    /// </summary>
     public IEnumerable<string> GetAvailableProviders() => _providers.Keys;
 
     private IOAuthProvider CreateProvider(string providerName, OAuthProviderConfig config)

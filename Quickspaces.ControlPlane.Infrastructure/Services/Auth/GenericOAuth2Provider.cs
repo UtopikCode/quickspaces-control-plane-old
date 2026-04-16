@@ -26,6 +26,9 @@ public class GenericOAuth2Provider : IOAuthProvider
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<GenericOAuth2Provider> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GenericOAuth2Provider"/> class.
+    /// </summary>
     public GenericOAuth2Provider(
         string providerName,
         string clientId,
@@ -56,8 +59,14 @@ public class GenericOAuth2Provider : IOAuthProvider
         _userEmailPath = userEmailPath;
     }
 
+    /// <summary>
+    /// Gets the provider name.
+    /// </summary>
     public string GetProviderName() => _providerName;
 
+    /// <summary>
+    /// Gets the OAuth authorization URL.
+    /// </summary>
     public string GetAuthorizationUrl(string state, string redirectUri)
     {
         var query = new List<string>
@@ -72,6 +81,9 @@ public class GenericOAuth2Provider : IOAuthProvider
         return $"{_authorizationUrl}?{string.Join('&', query)}";
     }
 
+    /// <summary>
+    /// Exchanges an authorization code for an access token.
+    /// </summary>
     public async Task<OAuthTokenResponse> ExchangeCodeAsync(string code, string redirectUri, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Exchanging code for {Provider}", _providerName);
@@ -126,6 +138,9 @@ public class GenericOAuth2Provider : IOAuthProvider
         return new OAuthTokenResponse(accessToken, "Bearer", expiresIn, refreshToken);
     }
 
+    /// <summary>
+    /// Gets user information using an access token.
+    /// </summary>
     public async Task<OAuthUserInfo> GetUserAsync(string accessToken, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Fetching user info from {Provider}", _providerName);

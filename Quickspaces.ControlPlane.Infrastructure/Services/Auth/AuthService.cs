@@ -409,21 +409,26 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("GitHub ClientId and ClientSecret are required.");
         }
 
-        redirectUri = !string.IsNullOrWhiteSpace(redirectUri)
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new ArgumentException("Code is required", nameof(code));
+        }
+
+        var finalRedirectUri = !string.IsNullOrWhiteSpace(redirectUri)
             ? redirectUri.Trim()
             : "http://localhost:5000/api/v1/auth/github/callback";
 
         _logger.LogInformation("GitHub token exchange - ClientId: {ClientId}, Code: {Code}, RedirectUri: {RedirectUri}",
             _githubSettings.ClientId,
-            code?.Substring(0, Math.Min(10, code?.Length ?? 0)) + "...",
-            redirectUri);
+            code.Substring(0, Math.Min(10, code.Length)) + "...",
+            finalRedirectUri);
 
         var formData = new List<KeyValuePair<string, string>>
         {
-            new KeyValuePair<string, string>("client_id", _githubSettings.ClientId),
-            new KeyValuePair<string, string>("client_secret", _githubSettings.ClientSecret),
-            new KeyValuePair<string, string>("code", code),
-            new KeyValuePair<string, string>("redirect_uri", redirectUri)
+            new("client_id", _githubSettings.ClientId),
+            new("client_secret", _githubSettings.ClientSecret),
+            new("code", code),
+            new("redirect_uri", finalRedirectUri)
         };
 
         var client = _httpClientFactory.CreateClient("GitHub");

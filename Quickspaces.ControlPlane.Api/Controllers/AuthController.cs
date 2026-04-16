@@ -462,23 +462,44 @@ public class AuthController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Request model for GitHub token exchange via form data.
+    /// </summary>
     public sealed record GitHubTokenExchangeRequest
     {
+        /// <summary>
+        /// Gets or sets the grant type (authorization_code).
+        /// </summary>
         [FromForm(Name = "grant_type")]
         public string? GrantType { get; init; }
 
+        /// <summary>
+        /// Gets or sets the authorization code from GitHub.
+        /// </summary>
         [FromForm(Name = "code")]
         public string? Code { get; init; }
 
+        /// <summary>
+        /// Gets or sets the redirect URI.
+        /// </summary>
         [FromForm(Name = "redirect_uri")]
         public string? RedirectUri { get; init; }
 
+        /// <summary>
+        /// Gets or sets the client ID.
+        /// </summary>
         [FromForm(Name = "client_id")]
         public string? ClientId { get; init; }
 
+        /// <summary>
+        /// Gets or sets the PKCE code verifier.
+        /// </summary>
         [FromForm(Name = "code_verifier")]
         public string? CodeVerifier { get; init; }
 
+        /// <summary>
+        /// Gets or sets the state parameter.
+        /// </summary>
         [FromForm(Name = "state")]
         public string? State { get; init; }
     }
