@@ -418,10 +418,7 @@ public class AuthService : IAuthService
             ? redirectUri.Trim()
             : "http://localhost:5000/api/v1/auth/github/callback";
 
-        _logger.LogInformation("GitHub token exchange - ClientId: {ClientId}, Code: {Code}, RedirectUri: {RedirectUri}",
-            _githubSettings.ClientId,
-            code.Substring(0, Math.Min(10, code.Length)) + "...",
-            finalRedirectUri);
+        _logger.LogInformation("Initiating GitHub token exchange for redirect callback");
 
         var formData = new List<KeyValuePair<string, string>>
         {
@@ -441,13 +438,13 @@ public class AuthService : IAuthService
 
         var response = await client.SendAsync(request, cancellationToken);
 
-        // Log raw response content for debugging
+        // Log raw response content for debugging (but only status code, not full content)
         var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
-        _logger.LogInformation("GitHub raw response - Status: {StatusCode}, Content: {Content}", response.StatusCode, responseContent);
+        _logger.LogInformation("GitHub token exchange response received with status: {StatusCode}", response.StatusCode);
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError("GitHub token exchange failed - Status: {StatusCode}, Content: {Content}", response.StatusCode, responseContent);
+            _logger.LogError("GitHub token exchange failed with status: {StatusCode}", response.StatusCode);
             response.EnsureSuccessStatusCode();
         }
 
@@ -458,7 +455,7 @@ public class AuthService : IAuthService
 
         if (tokenResponse?.AccessToken == null)
         {
-            _logger.LogError("GitHub token response has no access_token - Full response: {Response}", responseContent);
+            _logger.LogError("GitHub token response missing required access_token field");
             throw new InvalidOperationException("GitHub did not return an access token.");
         }
 

@@ -80,6 +80,19 @@ public class AuthController : ControllerBase
             // Store external state and redirect_uri if provided (for Scalar OAuth2 flow)
             if (!string.IsNullOrWhiteSpace(redirectUri) && !string.IsNullOrWhiteSpace(state))
             {
+                // Validate redirect URI is from a trusted domain
+                if (!IsValidRedirectUri(redirectUri))
+                {
+                    _logger.LogWarning("Rejecting untrusted redirect URI for OAuth flow");
+                    return BadRequest(
+                        new ErrorResponse
+                        {
+                            Error = "invalid_redirect_uri",
+                            Code = StatusCodes.Status400BadRequest,
+                            Message = "Redirect URI must be from a trusted domain"
+                        });
+                }
+
                 Response.Cookies.Append($"oauth_external_state_{provider}", state, new CookieOptions
                 {
                     HttpOnly = true,
@@ -96,7 +109,7 @@ public class AuthController : ControllerBase
                     Expires = DateTimeOffset.UtcNow.AddMinutes(10),
                     Path = "/"
                 });
-                _logger.LogInformation("Storing external OAuth state and redirect for {Provider}", provider);
+                _logger.LogInformation("Storing external OAuth state and redirect for provider: {Provider}", provider);
             }
 
             // Use our own callback URL as the redirect_uri for GitHub
@@ -199,6 +212,19 @@ public class AuthController : ControllerBase
 
             if (!string.IsNullOrWhiteSpace(externalRedirectUri) && !string.IsNullOrWhiteSpace(externalState))
             {
+                // Validate redirect URI is still trusted (defense in depth)
+                if (!IsValidRedirectUri(externalRedirectUri))
+                {
+                    _logger.LogWarning("Rejecting untrusted redirect URI in callback for provider");
+                    return BadRequest(
+                        new ErrorResponse
+                        {
+                            Error = "invalid_redirect_uri",
+                            Code = StatusCodes.Status400BadRequest,
+                            Message = "Redirect URI is not from a trusted domain"
+                        });
+                }
+
                 // Clean up cookies
                 Response.Cookies.Delete($"oauth_external_state_{provider}");
                 Response.Cookies.Delete($"oauth_external_redirect_{provider}");
@@ -207,7 +233,7 @@ public class AuthController : ControllerBase
                 var tempAuthCode = Guid.NewGuid().ToString("N");
                 _cache.Set($"oauth_auth_code_{tempAuthCode}", response, TimeSpan.FromMinutes(5));
 
-                _logger.LogInformation("Created temporary auth code for Scalar OAuth2 flow");
+                _logger.LogInformation("Created temporary auth code for OAuth2 flow");
 
                 // Redirect back to Scalar with our temporary code (not GitHub's code)
                 var redirectWithCode = $"{externalRedirectUri}?code={Uri.EscapeDataString(tempAuthCode)}&state={Uri.EscapeDataString(externalState)}";
@@ -439,7 +465,7 @@ public class AuthController : ControllerBase
             var cacheKey = $"oauth_state_{state}";
             if (!_cache.TryGetValue(cacheKey, out OAuthState? payload) || payload == null)
             {
-                _logger.LogWarning("OAuth state not found in cache: {State}", state);
+                _logger.LogWarning("OAuth state validation failed: state not found in cache");
                 return false;
             }
 
@@ -448,7 +474,7 @@ public class AuthController : ControllerBase
 
             if (payload.Provider != provider)
             {
-                _logger.LogWarning("Provider mismatch - expected {Expected}, got {Actual}", provider, payload.Provider);
+                _logger.LogWarning("OAuth state validation failed: provider mismatch");
                 return false;
             }
 
@@ -458,6 +484,57 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error validating OAuth state");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Validates that a redirect URI is from a trusted domain.
+    /// </summary>
+    private bool IsValidRedirectUri(string redirectUri)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(redirectUri))
+            {
+                return false;
+            }
+
+            if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out var uri))
+            {
+                return false;
+            }
+
+            // Only allow HTTPS in production, HTTP allowed in development
+            if (!Request.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+                !Request.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            // Validate the host matches the request host
+            var requestHost = Request.Headers["Host"].FirstOrDefault() ??
+                              Request.Headers["X-Forwarded-Host"].FirstOrDefault() ??
+                              Request.Host.ToString();
+
+            if (requestHost.Contains(','))
+            {
+                requestHost = requestHost.Split(',')[0].Trim();
+            }
+
+            // Allow localhost variations for development
+            if (requestHost.StartsWith("localhost", StringComparison.OrdinalIgnoreCase) ||
+                requestHost.StartsWith("127.0.0.1", StringComparison.OrdinalIgnoreCase))
+            {
+                return uri.Host.StartsWith("localhost", StringComparison.OrdinalIgnoreCase) ||
+                       uri.Host.StartsWith("127.0.0.1", StringComparison.OrdinalIgnoreCase);
+            }
+
+            // Strict host matching for all other cases
+            return uri.Host.Equals(requestHost.Split(':')[0], StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
             return false;
         }
     }
