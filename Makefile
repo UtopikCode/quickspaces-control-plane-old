@@ -38,14 +38,14 @@ clean:
 
 # Run unit tests
 test-unit: build
-	dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj \
+	dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj \
 		--configuration Release \
 		--no-build \
 		--verbosity normal
 
 # Run integration tests
 test-integration: build
-	dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj \
+	dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj \
 		--configuration Release \
 		--no-build \
 		--verbosity normal
@@ -76,13 +76,11 @@ format-check:
 
 # Run the API server
 run: build
-	dotnet run --project Quickspaces.ControlPlane.Api --configuration Release --no-build
+	dotnet run --project src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj --configuration Release --no-build
 
 # Run with debugger support
 debug: restore
-	dotnet watch run --project Quickspaces.ControlPlane.Api
-
-# Publish for production
+	dotnet watch run --project src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
 publish: clean restore
 	dotnet publish QuickspacesControlPlane.sln \
 		--configuration Release \
@@ -104,9 +102,7 @@ docker-down:
 
 # Run database migrations
 db-migrate: build
-	dotnet ef database update --project Quickspaces.ControlPlane.Infrastructure
-
-# Development setup
+	dotnet ef database update --project src/Quickspaces.ControlPlane.Infrastructure/Quickspaces.ControlPlane.Infrastructure.csproj
 setup: restore format
 	@echo "✓ Development environment ready"
 

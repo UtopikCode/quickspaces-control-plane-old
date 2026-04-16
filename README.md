@@ -197,9 +197,9 @@ For detailed spec, see [API.md](API.md).
 
 ## Key Files
 
-- `Quickspaces.ControlPlane.Api/Program.cs` — DI setup, middleware, configuration
-- `Quickspaces.ControlPlane.Infrastructure/Data/ControlPlaneDbContext.cs` — EF Core DbContext
-- `Quickspaces.ControlPlane.Infrastructure/Models/` — Domain entities
+- `src/Quickspaces.ControlPlane.Api/Program.cs` — DI setup, middleware, configuration
+- `src/Quickspaces.ControlPlane.Infrastructure/Data/ControlPlaneDbContext.cs` — EF Core DbContext
+- `src/Quickspaces.ControlPlane.Infrastructure/Models/` — Domain entities
 - `QuickspacesControlPlane.sln` — Solution file (all projects)
 
 ---

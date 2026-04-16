@@ -41,7 +41,7 @@
       "type": "shell",
       "args": [
         "test",
-        "Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj",
+        "src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj",
         "--configuration",
         "Debug",
         "--verbosity",
@@ -64,7 +64,7 @@
       "type": "shell",
       "args": [
         "test",
-        "Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj",
+        "src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj",
         "--configuration",
         "Debug",
         "--verbosity",
@@ -139,7 +139,7 @@
       "args": [
         "run",
         "--project",
-        "Quickspaces.ControlPlane.Api",
+        "src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj",
         "--configuration",
         "Debug"
       ],
