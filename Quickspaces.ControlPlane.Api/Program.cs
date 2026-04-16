@@ -23,6 +23,7 @@ using Quickspaces.ControlPlane.Infrastructure.Services.Event;
 using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
+using Microsoft.AspNetCore.HttpOverrides;
 
 // Configure Serilog logging
 Log.Logger = new LoggerConfiguration()
@@ -43,7 +44,12 @@ try
         if (urls.Contains("https://", StringComparison.OrdinalIgnoreCase))
         {
             Log.Warning("Development HTTPS profile detected. Falling back to HTTP only because a local ASP.NET Core developer certificate is not available.");
-            builder.WebHost.UseUrls("http://localhost:8080");
+            builder.WebHost.UseUrls("http://0.0.0.0:8080");
+        }
+        else if (string.IsNullOrWhiteSpace(urls))
+        {
+            Log.Information("No ASPNETCORE_URLS configured. Listening on all interfaces for forwarded development ports.");
+            builder.WebHost.UseUrls("http://0.0.0.0:8080");
         }
     }
 
@@ -51,6 +57,8 @@ try
     builder.Host.UseSerilog();
 
     // Add services
+    builder.Services.AddDataProtection();
+    builder.Services.AddMemoryCache();
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddControllers();
 
@@ -120,10 +128,8 @@ try
         options.IdleTimeout = TimeSpan.FromMinutes(30);
         options.Cookie.HttpOnly = true;
         options.Cookie.IsEssential = true;
-        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
-            ? CookieSecurePolicy.None
-            : CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SameSite = SameSiteMode.None;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     });
 
     // Add CORS
@@ -169,6 +175,13 @@ try
     builder.Services.AddScoped<IRunnerService, RunnerService>();
     builder.Services.AddScoped<IEventService, EventService>();
 
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+
     var app = builder.Build();
 
     // Apply migrations if needed
@@ -179,9 +192,10 @@ try
     }
 
     // Configure the HTTP request pipeline
-    app.UseSession();
-    app.UseCors("DefaultCors");
+    app.UseForwardedHeaders();
     app.UseRouting();
+    app.UseCors("DefaultCors");
+    app.UseSession();
     app.UseAuthentication();
     app.UseAuthorization();
 
@@ -189,7 +203,7 @@ try
     {
         var gitHubClientId = app.Configuration["Authentication:GitHub:ClientId"] ?? "empty";
         var gitHubClientSecret = app.Configuration["Authentication:GitHub:ClientSecret"] ?? "";
-        var oauthRedirectUrl = app.Configuration["OAuth:RedirectUrl"] ?? "http://localhost:8080/api/v1/auth/github/callback";
+        var oauthRedirectUrl = app.Configuration["OAuth:RedirectUrl"] ?? "/api/v1/auth/github/callback";
 
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
@@ -198,13 +212,12 @@ try
             options.WithOpenApiRoutePattern("/openapi/{documentName}.json");
             options.AddDocument("v1");
             options
-                .AddPreferredSecuritySchemes("OAuth2", "Bearer")
+                .AddPreferredSecuritySchemes("OAuth2")
                 .AddAuthorizationCodeFlow("OAuth2", flow =>
                 {
                     flow.ClientId = gitHubClientId;
                     flow.ClientSecret = gitHubClientSecret;
                     flow.RedirectUri = oauthRedirectUrl;
-                    flow.Pkce = Pkce.Sha256;
                 })
                 .AddDefaultScopes("OAuth2", ["user", "repo"])
                 .EnablePersistentAuthentication();

@@ -74,11 +74,11 @@ public class AuthService : IAuthService
     /// <summary>
     /// Get OAuth authorization URL for a provider
     /// </summary>
-    public string GetProviderAuthUrl(string provider, string state)
+    public string GetProviderAuthUrl(string provider, string state, string? redirectUri = null, string? codeChallenge = null, string? codeChallengeMethod = null)
     {
         return provider.ToLowerInvariant() switch
         {
-            "github" => BuildGitHubAuthUrl(state),
+            "github" => BuildGitHubAuthUrl(state, redirectUri, codeChallenge, codeChallengeMethod),
             "github-app" => BuildGitHubAppInstallUrl(),
             _ => throw new ArgumentException($"Unknown provider: {provider}", nameof(provider))
         };
@@ -87,13 +87,13 @@ public class AuthService : IAuthService
     /// <summary>
     /// Exchange OAuth code for user identity and session token
     /// </summary>
-    public async Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, CancellationToken cancellationToken = default)
+    public async Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, string? redirectUri = null, string? codeVerifier = null, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Exchanging code for provider: {Provider}", provider);
 
         return provider.ToLowerInvariant() switch
         {
-            "github" => await ExchangeGitHubCodeAsync(code, cancellationToken),
+            "github" => await ExchangeGitHubCodeAsync(code, redirectUri, codeVerifier, cancellationToken),
             _ => throw new ArgumentException($"Unsupported provider: {provider}", nameof(provider))
         };
     }
@@ -181,26 +181,39 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("JWT signing key is not configured.");
         }
 
+        if (string.IsNullOrWhiteSpace(_jwtSettings.Issuer))
+        {
+            throw new InvalidOperationException("JWT issuer is not configured.");
+        }
+
+        if (string.IsNullOrWhiteSpace(_jwtSettings.Audience))
+        {
+            throw new InvalidOperationException("JWT audience is not configured.");
+        }
+
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SigningKey));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
 
         var jwt = new JwtSecurityToken(
+            issuer: _jwtSettings.Issuer,
+            audience: _jwtSettings.Audience,
             claims: claims,
             notBefore: DateTime.UtcNow,
             expires: expiresAt,
             signingCredentials: credentials);
 
+        _logger.LogInformation("JWT created for user: {UserId}, username: {Username}, expires: {ExpiresAt}", userId, username, expiresAt);
         return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
-    private async Task<OAuthCallbackResponse> ExchangeGitHubCodeAsync(string code, CancellationToken cancellationToken)
+    private async Task<OAuthCallbackResponse> ExchangeGitHubCodeAsync(string code, string? redirectUri, string? codeVerifier, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
             throw new ArgumentException("Authorization code is required", nameof(code));
         }
 
-        var tokenResponse = await GetGitHubAccessTokenAsync(code, cancellationToken);
+        var tokenResponse = await GetGitHubAccessTokenAsync(code, redirectUri, codeVerifier, cancellationToken);
         if (string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
         {
             throw new InvalidOperationException("GitHub did not return an access token.");
@@ -247,7 +260,7 @@ public class AuthService : IAuthService
         };
     }
 
-    private string BuildGitHubAuthUrl(string state)
+    private string BuildGitHubAuthUrl(string state, string? redirectUri, string? codeChallenge = null, string? codeChallengeMethod = null)
     {
         var clientId = _githubSettings.ClientId;
         if (string.IsNullOrWhiteSpace(clientId))
@@ -255,8 +268,19 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("GitHub Client ID is not configured.");
         }
 
-        var redirectUri = "http://localhost:5000/api/v1/auth/github/callback";
-        return $"https://github.com/login/oauth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}&scope=user:email,read:user";
+        redirectUri = !string.IsNullOrWhiteSpace(redirectUri)
+            ? redirectUri.Trim()
+            : "http://localhost:5000/api/v1/auth/github/callback";
+
+        var query = new List<string>
+        {
+            $"client_id={Uri.EscapeDataString(clientId)}",
+            $"redirect_uri={Uri.EscapeDataString(redirectUri)}",
+            $"state={Uri.EscapeDataString(state)}",
+            $"scope={Uri.EscapeDataString("user:email read:user")}"
+        };
+
+        return $"https://github.com/login/oauth/authorize?{string.Join('&', query)}";
     }
 
     private string BuildGitHubAppInstallUrl()
@@ -292,36 +316,63 @@ public class AuthService : IAuthService
         return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
-    private async Task<GitHubAccessTokenResponse> GetGitHubAccessTokenAsync(string code, CancellationToken cancellationToken)
+    private async Task<GitHubAccessTokenResponse> GetGitHubAccessTokenAsync(string code, string? redirectUri, string? codeVerifier = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_githubSettings.ClientId) || string.IsNullOrWhiteSpace(_githubSettings.ClientSecret))
         {
             throw new InvalidOperationException("GitHub ClientId and ClientSecret are required.");
         }
 
+        redirectUri = !string.IsNullOrWhiteSpace(redirectUri)
+            ? redirectUri.Trim()
+            : "http://localhost:5000/api/v1/auth/github/callback";
+
+        _logger.LogInformation("GitHub token exchange - ClientId: {ClientId}, Code: {Code}, RedirectUri: {RedirectUri}",
+            _githubSettings.ClientId,
+            code?.Substring(0, Math.Min(10, code?.Length ?? 0)) + "...",
+            redirectUri);
+
+        var formData = new List<KeyValuePair<string, string>>
+        {
+            new KeyValuePair<string, string>("client_id", _githubSettings.ClientId),
+            new KeyValuePair<string, string>("client_secret", _githubSettings.ClientSecret),
+            new KeyValuePair<string, string>("code", code),
+            new KeyValuePair<string, string>("redirect_uri", redirectUri)
+        };
+
         var client = _httpClientFactory.CreateClient("GitHub");
         var request = new HttpRequestMessage(HttpMethod.Post, "https://github.com/login/oauth/access_token")
         {
-            Content = new FormUrlEncodedContent(new[]
-            {
-                new KeyValuePair<string, string>("client_id", _githubSettings.ClientId),
-                new KeyValuePair<string, string>("client_secret", _githubSettings.ClientSecret),
-                new KeyValuePair<string, string>("code", code),
-                new KeyValuePair<string, string>("redirect_uri", "http://localhost:5000/api/v1/auth/github/callback")
-            })
+            Content = new FormUrlEncodedContent(formData)
         };
         request.Headers.Accept.Clear();
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         var response = await client.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
 
-        var tokenResponse = await response.Content.ReadFromJsonAsync<GitHubAccessTokenResponse>(new JsonSerializerOptions
+        // Log raw response content for debugging
+        var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
+        _logger.LogInformation("GitHub raw response - Status: {StatusCode}, Content: {Content}", response.StatusCode, responseContent);
+
+        if (!response.IsSuccessStatusCode)
         {
-            PropertyNameCaseInsensitive = true
-        }, cancellationToken);
+            _logger.LogError("GitHub token exchange failed - Status: {StatusCode}, Content: {Content}", response.StatusCode, responseContent);
+            response.EnsureSuccessStatusCode();
+        }
 
-        return tokenResponse ?? throw new InvalidOperationException("Unable to parse GitHub access token response.");
+        var tokenResponse = await JsonSerializer.DeserializeAsync<GitHubAccessTokenResponse>(
+            new System.IO.MemoryStream(Encoding.UTF8.GetBytes(responseContent)),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
+            cancellationToken);
+
+        if (tokenResponse?.AccessToken == null)
+        {
+            _logger.LogError("GitHub token response has no access_token - Full response: {Response}", responseContent);
+            throw new InvalidOperationException("GitHub did not return an access token.");
+        }
+
+        _logger.LogInformation("GitHub token exchange successful");
+        return tokenResponse;
     }
 
     private async Task<GitHubUserResponse> GetGitHubUserAsync(string token, CancellationToken cancellationToken)

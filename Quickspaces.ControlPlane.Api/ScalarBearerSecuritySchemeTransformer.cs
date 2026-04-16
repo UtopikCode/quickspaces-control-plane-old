@@ -22,8 +22,10 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
 
         // Get OAuth URLs from configuration
-        var gitHubAuthUrl = _configuration["Authentication:GitHub:AuthorizationUrl"] ?? "https://github.com/login/oauth/authorize";
-        var gitHubTokenUrl = _configuration["Authentication:GitHub:TokenUrl"] ?? "https://github.com/login/oauth/access_token";
+        // AuthorizationUrl points to our backend which handles redirect_uri calculation
+        // TokenUrl points to our backend for secure client-secret exchange
+        var gitHubAuthUrl = _configuration["Authentication:GitHub:AuthorizationUrl"] ?? "/api/v1/auth/github/login";
+        var gitHubTokenUrl = _configuration["Authentication:GitHub:TokenUrl"] ?? "/api/v1/auth/github/token";
 
         // Bearer scheme for manual JWT token input
         var bearerScheme = new OpenApiSecurityScheme
@@ -44,8 +46,8 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             {
                 AuthorizationCode = new OpenApiOAuthFlow
                 {
-                    AuthorizationUrl = new Uri(gitHubAuthUrl),
-                    TokenUrl = new Uri(gitHubTokenUrl),
+                    AuthorizationUrl = new Uri(gitHubAuthUrl, UriKind.RelativeOrAbsolute),
+                    TokenUrl = new Uri(gitHubTokenUrl, UriKind.RelativeOrAbsolute),
                     Scopes = new Dictionary<string, string>
                     {
                         { "user", "User profile information" },
@@ -57,13 +59,8 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         };
         document.Components.SecuritySchemes["OAuth2"] = oauth2Scheme;
 
-        // Apply both schemes to all operations
-        var bearerReference = new OpenApiSecuritySchemeReference("Bearer", document, null);
-        var bearerRequirement = new OpenApiSecurityRequirement
-        {
-            [bearerReference] = new List<string>()
-        };
-
+        // Apply OAuth2 scheme to all operations
+        // The OAuth2 token endpoint returns a JWT that should be used as Bearer token
         var oauth2Reference = new OpenApiSecuritySchemeReference("OAuth2", document, null);
         var oauth2Requirement = new OpenApiSecurityRequirement
         {
@@ -72,7 +69,6 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
 
         document.Security ??= new List<OpenApiSecurityRequirement>();
         document.Security.Add(oauth2Requirement);
-        document.Security.Add(bearerRequirement);
 
         if (document.Paths is not null)
         {
@@ -84,7 +80,6 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
                     {
                         operation.Security ??= new List<OpenApiSecurityRequirement>();
                         operation.Security.Add(oauth2Requirement);
-                        operation.Security.Add(bearerRequirement);
                     }
                 }
             }

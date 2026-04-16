@@ -15,12 +15,17 @@ public interface IAuthService
     /// <summary>
     /// Get OAuth URL for a provider
     /// </summary>
-    string GetProviderAuthUrl(string provider, string state);
+    string GetProviderAuthUrl(
+        string provider,
+        string state,
+        string? redirectUri = null,
+        string? codeChallenge = null,
+        string? codeChallengeMethod = null);
 
     /// <summary>
     /// Exchange OAuth code for user identity and session token
     /// </summary>
-    Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, CancellationToken cancellationToken = default);
+    Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, string? redirectUri = null, string? codeVerifier = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Exchange GitHub App installation ID for user identity and session token
