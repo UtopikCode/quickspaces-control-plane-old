@@ -15,10 +15,6 @@ public enum WorkspaceDesiredState
     /// </summary>
     Running = 1,
 
-    /// <summary>
-    /// Workspace should be paused
-    /// </summary>
-    Paused = 2,
 
     /// <summary>
     /// Workspace should be deleted
@@ -47,11 +43,6 @@ public enum WorkspaceActualState
     Running = 2,
 
     /// <summary>
-    /// Workspace is paused
-    /// </summary>
-    Paused = 3,
-
-    /// <summary>
     /// Workspace is stopping
     /// </summary>
     Stopping = 4,
@@ -64,12 +55,7 @@ public enum WorkspaceActualState
     /// <summary>
     /// Workspace is in an error state
     /// </summary>
-    Error = 6,
-
-    /// <summary>
-    /// Workspace is pausing
-    /// </summary>
-    Pausing = 7
+    Error = 6
 }
 
 /// <summary>

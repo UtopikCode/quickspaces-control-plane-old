@@ -177,6 +177,7 @@ try
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
     builder.Services.AddScoped<IWorkspaceLifecycleService, WorkspaceLifecycleService>();
+    builder.Services.AddScoped<IWorkspaceExecutionAdapter, QuickSpacesExecutionAdapter>();
     builder.Services.AddScoped<IRunnerService, RunnerService>();
     builder.Services.AddScoped<IEventService, EventService>();
 

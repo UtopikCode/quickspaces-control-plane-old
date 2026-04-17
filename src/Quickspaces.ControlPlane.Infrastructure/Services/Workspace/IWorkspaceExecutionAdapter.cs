@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Quickspaces.ControlPlane.Infrastructure.Models;
+using WorkspaceModel = Quickspaces.ControlPlane.Infrastructure.Models.Workspace;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 
@@ -7,11 +9,11 @@ namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 /// </summary>
 public interface IWorkspaceExecutionAdapter
 {
-    Task<WorkspaceExecutionResult> StartAsync(Workspace workspace, CancellationToken cancellationToken = default);
+    Task<WorkspaceExecutionResult> StartAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default);
 
-    Task<WorkspaceExecutionResult> StopAsync(Workspace workspace, CancellationToken cancellationToken = default);
+    Task<WorkspaceExecutionResult> StopAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default);
 
-    Task<WorkspaceExecutionResult> StatusAsync(Workspace workspace, CancellationToken cancellationToken = default);
+    Task<WorkspaceExecutionResult> StatusAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -20,7 +22,7 @@ public interface IWorkspaceExecutionAdapter
 public sealed class WorkspaceExecutionResult
 {
     /// <summary>
-    /// Status returned by the adapter: running, stopped, paused, transitioning, or error.
+    /// Status returned by the adapter: running, stopped, transitioning, or error.
     /// </summary>
     public required string Status { get; set; }
 

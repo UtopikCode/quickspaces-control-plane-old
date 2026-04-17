@@ -5,11 +5,12 @@ using Quickspaces.ControlPlane.Core.Services.Identity;
 using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Data;
 using Quickspaces.ControlPlane.Infrastructure.Models;
+using WorkspaceModel = Quickspaces.ControlPlane.Infrastructure.Models.Workspace;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 
 /// <summary>
-/// Workspace lifecycle service that executes explicit start/stop/pause/reconcile operations.
+/// Workspace lifecycle service that executes explicit start/stop/reconcile operations.
 /// </summary>
 public class WorkspaceLifecycleService : IWorkspaceLifecycleService
 {
@@ -90,34 +91,6 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
     }
 
     /// <summary>
-    /// Pause workspace execution via the adapter.
-    /// </summary>
-    public async Task<WorkspaceDto> PauseWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
-    {
-        var workspace = await LoadWorkspaceAsync(workspaceId, cancellationToken);
-        ValidateLifecycleOperation(workspace, "pause");
-
-        workspace.DesiredState = WorkspaceDesiredState.Paused;
-        workspace.ActualState = WorkspaceActualState.Pausing;
-        workspace.LastStateChangeAt = DateTime.UtcNow;
-        workspace.LastErrorMessage = null;
-        workspace.LastErrorAt = null;
-        workspace.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        try
-        {
-            var result = await ExecutionAdapter.StopAsync(workspace, cancellationToken);
-            return await FinalizeLifecycleAsync(workspace, result, WorkspaceActualState.Pausing, WorkspaceActualState.Paused, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            await PersistLifecycleErrorAsync(workspace, ex, cancellationToken);
-            throw;
-        }
-    }
-
-    /// <summary>
     /// Reconcile workspace runtime status with the adapter.
     /// </summary>
     public async Task<WorkspaceDto> ReconcileWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
@@ -153,7 +126,7 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
     }
 
     private async Task<WorkspaceDto> FinalizeLifecycleAsync(
-        Workspace workspace,
+        WorkspaceModel workspace,
         WorkspaceExecutionResult result,
         WorkspaceActualState inProgressState,
         WorkspaceActualState successState,
@@ -188,7 +161,6 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         {
             "running" => WorkspaceActualState.Running,
             "stopped" => successState,
-            "paused" => WorkspaceActualState.Paused,
             "transitioning" => inProgressState,
             _ => WorkspaceActualState.Error
         };
@@ -200,19 +172,17 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         {
             "running" => WorkspaceActualState.Running,
             "stopped" => WorkspaceActualState.Stopped,
-            "paused" => WorkspaceActualState.Paused,
             "transitioning" => desiredState switch
             {
                 WorkspaceDesiredState.Running => WorkspaceActualState.Starting,
                 WorkspaceDesiredState.Stopped => WorkspaceActualState.Stopping,
-                WorkspaceDesiredState.Paused => WorkspaceActualState.Pausing,
                 _ => WorkspaceActualState.Unknown
             },
             _ => WorkspaceActualState.Error
         };
     }
 
-    private async Task PersistLifecycleErrorAsync(Workspace workspace, Exception exception, CancellationToken cancellationToken)
+    private async Task PersistLifecycleErrorAsync(WorkspaceModel workspace, Exception exception, CancellationToken cancellationToken)
     {
         _logger.LogError(exception, "Lifecycle operation failed for workspace {WorkspaceId}", workspace.Id);
 
@@ -224,7 +194,7 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private void ValidateLifecycleOperation(Workspace workspace, string operation)
+    private void ValidateLifecycleOperation(WorkspaceModel workspace, string operation)
     {
         if (workspace.DesiredState == WorkspaceDesiredState.Deleted)
         {
@@ -232,7 +202,7 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         }
     }
 
-    private async Task<Workspace> LoadWorkspaceAsync(string workspaceId, CancellationToken cancellationToken)
+    private async Task<WorkspaceModel> LoadWorkspaceAsync(string workspaceId, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(workspaceId, out var guid))
         {
@@ -249,7 +219,7 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         return workspace;
     }
 
-    private static WorkspaceDto MapToDto(Workspace workspace)
+    private static WorkspaceDto MapToDto(WorkspaceModel workspace)
     {
         return new WorkspaceDto
         {

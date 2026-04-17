@@ -216,45 +216,6 @@ public class WorkspacesController : ControllerBase
     }
 
     /// <summary>
-    /// Pause a workspace execution lifecycle.
-    /// </summary>
-    [HttpPost("{id}/pause")]
-    [ProducesResponseType(typeof(WorkspaceDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> PauseWorkspace(string id, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var workspace = await _workspaceLifecycleService.PauseWorkspaceAsync(id, cancellationToken);
-            _logger.LogInformation("Paused workspace: {WorkspaceId}", id);
-            return Ok(workspace);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
-            return NotFound(
-                new ErrorResponse
-                {
-                    Error = "not_found",
-                    Code = StatusCodes.Status404NotFound,
-                    Message = ex.Message
-                });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to pause workspace: {WorkspaceId}", id);
-            return StatusCode(
-                StatusCodes.Status500InternalServerError,
-                new ErrorResponse
-                {
-                    Error = "internal_error",
-                    Code = StatusCodes.Status500InternalServerError,
-                    Message = ex.Message
-                });
-        }
-    }
-
-    /// <summary>
     /// Reconcile workspace runtime status with the adapter.
     /// </summary>
     [HttpPost("{id}/reconcile")]

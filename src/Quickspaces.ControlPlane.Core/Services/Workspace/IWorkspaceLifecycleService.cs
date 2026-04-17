@@ -11,7 +11,5 @@ public interface IWorkspaceLifecycleService
 
     Task<WorkspaceDto> StopWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default);
 
-    Task<WorkspaceDto> PauseWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default);
-
     Task<WorkspaceDto> ReconcileWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default);
 }

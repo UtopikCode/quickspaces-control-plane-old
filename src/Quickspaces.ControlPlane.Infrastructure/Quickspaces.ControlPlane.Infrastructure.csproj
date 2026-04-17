@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Quickspaces.ControlPlane.Core/Quickspaces.ControlPlane.Core.csproj" />
+    <ProjectReference Include="../../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj" Condition="Exists('../../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj')" />
+    <PackageReference Include="QuickSpaces.Execution.Aws" Version="1.0.0" Condition="!Exists('../../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj')" />
   </ItemGroup>
 
 </Project>
