@@ -37,12 +37,6 @@ public class WorkspaceService : IWorkspaceService
     {
         _logger.LogInformation("Creating workspace for {RepoOwner}/{RepoName}", request.RepoOwner, request.RepoName);
 
-        var desiredState = request.DesiredState?.ToLower() switch
-        {
-            "stopped" => Models.WorkspaceDesiredState.Stopped,
-            _ => Models.WorkspaceDesiredState.Running
-        };
-
         var workspace = new Models.Workspace
         {
             OwnerId = _userContext.UserId,
@@ -51,7 +45,7 @@ public class WorkspaceService : IWorkspaceService
             RepositoryProvider = request.RepoProvider,
             RepositoryUrl = $"https://{request.RepoProvider}.com/{request.RepoOwner}/{request.RepoName}",
             Ref = request.Ref,
-            DesiredState = desiredState,
+            DesiredState = Models.WorkspaceDesiredState.Stopped,
             ActualState = Models.WorkspaceActualState.Unknown,
             Labels = request.Labels,
             TtlPolicy = request.TtlPolicy,
@@ -127,18 +121,8 @@ public class WorkspaceService : IWorkspaceService
         workspace.RepositoryProvider = request.RepoProvider;
         workspace.Ref = request.Ref;
 
-        if (request.DesiredState != null)
-        {
-            workspace.DesiredState = request.DesiredState.ToLower() switch
-            {
-                "paused" => Models.WorkspaceDesiredState.Paused,
-                "stopped" => Models.WorkspaceDesiredState.Stopped,
-                "deleted" => Models.WorkspaceDesiredState.Deleted,
-                _ => Models.WorkspaceDesiredState.Running
-            };
-            workspace.LastStateChangeAt = DateTime.UtcNow;
-        }
-
+        // Lifecycle state changes must happen through explicit lifecycle commands.
+        // PATCH /workspaces/{id} may update metadata only, not trigger execution.
         workspace.Labels = request.Labels ?? workspace.Labels;
         workspace.TtlPolicy = request.TtlPolicy ?? workspace.TtlPolicy;
         workspace.UpdatedAt = DateTime.UtcNow;
@@ -197,7 +181,12 @@ public class WorkspaceService : IWorkspaceService
             RunnerId = workspace.RunnerId,
             Labels = workspace.Labels,
             TtlPolicy = workspace.TtlPolicy,
-            Error = null,
+            Error = workspace.LastErrorMessage is null ? null : new WorkspaceError
+            {
+                Code = "adapter_error",
+                Message = workspace.LastErrorMessage,
+                Timestamp = workspace.LastErrorAt ?? workspace.UpdatedAt
+            },
             Timestamps = new WorkspaceTimestamps
             {
                 CreatedAt = workspace.CreatedAt,

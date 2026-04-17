@@ -26,7 +26,8 @@ public class WorkspaceCreateRequest
     public required string Ref { get; set; }
 
     /// <summary>
-    /// Desired state for initial workspace creation (running or stopped)
+    /// Desired state for initial workspace creation. Ignored by the control plane.
+    /// Workspaces are created with a stopped intent and require an explicit lifecycle command to execute.
     /// </summary>
     public string? DesiredState { get; set; }
 

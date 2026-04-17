@@ -64,7 +64,12 @@ public enum WorkspaceActualState
     /// <summary>
     /// Workspace is in an error state
     /// </summary>
-    Error = 6
+    Error = 6,
+
+    /// <summary>
+    /// Workspace is pausing
+    /// </summary>
+    Pausing = 7
 }
 
 /// <summary>
@@ -126,6 +131,16 @@ public class Workspace
     /// When the last lifecycle state change occurred
     /// </summary>
     public DateTime? LastStateChangeAt { get; set; }
+
+    /// <summary>
+    /// Last error message returned from an execution adapter
+    /// </summary>
+    public string? LastErrorMessage { get; set; }
+
+    /// <summary>
+    /// When the last adapter error was recorded
+    /// </summary>
+    public DateTime? LastErrorAt { get; set; }
 
     /// <summary>
     /// When the workspace was created

@@ -176,6 +176,7 @@ try
     builder.Services.AddScoped<IHealthService, HealthService>();
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
+    builder.Services.AddScoped<IWorkspaceLifecycleService, WorkspaceLifecycleService>();
     builder.Services.AddScoped<IRunnerService, RunnerService>();
     builder.Services.AddScoped<IEventService, EventService>();
 
