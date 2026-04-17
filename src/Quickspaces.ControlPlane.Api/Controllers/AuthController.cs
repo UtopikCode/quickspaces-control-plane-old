@@ -505,6 +505,11 @@ public class AuthController : ControllerBase
                 return false;
             }
 
+            if (string.Equals(uri.Scheme, "vscode", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Equals(uri.Host, "utopikcode.quickspaces", StringComparison.OrdinalIgnoreCase);
+            }
+
             // Only allow HTTPS in production, HTTP allowed in development
             if (!Request.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
                 !Request.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase))
