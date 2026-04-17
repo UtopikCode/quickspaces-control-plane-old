@@ -6,13 +6,41 @@ namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 
 /// <summary>
 /// Adapter contract for workspace runtime execution.
+/// 
+/// This adapter is a PASSIVE execution bridge. It does not decide when to execute.
+/// All invocations must originate from explicit lifecycle commands (Start, Stop, Reconcile).
 /// </summary>
 public interface IWorkspaceExecutionAdapter
 {
+    /// <summary>
+    /// Execute a workspace start operation.
+    /// Called only from IWorkspaceLifecycleService.StartWorkspaceAsync().
+    /// </summary>
     Task<WorkspaceExecutionResult> StartAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Execute a workspace stop operation.
+    /// Called only from IWorkspaceLifecycleService.StopWorkspaceAsync().
+    /// </summary>
     Task<WorkspaceExecutionResult> StopAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Query current workspace execution status (diagnostic inspection only).
+    /// 
+    /// IMPORTANT: This method must never be called to drive automatic reconciliation, retry logic, or state inference.
+    /// The ONLY exception is IWorkspaceLifecycleService.ReconcileWorkspaceAsync(), which is explicitly endpoint-driven.
+    /// 
+    /// Called from:
+    /// - IWorkspaceLifecycleService.ReconcileWorkspaceAsync() [ONLY permitted use case for state-driven decisions]
+    /// - Diagnostic/monitoring endpoints
+    /// - User-initiated status queries
+    /// 
+    /// NOT called from:
+    /// - Background services or hosted services
+    /// - Event handlers or timers
+    /// - Implicit reconciliation or auto-healing loops
+    /// - Conditional logic comparing desired_state vs actual_state without explicit user action
+    /// </summary>
     Task<WorkspaceExecutionResult> StatusAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default);
 }
 

@@ -10,43 +10,98 @@ using ExecutionContextContract = QuickSpaces.Execution.Contracts.ExecutionContex
 namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 
 /// <summary>
-/// Adapter bridge from the control plane workspace model to the QuickSpaces execution SDK.
+/// Passive execution bridge from the control plane workspace model into the QuickSpaces execution SDK.
 /// </summary>
+/// <remarks>
+/// ARCHITECTURE:
+/// This adapter is invoked ONLY by explicit lifecycle commands through IWorkspaceLifecycleService:
+/// - StartAsync() ← called from StartWorkspaceAsync()
+/// - StopAsync() ← called from StopWorkspaceAsync()
+/// - StatusAsync() ← called from ReconcileWorkspaceAsync() ONLY (endpoint-driven)
+/// 
+/// CONSTRAINTS (MANDATORY):
+/// - MUST NOT decide when to start/stop or retry
+/// - MUST NOT compare desired_state vs actual_state to drive behavior
+/// - MUST NOT persist data to control plane database
+/// - MUST NOT be called from background services, event handlers, or timers
+/// - MUST NOT evolve into a reconciler/controller pattern
+/// - StatusAsync MUST NEVER drive state changes except through explicit ReconcileWorkspaceAsync
+/// 
+/// If any of these constraints are violated, the system converts from edge-triggered to implicit
+/// reconciliation, breaking the control plane architecture.
+/// </remarks>
 public class QuickSpacesExecutionAdapter : IWorkspaceExecutionAdapter
 {
-    private readonly AwsExecutionAdapter _innerAdapter;
+    private readonly IExecutionAdapter _innerAdapter;
+    private readonly string _provider;
 
     public QuickSpacesExecutionAdapter(IConfiguration configuration)
     {
-        var region = configuration["Execution:Aws:Region"] ?? "us-east-1";
-        _innerAdapter = new AwsExecutionAdapter(region);
+        _provider = configuration["Execution:AdapterType"]?.Trim().ToLowerInvariant() ?? "aws";
+        _innerAdapter = _provider switch
+        {
+            "aws" => new AwsExecutionAdapter(configuration["Execution:Aws:Region"] ?? "us-east-1"),
+            _ => throw new NotSupportedException($"Unsupported execution adapter: {_provider}")
+        };
     }
 
-    public async Task<WorkspaceExecutionResult> StartAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
+    public Task<WorkspaceExecutionResult> StartAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
+        => StartAsync(workspace, null, cancellationToken);
+
+    public async Task<WorkspaceExecutionResult> StartAsync(ControlPlaneWorkspace workspace, string? correlationId, CancellationToken cancellationToken = default)
     {
-        var observedState = await _innerAdapter.StartAsync(CreateExecutionContext(workspace), ToExecutionWorkspace(workspace));
+        var observedState = await _innerAdapter.StartAsync(CreateExecutionContext(workspace, correlationId), ToExecutionWorkspace(workspace));
         return MapResult(observedState);
     }
 
-    public async Task<WorkspaceExecutionResult> StopAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
+    public Task<WorkspaceExecutionResult> StopAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
+        => StopAsync(workspace, null, cancellationToken);
+
+    public async Task<WorkspaceExecutionResult> StopAsync(ControlPlaneWorkspace workspace, string? correlationId, CancellationToken cancellationToken = default)
     {
-        var observedState = await _innerAdapter.StopAsync(CreateExecutionContext(workspace), ToExecutionWorkspace(workspace));
+        var observedState = await _innerAdapter.StopAsync(CreateExecutionContext(workspace, correlationId), ToExecutionWorkspace(workspace));
         return MapResult(observedState);
     }
 
-    public async Task<WorkspaceExecutionResult> StatusAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Query current workspace execution status (diagnostic inspection only).
+    /// 
+    /// PERMITTED CALLERS:
+    /// - IWorkspaceLifecycleService.ReconcileWorkspaceAsync() [endpoint-driven reconciliation]
+    /// - User-initiated status queries via API
+    /// - Monitoring/diagnostic endpoints
+    /// 
+    /// FORBIDDEN CALLERS:
+    /// - Background services or hosted services
+    /// - Event handlers, timers, scheduled jobs
+    /// - Automatic reconciliation loops
+    /// - Any implicit state-inference or auto-healing logic
+    /// 
+    /// This method must NEVER drive lifecycle decisions except through explicit ReconcileWorkspaceAsync.
+    /// </summary>
+    public Task<WorkspaceExecutionResult> StatusAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
+        => StatusAsync(workspace, null, cancellationToken);
+
+    /// <summary>
+    /// Query current workspace execution status with correlation ID.
+    /// Caller may provide a correlation id for traceability.
+    /// See StatusAsync(ControlPlaneWorkspace) for usage constraints.
+    /// </summary>
+    public async Task<WorkspaceExecutionResult> StatusAsync(ControlPlaneWorkspace workspace, string? correlationId, CancellationToken cancellationToken = default)
     {
-        var observedState = await _innerAdapter.StatusAsync(CreateExecutionContext(workspace), ToExecutionWorkspace(workspace));
+        var observedState = await _innerAdapter.StatusAsync(CreateExecutionContext(workspace, correlationId), ToExecutionWorkspace(workspace));
         return MapResult(observedState);
     }
 
-    private static ExecutionContextContract CreateExecutionContext(ControlPlaneWorkspace workspace)
+    private ExecutionContextContract CreateExecutionContext(ControlPlaneWorkspace workspace, string? correlationId)
     {
         return new ExecutionContextContract
         {
-            CorrelationId = Guid.NewGuid().ToString(),
+            CorrelationId = !string.IsNullOrWhiteSpace(correlationId)
+                ? correlationId!
+                : Guid.NewGuid().ToString(),
             WorkspaceId = workspace.Id.ToString(),
-            Provider = "aws",
+            Provider = _provider,
             RequestedAt = DateTime.UtcNow,
             TenantId = workspace.OwnerId.ToString()
         };

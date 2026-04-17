@@ -92,6 +92,17 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
 
     /// <summary>
     /// Reconcile workspace runtime status with the adapter.
+    /// 
+    /// This is the ONLY operation allowed to call StatusAsync for state-driving decisions.
+    /// It must be invoked ONLY via explicit API endpoint: POST /api/v1/workspaces/{id}/reconcile
+    /// 
+    /// ARCHITECTURAL CONSTRAINT:
+    /// This method is permitted to use StatusAsync to update ActualState because it is always
+    /// explicitly triggered by the user/API layer, never automatically. This is enforced by
+    /// the WorkspacesController routing layer.
+    /// 
+    /// If this method is ever called from background services, event handlers, timers, or
+    /// any automatic process, it violates the edge-triggered lifecycle model.
     /// </summary>
     public async Task<WorkspaceDto> ReconcileWorkspaceAsync(string workspaceId, CancellationToken cancellationToken = default)
     {
@@ -99,6 +110,7 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
 
         try
         {
+            // StatusAsync is diagnostic, but permitted here because this method is endpoint-only.
             var result = await ExecutionAdapter.StatusAsync(workspace, cancellationToken);
             workspace.ActualState = MapReconcileObservedStatus(result.Status, workspace.DesiredState);
 
