@@ -165,17 +165,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<int>("ActualState")
                         .HasColumnType("integer");
 
-                    b.Property<string>("RepositoryProvider")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
-
-                    b.Property<string>("RunnerId")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("LastStateChangeAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -187,6 +176,16 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
 
                     b.Property<string>("Labels")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastErrorAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("LastStateChangeAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
@@ -206,8 +205,17 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<string>("RepositoryProvider")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<string>("RepositoryUrl")
                         .HasColumnType("text");
+
+                    b.Property<string>("RunnerId")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
 
                     b.Property<string>("TtlPolicy")
                         .HasColumnType("text");

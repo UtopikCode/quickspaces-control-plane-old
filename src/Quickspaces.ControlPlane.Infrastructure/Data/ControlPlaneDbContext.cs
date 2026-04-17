@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Quickspaces.ControlPlane.Infrastructure.Models;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Data;
@@ -43,6 +44,30 @@ public class ControlPlaneDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+#pragma warning disable CS8602
+        static ValueComparer<Dictionary<string, string>?> CreateNullableStringDictionaryComparer()
+        {
+            return new ValueComparer<Dictionary<string, string>?>(
+                (a, b) => ReferenceEquals(a, b) || (a != null && b != null && a.Count == b.Count && !a.Except(b).Any()),
+                a => a == null ? 0 : a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value)),
+                a => a == null ? null : new Dictionary<string, string>(a));
+        }
+
+        static ValueComparer<Dictionary<string, string>> CreateStringDictionaryComparer() => new(
+            (a, b) => a.Count == b.Count && !a.Except(b).Any(),
+            a => a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value)),
+            a => new Dictionary<string, string>(a));
+
+        static ValueComparer<Dictionary<string, object>> CreateObjectDictionaryComparer() => new(
+            (a, b) => a.Count == b.Count && !a.Except(b).Any(),
+            a => a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value == null ? 0 : kv.Value.GetHashCode())),
+            a => a.ToDictionary(kv => kv.Key, kv => kv.Value));
+#pragma warning restore CS8602
+
+        var nullableStringDictionaryComparer = CreateNullableStringDictionaryComparer();
+        var stringDictionaryComparer = CreateStringDictionaryComparer();
+        var objectDictionaryComparer = CreateObjectDictionaryComparer();
+
         // Configure Users
         modelBuilder.Entity<User>(entity =>
         {
@@ -51,10 +76,11 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.GitHubUsername).IsRequired().HasMaxLength(255);
             entity.Property(e => e.GitHubUserId).IsRequired();
             entity.Property(e => e.GitHubToken).IsRequired();
-            entity.Property(e => e.Metadata)
+            var metadataProperty = entity.Property(e => e.Metadata)
                 .HasConversion(
                     v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                     v => string.IsNullOrEmpty(v) ? new Dictionary<string, string>() : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, string>());
+            metadataProperty.Metadata.SetValueComparer(nullableStringDictionaryComparer);
             entity.HasIndex(e => e.GitHubUserId).IsUnique();
             entity.HasIndex(e => e.GitHubUsername);
         });
@@ -75,10 +101,11 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.LastStateChangeAt);
             entity.Property(e => e.LastErrorMessage).HasMaxLength(2000);
             entity.Property(e => e.LastErrorAt);
-            entity.Property(e => e.Labels)
+            var labelsProperty = entity.Property(e => e.Labels)
                 .HasConversion(
                     v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                     v => string.IsNullOrEmpty(v) ? new Dictionary<string, string>() : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, string>());
+            labelsProperty.Metadata.SetValueComparer(nullableStringDictionaryComparer);
             entity.HasOne(e => e.Owner).WithMany().HasForeignKey(e => e.OwnerId);
             entity.HasIndex(e => new { e.RepositoryOwner, e.RepositoryName });
         });
@@ -90,9 +117,10 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
             entity.Property(e => e.RunnerName).IsRequired().HasMaxLength(255);
             entity.Property(e => e.Status).IsRequired();
-            entity.Property(e => e.Tags).HasConversion(
+            var tagsProperty = entity.Property(e => e.Tags).HasConversion(
                 v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                 v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new());
+            tagsProperty.Metadata.SetValueComparer(stringDictionaryComparer);
             entity.HasIndex(e => e.RunnerName).IsUnique();
         });
 
@@ -103,9 +131,10 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
             entity.Property(e => e.EventType).IsRequired();
             entity.Property(e => e.Timestamp).IsRequired();
-            entity.Property(e => e.Details).HasConversion(
+            var detailsProperty = entity.Property(e => e.Details).HasConversion(
                 v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
                 v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new());
+            detailsProperty.Metadata.SetValueComparer(objectDictionaryComparer);
             entity.HasIndex(e => e.Timestamp);
             entity.HasIndex(e => e.EventType);
         });
