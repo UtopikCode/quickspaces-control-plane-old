@@ -1,7 +1,9 @@
+using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 using Quickspaces.ControlPlane.Core.Services.Identity;
+using Quickspaces.ControlPlane.Core.Services.RepositoryProvider;
 using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Data;
 using Quickspaces.ControlPlane.Infrastructure.Models;
@@ -16,6 +18,7 @@ public class WorkspaceService : IWorkspaceService
     private readonly ControlPlaneDbContext _dbContext;
     private readonly ILogger<WorkspaceService> _logger;
     private readonly IUserContext _userContext;
+    private readonly IRepositoryProviderService _repositoryProviderService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="WorkspaceService" />
@@ -23,11 +26,13 @@ public class WorkspaceService : IWorkspaceService
     public WorkspaceService(
         ControlPlaneDbContext dbContext,
         ILogger<WorkspaceService> logger,
-        IUserContext userContext)
+        IUserContext userContext,
+        IRepositoryProviderService repositoryProviderService)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
+        _repositoryProviderService = repositoryProviderService ?? throw new ArgumentNullException(nameof(repositoryProviderService));
     }
 
     /// <summary>
@@ -37,13 +42,16 @@ public class WorkspaceService : IWorkspaceService
     {
         _logger.LogInformation("Creating workspace for {RepoOwner}/{RepoName}", request.RepoOwner, request.RepoName);
 
+        var provider = _repositoryProviderService.GetProvider(request.RepoProvider);
+        var repositoryUrl = BuildRepositoryUrl(provider.RepositoryUrlTemplate, request.RepoProvider, request.RepoOwner, request.RepoName);
+
         var workspace = new Models.Workspace
         {
             OwnerId = _userContext.UserId,
             RepositoryOwner = request.RepoOwner,
             RepositoryName = request.RepoName,
             RepositoryProvider = request.RepoProvider,
-            RepositoryUrl = $"https://{request.RepoProvider}.com/{request.RepoOwner}/{request.RepoName}",
+            RepositoryUrl = repositoryUrl,
             Ref = request.Ref,
             DesiredState = Models.WorkspaceDesiredState.Stopped,
             ActualState = Models.WorkspaceActualState.Unknown,
@@ -119,6 +127,8 @@ public class WorkspaceService : IWorkspaceService
         workspace.RepositoryOwner = request.RepoOwner;
         workspace.RepositoryName = request.RepoName;
         workspace.RepositoryProvider = request.RepoProvider;
+        var provider = _repositoryProviderService.GetProvider(request.RepoProvider);
+        workspace.RepositoryUrl = BuildRepositoryUrl(provider.RepositoryUrlTemplate, request.RepoProvider, request.RepoOwner, request.RepoName);
         workspace.Ref = request.Ref;
 
         // Lifecycle state changes must happen through explicit lifecycle commands.
@@ -194,5 +204,13 @@ public class WorkspaceService : IWorkspaceService
                 LastStateChangeAt = workspace.LastStateChangeAt
             }
         };
+    }
+
+    private static string BuildRepositoryUrl(string template, string provider, string owner, string repo)
+    {
+        return template
+            .Replace("{provider}", provider, StringComparison.OrdinalIgnoreCase)
+            .Replace("{owner}", owner, StringComparison.OrdinalIgnoreCase)
+            .Replace("{repo}", repo, StringComparison.OrdinalIgnoreCase);
     }
 }

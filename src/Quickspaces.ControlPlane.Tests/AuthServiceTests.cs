@@ -62,9 +62,9 @@ vBtxIEWrKweOPxMH10iTelZT
         var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
         var service = CreateAuthService(dbContext, httpClientFactory, githubAppSettings);
 
-        var providers = service.GetAvailableProviders();
+        var response = service.GetAvailableProviders();
 
-        providers.Providers.Should().Contain("github-app");
+        response.Providers.Should().Contain(p => p.Provider == "github-app");
     }
 
     [Fact]
@@ -145,6 +145,18 @@ vBtxIEWrKweOPxMH10iTelZT
         // Create a mock provider factory
         var providerFactoryMock = new Mock<IOAuthProviderFactory>();
         providerFactoryMock.Setup(f => f.GetAvailableProviders()).Returns(new[] { "github" });
+        providerFactoryMock.Setup(f => f.GetAvailableProvidersWithDetails()).Returns(new[]
+        {
+            new AuthProviderInfo
+            {
+                Provider = "github",
+                Name = "GitHub",
+                AuthorizationUrl = "https://github.com/login/oauth/authorize",
+                TokenUrl = "https://github.com/login/oauth/access_token",
+                UserUrl = "https://api.github.com/user",
+                ApiUrl = "https://api.github.com/user"
+            }
+        });
 
         return new AuthService(
             NullLogger<AuthService>.Instance,

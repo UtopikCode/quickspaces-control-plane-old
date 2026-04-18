@@ -24,6 +24,57 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "dotnet: watch build",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "watch",
+        "build",
+        "QuickspacesControlPlane.sln",
+        "--configuration",
+        "Debug"
+      ],
+      "options": {
+        "env": {
+          "DOTNET_USE_POLLING_FILE_WATCHER": "1"
+        }
+      },
+      "isBackground": true,
+      "presentation": {
+        "echo": true,
+        "reveal": "silent",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "dotnet: watch api",
+      "command": "dotnet",
+      "type": "shell",
+      "args": [
+        "watch",
+        "run",
+        "--project",
+        "src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj",
+        "--configuration",
+        "Debug"
+      ],
+      "options": {
+        "env": {
+          "DOTNET_USE_POLLING_FILE_WATCHER": "1"
+        }
+      },
+      "isBackground": true,
+      "presentation": {
+        "echo": true,
+        "reveal": "silent",
+        "focus": false,
+        "panel": "shared"
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
       "label": "dotnet: build release",
       "command": "dotnet",
       "type": "shell",

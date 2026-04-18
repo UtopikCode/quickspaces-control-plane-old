@@ -6,7 +6,7 @@ namespace Quickspaces.ControlPlane.Core.Dtos.Auth;
 public class AuthProvidersResponse
 {
     /// <summary>
-    /// List of available provider names (e.g., "github", "gitlab")
+    /// List of available provider metadata entries.
     /// </summary>
-    public List<string> Providers { get; set; } = new();
+    public List<AuthProviderInfo> Providers { get; set; } = new();
 }

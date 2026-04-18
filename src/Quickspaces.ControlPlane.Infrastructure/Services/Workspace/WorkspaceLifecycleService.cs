@@ -43,7 +43,6 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         ValidateLifecycleOperation(workspace, "start");
 
         workspace.DesiredState = WorkspaceDesiredState.Running;
-        workspace.ActualState = WorkspaceActualState.Starting;
         workspace.LastStateChangeAt = DateTime.UtcNow;
         workspace.LastErrorMessage = null;
         workspace.LastErrorAt = null;
@@ -71,7 +70,6 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         ValidateLifecycleOperation(workspace, "stop");
 
         workspace.DesiredState = WorkspaceDesiredState.Stopped;
-        workspace.ActualState = WorkspaceActualState.Stopping;
         workspace.LastStateChangeAt = DateTime.UtcNow;
         workspace.LastErrorMessage = null;
         workspace.LastErrorAt = null;

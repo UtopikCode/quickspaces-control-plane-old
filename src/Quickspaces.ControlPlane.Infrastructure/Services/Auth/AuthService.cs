@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Linq;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -58,16 +59,36 @@ public class AuthService : IAuthService
     /// </summary>
     public AuthProvidersResponse GetAvailableProviders()
     {
-        var providers = new List<string>(_providerFactory.GetAvailableProviders());
+        var providerDetails = _providerFactory.GetAvailableProvidersWithDetails()
+            .Select(provider => new AuthProviderInfo
+            {
+                Provider = provider.Provider,
+                Name = provider.Name,
+                AuthorizationUrl = provider.AuthorizationUrl,
+                TokenUrl = provider.TokenUrl,
+                UserUrl = provider.UserUrl,
+                ApiUrl = provider.ApiUrl,
+                InstallUrl = provider.InstallUrl
+            })
+            .ToList();
 
         // Add GitHub App if configured (not part of standard OAuth config)
         if (IsGitHubAppConfigured())
         {
-            providers.Add("github-app");
+            providerDetails.Add(new AuthProviderInfo
+            {
+                Provider = "github-app",
+                Name = "GitHub App",
+                AuthorizationUrl = string.Empty,
+                TokenUrl = string.Empty,
+                UserUrl = string.Empty,
+                ApiUrl = string.Empty,
+                InstallUrl = BuildGitHubAppInstallUrl()
+            });
         }
 
-        _logger.LogInformation("Available providers: {Providers}", string.Join(", ", providers));
-        return new AuthProvidersResponse { Providers = providers };
+        _logger.LogInformation("Available providers: {Providers}", string.Join(", ", providerDetails.Select(p => p.Provider)));
+        return new AuthProvidersResponse { Providers = providerDetails };
     }
 
     /// <summary>
@@ -113,6 +134,46 @@ public class AuthService : IAuthService
     }
 
     /// <summary>
+    /// Validate a GitHub OAuth access token and resolve or create a QuickSpaces account.
+    /// </summary>
+    public async Task<Guid> ResolveGitHubAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            throw new ArgumentException("GitHub access token is required", nameof(accessToken));
+        }
+
+        var userResponse = await GetGitHubUserAsync(accessToken, cancellationToken);
+        var userId = userResponse.Id;
+        var username = userResponse.Login ?? userResponse.Name ?? $"github-user-{userId}";
+
+        var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.GitHubUserId == userId, cancellationToken);
+        if (user == null)
+        {
+            user = new User
+            {
+                GitHubUserId = userId,
+                GitHubUsername = username,
+                GitHubToken = string.Empty,
+                TokenExpiresAt = null,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            _dbContext.Users.Add(user);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        else if (!string.Equals(user.GitHubUsername, username, StringComparison.OrdinalIgnoreCase))
+        {
+            user.GitHubUsername = username;
+            user.UpdatedAt = DateTime.UtcNow;
+            _dbContext.Users.Update(user);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return user.Id;
+    }
+
+    /// <summary>
     /// Exchange provider-agnostic OAuth code for user identity and session token
     /// </summary>
     private async Task<OAuthCallbackResponse> ExchangeProviderCodeAsync(IOAuthProvider oauthProvider, string provider, string code, string redirectUri, CancellationToken cancellationToken)
@@ -143,8 +204,8 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = userIdHash,
                 GitHubUsername = username,
-                GitHubToken = tokenResponse.AccessToken,
-                TokenExpiresAt = tokenResponse.ExpiresIn.HasValue ? DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn.Value) : null,
+                GitHubToken = string.Empty,
+                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -152,9 +213,11 @@ public class AuthService : IAuthService
         }
         else
         {
-            user.GitHubToken = tokenResponse.AccessToken;
-            user.TokenExpiresAt = tokenResponse.ExpiresIn.HasValue ? DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn.Value) : user.TokenExpiresAt;
             user.UpdatedAt = DateTime.UtcNow;
+            if (!string.Equals(user.GitHubUsername, username, StringComparison.OrdinalIgnoreCase))
+            {
+                user.GitHubUsername = username;
+            }
             _dbContext.Users.Update(user);
         }
 
@@ -212,8 +275,8 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = -installationIdValue,
                 GitHubUsername = username,
-                GitHubToken = tokenResponse.Token,
-                TokenExpiresAt = tokenResponse.ExpiresAt?.UtcDateTime,
+                GitHubToken = string.Empty,
+                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -221,9 +284,11 @@ public class AuthService : IAuthService
         }
         else
         {
-            user.GitHubToken = tokenResponse.Token;
-            user.TokenExpiresAt = tokenResponse.ExpiresAt?.UtcDateTime;
             user.UpdatedAt = DateTime.UtcNow;
+            if (!string.Equals(user.GitHubUsername, username, StringComparison.OrdinalIgnoreCase))
+            {
+                user.GitHubUsername = username;
+            }
             _dbContext.Users.Update(user);
         }
 
@@ -316,8 +381,8 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = userResponse.Id,
                 GitHubUsername = username,
-                GitHubToken = tokenResponse.AccessToken,
-                TokenExpiresAt = tokenResponse.ExpiresIn.HasValue ? DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn.Value) : null,
+                GitHubToken = string.Empty,
+                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -325,9 +390,11 @@ public class AuthService : IAuthService
         }
         else
         {
-            user.GitHubToken = tokenResponse.AccessToken;
-            user.TokenExpiresAt = tokenResponse.ExpiresIn.HasValue ? DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn.Value) : user.TokenExpiresAt;
             user.UpdatedAt = DateTime.UtcNow;
+            if (!string.Equals(user.GitHubUsername, username, StringComparison.OrdinalIgnoreCase))
+            {
+                user.GitHubUsername = username;
+            }
             _dbContext.Users.Update(user);
         }
 

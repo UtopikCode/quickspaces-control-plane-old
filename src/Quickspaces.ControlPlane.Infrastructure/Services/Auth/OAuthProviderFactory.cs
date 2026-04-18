@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Quickspaces.ControlPlane.Core.Configuration;
+using System.Linq;
+using Quickspaces.ControlPlane.Core.Dtos.Auth;
 using Quickspaces.ControlPlane.Core.Services.Auth;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Services.Auth;
@@ -19,6 +21,11 @@ public interface IOAuthProviderFactory
     /// Get all configured provider names
     /// </summary>
     IEnumerable<string> GetAvailableProviders();
+
+    /// <summary>
+    /// Get metadata for all configured providers.
+    /// </summary>
+    IEnumerable<AuthProviderInfo> GetAvailableProvidersWithDetails();
 }
 
 /// <summary>
@@ -70,6 +77,22 @@ public class OAuthProviderFactory : IOAuthProviderFactory
     /// Gets all available provider names.
     /// </summary>
     public IEnumerable<string> GetAvailableProviders() => _providers.Keys;
+
+    /// <summary>
+    /// Gets metadata for all configured providers.
+    /// </summary>
+    public IEnumerable<AuthProviderInfo> GetAvailableProvidersWithDetails()
+    {
+        return _config.Providers.Select(provider => new AuthProviderInfo
+        {
+            Provider = provider.Key,
+            Name = provider.Key,
+            AuthorizationUrl = provider.Value.AuthorizationUrl,
+            TokenUrl = provider.Value.TokenUrl,
+            UserUrl = provider.Value.UserUrl,
+            ApiUrl = provider.Value.UserUrl
+        });
+    }
 
     private IOAuthProvider CreateProvider(string providerName, OAuthProviderConfig config)
     {

@@ -28,6 +28,11 @@ public interface IAuthService
     Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, string? redirectUri = null, string? codeVerifier = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Validate a GitHub OAuth access token and resolve or create a QuickSpaces account.
+    /// </summary>
+    Task<Guid> ResolveGitHubAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Exchange GitHub App installation ID for user identity and session token
     /// </summary>
     Task<OAuthCallbackResponse> ExchangeGitHubAppInstallationAsync(string installationId, CancellationToken cancellationToken = default);
