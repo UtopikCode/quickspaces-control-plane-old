@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using Quickspaces.ControlPlane.Api.Controllers;
+using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Core.Dtos;
+using Quickspaces.ControlPlane.Core.Dtos.Auth;
 using Quickspaces.ControlPlane.Core.Services.Auth;
 
 namespace Quickspaces.ControlPlane.Tests;
@@ -20,14 +23,14 @@ public class AuthControllerTests
         var providerUrlCalled = false;
 
         authService
-            .Setup(x => x.GetProviderAuthUrl("github-app", It.IsAny<string>(), It.IsAny<string>(), null, null))
+            .Setup(x => x.GetProviderAuthUrl(It.IsAny<string>(), It.IsAny<string>(), null, null, null))
             .Callback(() => providerUrlCalled = true)
-            .Returns("https://github.com/apps/my-github-app/installations/new");
+            .Returns("https://github.com/login/oauth/authorize?client_id=my-github-app-client-id");
 
         var logger = Mock.Of<ILogger<AuthController>>();
         var memoryCache = new MemoryCache(new MemoryCacheOptions());
 
-        var controller = new AuthController(authService.Object, logger, memoryCache)
+        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new GitHubAppSettings()))
         {
             ControllerContext = new ControllerContext
             {
@@ -42,12 +45,12 @@ public class AuthControllerTests
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper
             .Setup(x => x.Action(It.IsAny<UrlActionContext>()))
-            .Returns("https://api.example.com/api/v1/auth/github/callback");
+            .Returns("https://api.example.com/api/v1/auth/github-app/callback");
         controller.Url = urlHelper.Object;
 
         var result = controller.Login(null, null, "vscode://utopikcode.quickspaces/callback", "external-state", null);
 
-        authService.Verify(x => x.GetProviderAuthUrl("github-app", It.IsAny<string>(), It.IsAny<string>(), null, null), Times.Once);
+        authService.Verify(x => x.GetProviderAuthUrl(It.IsAny<string>(), It.IsAny<string>(), null, null, null), Times.Once);
         providerUrlCalled.Should().BeTrue();
         result.Should().BeOfType<RedirectResult>();
     }
@@ -59,7 +62,7 @@ public class AuthControllerTests
         var logger = Mock.Of<ILogger<AuthController>>();
         var memoryCache = new MemoryCache(new MemoryCacheOptions());
 
-        var controller = new AuthController(authService.Object, logger, memoryCache)
+        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new GitHubAppSettings()))
         {
             ControllerContext = new ControllerContext
             {
@@ -82,5 +85,47 @@ public class AuthControllerTests
         errorResponse!.Error.Should().Be("invalid_redirect_uri");
         errorResponse.Code.Should().Be(StatusCodes.Status400BadRequest);
         errorResponse.Message.Should().Be("Redirect URI must be from a trusted domain");
+    }
+
+    [Fact]
+    public async Task ExchangeGitHubToken_WithAuthorizationHeader_ReturnsControlPlaneToken()
+    {
+        var authService = new Mock<IAuthService>(MockBehavior.Strict);
+        authService
+            .Setup(x => x.ExchangeGitHubAccessTokenAsync("github-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OAuthCallbackResponse
+            {
+                Token = "control-plane-jwt",
+                Provider = "github",
+                Username = "testuser",
+                ProviderUserId = "12345",
+                ExpiresAt = DateTime.UtcNow.AddHours(1)
+            });
+
+        var logger = Mock.Of<ILogger<AuthController>>();
+        var memoryCache = new MemoryCache(new MemoryCacheOptions());
+
+        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new GitHubAppSettings()));
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext()
+        };
+        controller.ControllerContext.HttpContext.Request.Headers["Authorization"] = "Bearer github-token";
+
+        var result = await controller.ExchangeGitHubToken(new AuthController.GitHubTokenExchangeRequest(), CancellationToken.None);
+
+        result.Should().BeOfType<OkObjectResult>();
+        var okResult = result as OkObjectResult;
+        okResult.Should().NotBeNull();
+        var response = okResult!.Value!;
+        var tokenProperty = response.GetType().GetProperty("access_token");
+        var typeProperty = response.GetType().GetProperty("token_type");
+
+        tokenProperty.Should().NotBeNull();
+        typeProperty.Should().NotBeNull();
+        tokenProperty!.GetValue(response)?.Should().Be("control-plane-jwt");
+        typeProperty!.GetValue(response)?.Should().Be("Bearer");
+
+        authService.Verify(x => x.ExchangeGitHubAccessTokenAsync("github-token", It.IsAny<CancellationToken>()), Times.Once);
     }
 }

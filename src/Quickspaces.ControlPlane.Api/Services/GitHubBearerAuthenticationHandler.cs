@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Infrastructure.Data;
 using Quickspaces.ControlPlane.Infrastructure.Models;
 
@@ -16,6 +17,7 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ControlPlaneDbContext _dbContext;
+    private readonly GitHubAppSettings _githubAppSettings;
 
     public GitHubBearerAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -23,11 +25,13 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
         UrlEncoder encoder,
         ISystemClock clock,
         IHttpClientFactory httpClientFactory,
-        ControlPlaneDbContext dbContext)
+        ControlPlaneDbContext dbContext,
+        IOptions<GitHubAppSettings> githubAppSettings)
         : base(options, logger, encoder, clock)
     {
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
     }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -91,10 +95,33 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
             return null;
         }
 
+        var requiredScopes = _githubAppSettings.RequiredAccessTokenScopes?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (requiredScopes is not null && requiredScopes.Any() && !HasRequiredScopes(response, requiredScopes))
+        {
+            Logger.LogWarning("GitHub token missing required scopes: {RequiredScopes}", _githubAppSettings.RequiredAccessTokenScopes);
+            return null;
+        }
+
         return await response.Content.ReadFromJsonAsync<GitHubUserResponse>(new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
         }, cancellationToken);
+    }
+
+    private static bool HasRequiredScopes(HttpResponseMessage response, IEnumerable<string> requiredScopes)
+    {
+        if (!response.Headers.TryGetValues("X-OAuth-Scopes", out var scopeHeaders))
+        {
+            return false;
+        }
+
+        var grantedScopes = scopeHeaders
+            .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .Select(scope => scope.Trim().ToLowerInvariant())
+            .Where(scope => !string.IsNullOrWhiteSpace(scope))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return requiredScopes.All(required => grantedScopes.Contains(required.Trim().ToLowerInvariant()));
     }
 
     private async Task<User> ResolveQuickSpacesAccountAsync(GitHubUserResponse githubUser, CancellationToken cancellationToken)

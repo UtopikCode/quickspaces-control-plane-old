@@ -47,6 +47,16 @@ public class RepositoryProviderConfig
     public string? TokenUrl { get; set; }
 
     /// <summary>
+    /// Full endpoint URL for listing repositories for this provider.
+    /// </summary>
+    public string? RepoListUrl { get; set; }
+
+    /// <summary>
+    /// Path to append to the API base URL for listing repositories.
+    /// </summary>
+    public string? RepoListPath { get; set; }
+
+    /// <summary>
     /// Default OAuth scope for the provider, if applicable.
     /// </summary>
     public string? Scope { get; set; }

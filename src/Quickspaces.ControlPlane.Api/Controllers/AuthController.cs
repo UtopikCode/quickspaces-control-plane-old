@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Core.Dtos;
 using Quickspaces.ControlPlane.Core.Dtos.Auth;
 using Quickspaces.ControlPlane.Core.Services.Auth;
@@ -21,22 +23,23 @@ public class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly ILogger<AuthController> _logger;
     private readonly IMemoryCache _cache;
+    private readonly GitHubAppSettings _githubAppSettings;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthController" />
     /// </summary>
-    public AuthController(IAuthService authService, ILogger<AuthController> logger, IMemoryCache cache)
+    public AuthController(IAuthService authService, ILogger<AuthController> logger, IMemoryCache cache, IOptions<GitHubAppSettings> githubAppSettings)
     {
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
     }
 
     /// <summary>
-    /// Initiate GitHub OAuth or GitHub App login flow.
+    /// Initiate GitHub App login flow.
     /// Supports both direct web flow and Scalar UI OAuth2 Authorization Code flow.
     /// </summary>
-    [HttpGet("github/login")]
     [HttpGet("github-app/login")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -94,8 +97,8 @@ public class AuthController : ControllerBase
             // Use our own callback URL as the redirect_uri for GitHub or GitHub App
             var gitHubRedirectUri = GetOAuthRedirectUri(provider);
 
-            // Get OAuth URL for provider
-            var authUrl = _authService.GetProviderAuthUrl(provider, internalState, gitHubRedirectUri, null, null, scope);
+            // Get GitHub App OAuth URL
+            var authUrl = _authService.GetProviderAuthUrl(internalState, gitHubRedirectUri, null, null, scope);
 
             _logger.LogInformation("Initiating OAuth login for {Provider} -> GitHub", provider);
             return Redirect(authUrl);
@@ -128,7 +131,6 @@ public class AuthController : ControllerBase
     /// <summary>
     /// OAuth callback handler from GitHub
     /// </summary>
-    [HttpGet("github/callback")]
     [HttpGet("github-app/callback")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(OAuthCallbackResponse), StatusCodes.Status200OK)]
@@ -136,12 +138,9 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Callback(
         [FromQuery] string? code,
         [FromQuery(Name = "state")] string? callbackState,
-        [FromQuery(Name = "installation_id")] string? installationId,
         CancellationToken cancellationToken)
     {
-        var provider = Request.Path.Value?.Contains("github-app", StringComparison.OrdinalIgnoreCase) == true
-            ? "github-app"
-            : "github";
+        const string provider = "github-app";
 
         try
         {
@@ -157,39 +156,19 @@ public class AuthController : ControllerBase
                     });
             }
 
-            OAuthCallbackResponse appResponse;
-            if (provider.Equals("github", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(code))
             {
-                if (string.IsNullOrWhiteSpace(code))
-                {
-                    return BadRequest(
-                        new ErrorResponse
-                        {
-                            Error = "invalid_code",
-                            Code = StatusCodes.Status400BadRequest,
-                            Message = "Authorization code not provided"
-                        });
-                }
-
-                appResponse = await _authService.ExchangeGitHubAuthorizationCodeAsync(code, GetOAuthRedirectUri(provider), cancellationToken);
-                _logger.LogInformation("GitHub OAuth authenticated for code exchange");
+                return BadRequest(
+                    new ErrorResponse
+                    {
+                        Error = "invalid_code",
+                        Code = StatusCodes.Status400BadRequest,
+                        Message = "Authorization code not provided"
+                    });
             }
-            else
-            {
-                if (string.IsNullOrEmpty(installationId))
-                {
-                    return BadRequest(
-                        new ErrorResponse
-                        {
-                            Error = "invalid_installation_id",
-                            Code = StatusCodes.Status400BadRequest,
-                            Message = "Installation ID not provided"
-                        });
-                }
 
-                appResponse = await _authService.ExchangeGitHubAppInstallationAsync(installationId, cancellationToken);
-                _logger.LogInformation("GitHub App installation authenticated: {InstallationId}", installationId);
-            }
+            var appResponse = await _authService.ExchangeGitHubAuthorizationCodeAsync(code, GetOAuthRedirectUri(provider), cancellationToken);
+            _logger.LogInformation("GitHub App OAuth authenticated for code exchange");
 
             var externalAppRedirectUri = Request.Cookies[$"oauth_external_redirect_{provider}"];
             var externalAppState = Request.Cookies[$"oauth_external_state_{provider}"];
@@ -242,46 +221,63 @@ public class AuthController : ControllerBase
     [HttpPost("github/token")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    public IActionResult ExchangeGitHubToken([FromForm] GitHubTokenExchangeRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> ExchangeGitHubToken([FromForm] GitHubTokenExchangeRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            if (request == null || string.IsNullOrWhiteSpace(request.Code))
+            if (request != null && !string.IsNullOrWhiteSpace(request.Code))
             {
-                _logger.LogWarning("Token exchange request missing code");
+                // Look up the temporary authorization code we created in the callback
+                var cacheKey = $"oauth_auth_code_{request.Code}";
+                if (!_cache.TryGetValue(cacheKey, out OAuthCallbackResponse? response) || response == null)
+                {
+                    _logger.LogWarning("Temporary auth code not found or expired: {Code}", request.Code);
+                    return BadRequest(
+                        new ErrorResponse
+                        {
+                            Error = "invalid_code",
+                            Code = StatusCodes.Status400BadRequest,
+                            Message = "Authorization code not found or expired"
+                        });
+                }
+
+                // Remove the code from cache after use (one-time use only)
+                _cache.Remove(cacheKey);
+
+                _logger.LogInformation("Token exchange successful using temporary auth code");
+                return Ok(new
+                {
+                    access_token = response.Token,
+                    token_type = "Bearer",
+                    expires_in = (int)Math.Max(0, (response.ExpiresAt - DateTime.UtcNow).TotalSeconds),
+                    scope = "user repo"
+                });
+            }
+
+            var githubToken = !string.IsNullOrWhiteSpace(request?.GitHubToken)
+                ? request.GitHubToken
+                : GetAuthorizationBearerToken();
+
+            if (string.IsNullOrWhiteSpace(githubToken))
+            {
+                _logger.LogWarning("Token exchange request missing GitHub access token");
                 return BadRequest(
                     new ErrorResponse
                     {
-                        Error = "invalid_code",
+                        Error = "invalid_token",
                         Code = StatusCodes.Status400BadRequest,
-                        Message = "Authorization code not provided"
+                        Message = "GitHub access token not provided"
                     });
             }
 
-            // Look up the temporary authorization code we created in the callback
-            var cacheKey = $"oauth_auth_code_{request.Code}";
-            if (!_cache.TryGetValue(cacheKey, out OAuthCallbackResponse? response) || response == null)
-            {
-                _logger.LogWarning("Temporary auth code not found or expired: {Code}", request.Code);
-                return BadRequest(
-                    new ErrorResponse
-                    {
-                        Error = "invalid_code",
-                        Code = StatusCodes.Status400BadRequest,
-                        Message = "Authorization code not found or expired"
-                    });
-            }
-
-            // Remove the code from cache after use (one-time use only)
-            _cache.Remove(cacheKey);
-
-            _logger.LogInformation("Token exchange successful using temporary auth code");
+            var tokenResponse = await _authService.ExchangeGitHubAccessTokenAsync(githubToken, cancellationToken);
+            _logger.LogInformation("Token exchange successful using GitHub access token");
             return Ok(new
             {
-                access_token = response.Token,
+                access_token = tokenResponse.Token,
                 token_type = "Bearer",
-                expires_in = (int)Math.Max(0, (response.ExpiresAt - DateTime.UtcNow).TotalSeconds),
-                scope = "user repo"
+                expires_in = (int)Math.Max(0, (tokenResponse.ExpiresAt - DateTime.UtcNow).TotalSeconds),
+                scope = _githubAppSettings.RequiredAccessTokenScopes
             });
         }
         catch (ArgumentException ex)
@@ -291,6 +287,17 @@ public class AuthController : ControllerBase
                 new ErrorResponse
                 {
                     Error = "invalid_request",
+                    Code = StatusCodes.Status400BadRequest,
+                    Message = ex.Message
+                });
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "GitHub token exchange failed: {Message}", ex.Message);
+            return BadRequest(
+                new ErrorResponse
+                {
+                    Error = "invalid_token",
                     Code = StatusCodes.Status400BadRequest,
                     Message = ex.Message
                 });
@@ -309,44 +316,17 @@ public class AuthController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Exchange GitHub App installation ID for a session token
-    /// </summary>
-    [HttpPost("github-app/token")]
-    [ProducesResponseType(typeof(OAuthCallbackResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateGitHubAppToken([FromBody] Core.Dtos.Auth.GitHubAppInstallationTokenRequest request, CancellationToken cancellationToken)
+    private string? GetAuthorizationBearerToken()
     {
-        try
+        var authorizationHeader = Request.Headers["Authorization"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authorizationHeader) || !authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
-            if (request == null || string.IsNullOrWhiteSpace(request.InstallationId))
-            {
-                return BadRequest(
-                    new ErrorResponse
-                    {
-                        Error = "invalid_installation_id",
-                        Code = StatusCodes.Status400BadRequest,
-                        Message = "GitHub App installation ID is required"
-                    });
-            }
+            return null;
+        }
 
-            var response = await _authService.ExchangeGitHubAppInstallationAsync(request.InstallationId, cancellationToken);
-            _logger.LogInformation("GitHub App installation authenticated: {InstallationId}", request.InstallationId);
-            return Ok(response);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to exchange GitHub App installation token");
-            return StatusCode(
-                StatusCodes.Status500InternalServerError,
-                new ErrorResponse
-                {
-                    Error = "installation_exchange_failed",
-                    Code = StatusCodes.Status500InternalServerError,
-                    Message = ex.Message
-                });
-        }
+        return authorizationHeader["Bearer ".Length..].Trim();
     }
+
 
     /// <summary>
     /// Logout current user
@@ -413,9 +393,7 @@ public class AuthController : ControllerBase
             throw new InvalidOperationException("Unable to determine request host for OAuth redirect URI.");
         }
 
-        var callbackPath = provider.Equals("github-app", StringComparison.OrdinalIgnoreCase)
-            ? "/api/v1/auth/github-app/callback"
-            : "/api/v1/auth/github/callback";
+        var callbackPath = "/api/v1/auth/github-app/callback";
 
         return $"{scheme}://{host}{callbackPath}";
     }
@@ -561,6 +539,12 @@ public class AuthController : ControllerBase
         /// </summary>
         [FromForm(Name = "state")]
         public string? State { get; init; }
+
+        /// <summary>
+        /// Gets or sets the GitHub access token for direct token exchange.
+        /// </summary>
+        [FromForm(Name = "github_token")]
+        public string? GitHubToken { get; init; }
     }
 
     private sealed record OAuthState

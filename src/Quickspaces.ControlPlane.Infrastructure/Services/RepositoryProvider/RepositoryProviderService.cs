@@ -55,6 +55,8 @@ public class RepositoryProviderService : IRepositoryProviderService
             RepositoryUrlTemplate = config.RepositoryUrlTemplate,
             AuthorizationUrl = config.AuthorizationUrl,
             TokenUrl = config.TokenUrl,
+            RepoListUrl = config.RepoListUrl,
+            RepoListPath = config.RepoListPath,
             Scope = config.Scope
         };
     }

@@ -1,5 +1,7 @@
 using Serilog;
+using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
@@ -81,24 +83,46 @@ try
         throw new InvalidOperationException("JWT audience is not configured. Set Authentication:Jwt:Audience.");
     }
 
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
+    builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = "SmartBearer";
+        options.DefaultAuthenticateScheme = "SmartBearer";
+        options.DefaultChallengeScheme = "SmartBearer";
+    })
+    .AddPolicyScheme("SmartBearer", "JWT or GitHub bearer token", options =>
+    {
+        options.ForwardDefaultSelector = context =>
         {
-            options.SaveToken = true;
-            options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
-            options.TokenValidationParameters = new TokenValidationParameters
+            var authorization = context.Request.Headers["Authorization"].FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(authorization) || !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
-                ValidateIssuer = true,
-                ValidIssuer = jwtSettings.Issuer,
-                ValidateAudience = true,
-                ValidAudience = jwtSettings.Audience,
-                ValidateLifetime = true,
-                RequireExpirationTime = true,
-                ClockSkew = TimeSpan.FromMinutes(2),
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey))
-            };
-        });
+                return JwtBearerDefaults.AuthenticationScheme;
+            }
+
+            var token = authorization["Bearer ".Length..].Trim();
+            return token.Count(c => c == '.') == 2
+                ? JwtBearerDefaults.AuthenticationScheme
+                : "GitHubBearer";
+        };
+    })
+    .AddJwtBearer(options =>
+    {
+        options.SaveToken = true;
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtSettings.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtSettings.Audience,
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+            ClockSkew = TimeSpan.FromMinutes(2),
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey))
+        };
+    })
+    .AddScheme<AuthenticationSchemeOptions, GitHubBearerAuthenticationHandler>("GitHubBearer", options => { });
 
     builder.Services.AddAuthorization();
     builder.Services.AddHttpContextAccessor();
@@ -109,10 +133,23 @@ try
     });
 
     // Configure authentication options
+    var repositoryProvidersSection = builder.Configuration.GetSection("RepositoryProviders");
     builder.Services
         .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
-        .Configure<GitHubOAuthSettings>(builder.Configuration.GetSection("Authentication:OAuth:Providers:github"))
-        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
+        .Configure<RepositoryProvidersConfig>(options =>
+        {
+            options.Providers = repositoryProvidersSection.Get<Dictionary<string, RepositoryProviderConfig>>() ?? new Dictionary<string, RepositoryProviderConfig>();
+
+            if (options.Providers.Count == 0)
+            {
+                var wrapper = repositoryProvidersSection.Get<RepositoryProvidersConfig>();
+                if (wrapper?.Providers is { Count: > 0 })
+                {
+                    options.Providers = wrapper.Providers;
+                }
+            }
+        });
 
     builder.Services.AddHttpClient("GitHub", client =>
     {
@@ -206,8 +243,8 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        var gitHubClientId = app.Configuration["Authentication:OAuth:Providers:github:ClientId"] ?? "empty";
-        var gitHubClientSecret = app.Configuration["Authentication:OAuth:Providers:github:ClientSecret"] ?? "";
+        var gitHubClientId = app.Configuration["Authentication:GitHubApp:ClientId"] ?? "empty";
+        var gitHubClientSecret = app.Configuration["Authentication:GitHubApp:ClientSecret"] ?? "";
 
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
@@ -221,7 +258,7 @@ try
                 {
                     flow.ClientId = gitHubClientId;
                     flow.ClientSecret = gitHubClientSecret;
-                    flow.RedirectUri = "/api/v1/auth/github/callback";
+                    flow.RedirectUri = "/api/v1/auth/github-app/callback";
                 })
                 .AddDefaultScopes("OAuth2", ["user", "repo"])
                 .EnablePersistentAuthentication();

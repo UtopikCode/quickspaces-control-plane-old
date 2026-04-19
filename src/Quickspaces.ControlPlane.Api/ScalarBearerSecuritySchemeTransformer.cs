@@ -41,7 +41,7 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             {
                 AuthorizationCode = new OpenApiOAuthFlow
                 {
-                    AuthorizationUrl = new Uri("/api/v1/auth/github/login", UriKind.Relative),
+                    AuthorizationUrl = new Uri("/api/v1/auth/github-app/login", UriKind.Relative),
                     TokenUrl = new Uri("/api/v1/auth/github/token", UriKind.Relative),
                     Scopes = new Dictionary<string, string>
                     {

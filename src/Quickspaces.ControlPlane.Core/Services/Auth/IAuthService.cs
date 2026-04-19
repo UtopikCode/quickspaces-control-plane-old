@@ -8,10 +8,9 @@ namespace Quickspaces.ControlPlane.Core.Services.Auth;
 public interface IAuthService
 {
     /// <summary>
-    /// Get OAuth URL for a provider
+    /// Get GitHub App OAuth authorization URL.
     /// </summary>
     string GetProviderAuthUrl(
-        string provider,
         string state,
         string? redirectUri = null,
         string? codeChallenge = null,
@@ -24,9 +23,9 @@ public interface IAuthService
     Task<OAuthCallbackResponse> ExchangeGitHubAuthorizationCodeAsync(string code, string? redirectUri, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Exchange GitHub App installation ID for user identity and session token
+    /// Exchange a GitHub personal access token or VS Code GitHub session token for a control plane session token.
     /// </summary>
-    Task<OAuthCallbackResponse> ExchangeGitHubAppInstallationAsync(string installationId, CancellationToken cancellationToken = default);
+    Task<OAuthCallbackResponse> ExchangeGitHubAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Logout user (revoke session token)
