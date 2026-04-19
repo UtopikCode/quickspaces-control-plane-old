@@ -6,7 +6,7 @@ on:
     tags:
       - 'v*'
     paths:
-      - 'Quickspaces.ControlPlane.Api/**'
+      - 'src/Quickspaces.ControlPlane.Api/**'
       - 'docs/**'
 
 jobs:
@@ -15,7 +15,18 @@ jobs:
     
     steps:
     - uses: actions/checkout@v6
-    
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+
+    - name: Checkout execution adapter repo
+      uses: actions/checkout@v6
+      with:
+        repository: UtopikCode/quickspaces-execution
+        path: quickspaces-execution
+        fetch-depth: 1
+        persist-credentials: false
+
     - name: Setup .NET
       uses: actions/setup-dotnet@v5
       with:
@@ -25,11 +36,11 @@ jobs:
       run: dotnet restore QuickspacesControlPlane.sln
     
     - name: Build API project
-      run: dotnet build Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj --no-restore --configuration Release
+      run: dotnet build src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj --no-restore --configuration Release
     
     - name: Generate OpenAPI 3 docs
       run: |
-        cd Quickspaces.ControlPlane.Api
+        cd src/Quickspaces.ControlPlane.Api
         dotnet build -c Release
         # OpenAPI 3 spec will be available at /openapi.json when running
     

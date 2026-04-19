@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+
+    <AssemblyName>QuickSpaces.Execution.Contracts</AssemblyName>
+    <RootNamespace>QuickSpaces.Execution.Contracts</RootNamespace>
+
+    <Version>1.0.0</Version>
+    <Authors>QuickSpaces Team</Authors>
+    <Description>Execution SDK contracts for QuickSpaces. Defines the IExecutionAdapter interface and core models for workspace execution.</Description>
+    <PackageProjectUrl>https://github.com/UtopikCode/quickspaces-execution</PackageProjectUrl>
+  </PropertyGroup>
+
+</Project>

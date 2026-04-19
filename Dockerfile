@@ -3,15 +3,11 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS builder
 WORKDIR /src
 
 COPY QuickspacesControlPlane.sln .
-COPY Quickspaces.ControlPlane.Api/ Quickspaces.ControlPlane.Api/
-COPY Quickspaces.ControlPlane.Core/ Quickspaces.ControlPlane.Core/
-COPY Quickspaces.ControlPlane.Infrastructure/ Quickspaces.ControlPlane.Infrastructure/
-COPY Quickspaces.ControlPlane.Tests/ Quickspaces.ControlPlane.Tests/
-COPY Quickspaces.ControlPlane.Integration.Tests/ Quickspaces.ControlPlane.Integration.Tests/
+COPY src/ src/
 
 RUN dotnet restore QuickspacesControlPlane.sln
 
-RUN dotnet publish Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
 

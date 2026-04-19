@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Serilog" Version="4.3.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.5" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Quickspaces.ControlPlane.Core/Quickspaces.ControlPlane.Core.csproj" />
+    <ProjectReference Include="../QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj" Condition="Exists('../QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj')" />
+    <ProjectReference Include="../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj" Condition="Exists('../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj')" />
+    <ProjectReference Include="../../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj" Condition="Exists('../../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj')" />
+    <PackageReference Include="QuickSpaces.Execution.Aws" Version="1.0.0" Condition="!Exists('../QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj') AND !Exists('../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj') AND !Exists('../../../quickspaces-execution/src/QuickSpaces.Execution.Aws/QuickSpaces.Execution.Aws.csproj')" />
+  </ItemGroup>
+
+</Project>

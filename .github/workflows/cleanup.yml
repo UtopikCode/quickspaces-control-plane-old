@@ -11,6 +11,8 @@ jobs:
   docker-pr-cleanup:
     name: Delete PR Docker image
     runs-on: ubuntu-latest
+    # Only clean up PR images after Main Branch workflow succeeds on main
+    # (i.e., after PR is merged). Does NOT delete images when PR is closed without merging.
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
     permissions:
       contents: read
@@ -42,25 +44,42 @@ jobs:
 
           echo "Found PR #$pr_number with head SHA $pr_head_sha"
           pr_tag="pr-$pr_number"
-          cleanup_tags=($pr_tag)
 
-          endpoints=("https://api.github.com/users" "https://api.github.com/orgs")
+          # Query GHCR for all package versions with pagination
+          page=1
           deleted=false
 
-          for base in "${endpoints[@]}"; do
-            response=$(curl -sSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions?per_page=100")
-            for tag in "${cleanup_tags[@]}"; do
-              ids=$(printf '%s' "$response" | jq -r --arg TAG "$tag" '.[] | select(.metadata.container.tags[]? == $TAG) | .id')
-              if [ -n "$ids" ]; then
-                for id in $ids; do
-                  echo "Deleting GHCR package version $id for tag $tag from $base"
-                  curl -sSL -X DELETE -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" "$base/$OWNER/packages/container/$PACKAGE_NAME/versions/$id"
-                  deleted=true
-                done
-              fi
-            done
+          while true; do
+            response=$(curl -sSL \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/orgs/$OWNER/packages/container/$PACKAGE_NAME/versions?per_page=100&page=$page")
+            
+            # Check if response is empty
+            if [ "$(printf '%s' "$response" | jq 'length')" -eq 0 ]; then
+              break
+            fi
+
+            # Find and delete versions with the PR tag
+            ids=$(printf '%s' "$response" | jq -r --arg TAG "$pr_tag" '.[] | select(.metadata.container.tags[]? == $TAG) | .id')
+            
+            if [ -n "$ids" ]; then
+              for id in $ids; do
+                echo "Deleting GHCR package version $id for tag $pr_tag"
+                delete_response=$(curl -sSL -X DELETE \
+                  -H "Authorization: Bearer $GITHUB_TOKEN" \
+                  -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/orgs/$OWNER/packages/container/$PACKAGE_NAME/versions/$id")
+                echo "Delete response: $delete_response"
+                deleted=true
+              done
+            fi
+
+            ((page++))
           done
 
           if [ "$deleted" = false ]; then
-            echo "No GHCR package versions found for PR tag $pr_tag or SHA $pr_head_sha"
+            echo "No GHCR package versions found for PR tag $pr_tag"
+          else
+            echo "Successfully cleaned up PR tag $pr_tag"
           fi

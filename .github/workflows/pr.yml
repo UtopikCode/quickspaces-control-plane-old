@@ -23,6 +23,14 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Checkout execution adapter repo
+        uses: actions/checkout@v6
+        with:
+          repository: UtopikCode/quickspaces-execution
+          path: quickspaces-execution
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -45,6 +53,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
         with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout execution adapter repo
+        uses: actions/checkout@v6
+        with:
+          repository: UtopikCode/quickspaces-execution
+          path: quickspaces-execution
           fetch-depth: 1
           persist-credentials: false
 
@@ -87,6 +103,14 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Checkout execution adapter repo
+        uses: actions/checkout@v6
+        with:
+          repository: UtopikCode/quickspaces-execution
+          path: quickspaces-execution
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -96,10 +120,10 @@ jobs:
         run: dotnet restore QuickspacesControlPlane.sln
 
       - name: Run unit tests
-        run: dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
+        run: dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
 
       - name: Run integration tests
-        run: dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
+        run: dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Database=quickspaces_test;Username=postgres;Password=postgres;"
 

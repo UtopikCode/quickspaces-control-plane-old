@@ -80,10 +80,10 @@ dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 dotnet test QuickspacesControlPlane.sln
 
 # Run unit tests only
-dotnet test Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
 
 # Run integration tests
-dotnet test Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 
 # Run with verbose output
 dotnet test QuickspacesControlPlane.sln --verbosity normal
@@ -105,25 +105,25 @@ dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAna
 ## Project Structure
 
 ```
-Quickspaces.ControlPlane.Core/
+src/Quickspaces.ControlPlane.Core/
 ├── Dtos/                # Request/response data transfer objects
 └── Services/            # Service interfaces (contracts only)
 
-Quickspaces.ControlPlane.Infrastructure/
+src/Quickspaces.ControlPlane.Infrastructure/
 ├── Services/           # Service implementations
 ├── Data/               # EF Core DbContext and migrations
 ├── Extensions/         # Database setup helpers
 └── Models/             # Domain entities (Workspace, Runner, User, AuditEvent)
 
-Quickspaces.ControlPlane.Api/
+src/Quickspaces.ControlPlane.Api/
 ├── Controllers/        # API endpoint controllers
 ├── Program.cs          # Dependency injection & middleware setup
 └── Properties/         # Launch settings
 
-Quickspaces.ControlPlane.Tests/
+src/Quickspaces.ControlPlane.Tests/
 └── (Unit tests)
 
-Quickspaces.ControlPlane.Integration.Tests/
+src/Quickspaces.ControlPlane.Integration.Tests/
 └── (Integration tests with database)
 ```
 
@@ -176,7 +176,7 @@ Logs are written to:
 - **Console**: Immediate output
 - **Files**: `logs/` directory with daily rotation
 
-Configure in `Quickspaces.ControlPlane.Api/appsettings.json`
+Configure in `src/Quickspaces.ControlPlane.Api/appsettings.json`
 
 ## Environment Variables
 
@@ -235,11 +235,11 @@ make debug
 
 ```
 .
-├── Quickspaces.ControlPlane.Api/          # Main ASP.NET Core API
-├── Quickspaces.ControlPlane.Core/         # Domain models
-├── Quickspaces.ControlPlane.Infrastructure/  # Database & services
-├── Quickspaces.ControlPlane.Tests/        # Unit tests
-├── Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
+├── src/Quickspaces.ControlPlane.Api/          # Main ASP.NET Core API
+├── src/Quickspaces.ControlPlane.Core/         # Domain models
+├── src/Quickspaces.ControlPlane.Infrastructure/  # Database & services
+├── src/Quickspaces.ControlPlane.Tests/        # Unit tests
+├── src/Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
 ├── .devcontainer/                         # Dev container config
 ├── .github/workflows/                     # CI/CD pipelines
 └── Makefile                               # Common tasks

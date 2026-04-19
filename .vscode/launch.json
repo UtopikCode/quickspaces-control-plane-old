@@ -6,10 +6,10 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "dotnet: build",
-            "program": "${workspaceFolder}/Quickspaces.ControlPlane.Api/bin/Debug/net10.0/Quickspaces.ControlPlane.Api.dll",
+            "program": "${workspaceFolder}/src/Quickspaces.ControlPlane.Api/bin/Debug/net10.0/Quickspaces.ControlPlane.Api.dll",
             "args": [],
             "console": "integratedTerminal",
-            "cwd": "${workspaceFolder}/Quickspaces.ControlPlane.Api",
+            "cwd": "${workspaceFolder}/src/Quickspaces.ControlPlane.Api",
             "stopAtEntry": false,
             "launchBrowser": {
                 "enabled": false
