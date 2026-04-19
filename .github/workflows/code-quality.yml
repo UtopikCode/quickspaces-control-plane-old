@@ -18,7 +18,7 @@ jobs:
       uses: actions/checkout@v6
       with:
         repository: UtopikCode/quickspaces-execution
-        path: ../quickspaces-execution
+        path: quickspaces-execution
         fetch-depth: 1
         persist-credentials: false
 
