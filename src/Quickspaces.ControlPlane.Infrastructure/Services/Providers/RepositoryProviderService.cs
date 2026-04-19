@@ -4,37 +4,37 @@ using System.Linq;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Quickspaces.ControlPlane.Core.Configuration;
-using Quickspaces.ControlPlane.Core.Services.RepositoryProvider;
+using Quickspaces.ControlPlane.Core.Services.Providers;
 
-namespace Quickspaces.ControlPlane.Infrastructure.Services.RepositoryProvider;
+namespace Quickspaces.ControlPlane.Infrastructure.Services.Providers;
 
 /// <summary>
-/// Service for repository provider configuration.
+/// Service for provider configuration.
 /// </summary>
-public class RepositoryProviderService : IRepositoryProviderService
+public class ProviderService : IProviderService
 {
-    private readonly RepositoryProvidersConfig _config;
-    private readonly ILogger<RepositoryProviderService> _logger;
+    private readonly ProvidersConfig _config;
+    private readonly ILogger<ProviderService> _logger;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RepositoryProviderService"/> class.
+    /// Initializes a new instance of the <see cref="ProviderService"/> class.
     /// </summary>
-    public RepositoryProviderService(
-        IOptions<RepositoryProvidersConfig> config,
-        ILogger<RepositoryProviderService> logger)
+    public ProviderService(
+        IOptions<ProvidersConfig> config,
+        ILogger<ProviderService> logger)
     {
-        _config = config?.Value ?? new RepositoryProvidersConfig();
+        _config = config?.Value ?? new ProvidersConfig();
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <inheritdoc />
-    public IEnumerable<RepositoryProviderConfig> GetAvailableProviders()
+    public IEnumerable<ProviderConfig> GetAvailableProviders()
     {
         return _config.Providers.Select(provider => CloneProviderConfig(provider.Key, provider.Value));
     }
 
     /// <inheritdoc />
-    public RepositoryProviderConfig GetProvider(string provider)
+    public ProviderConfig GetProvider(string provider)
     {
         if (!_config.Providers.TryGetValue(provider, out var config))
         {
@@ -45,19 +45,79 @@ public class RepositoryProviderService : IRepositoryProviderService
         return CloneProviderConfig(provider, config);
     }
 
-    private static RepositoryProviderConfig CloneProviderConfig(string provider, RepositoryProviderConfig config)
+    private static ProviderConfig CloneProviderConfig(string provider, ProviderConfig config)
     {
-        return new RepositoryProviderConfig
+        var apiUrl = NormalizeApiUrl(config.ApiUrl);
+        var repoListPath = NormalizeRepoListPath(config.RepoListPath);
+        var repoListUrl = NormalizeRepoListUrl(config.RepoListUrl) ?? BuildRepoListUrl(apiUrl, repoListPath);
+
+        return new ProviderConfig
         {
             Slug = string.IsNullOrWhiteSpace(config.Slug) ? provider : config.Slug,
             Name = config.Name,
-            ApiUrl = config.ApiUrl,
+            ApiUrl = apiUrl ?? string.Empty,
             RepositoryUrlTemplate = config.RepositoryUrlTemplate,
             AuthorizationUrl = config.AuthorizationUrl,
             TokenUrl = config.TokenUrl,
-            RepoListUrl = config.RepoListUrl,
-            RepoListPath = config.RepoListPath,
+            RepoListUrl = repoListUrl,
+            RepoListPath = repoListPath,
             Scope = config.Scope
         };
+    }
+
+    private static string? NormalizeApiUrl(string? apiUrl)
+    {
+        if (string.IsNullOrWhiteSpace(apiUrl))
+        {
+            return null;
+        }
+
+        return apiUrl.TrimEnd('/');
+    }
+
+    private static string? NormalizeRepoListPath(string? repoListPath)
+    {
+        if (string.IsNullOrWhiteSpace(repoListPath))
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(repoListPath, UriKind.Absolute, out _))
+        {
+            return null;
+        }
+
+        repoListPath = repoListPath.Trim();
+        if (!repoListPath.StartsWith("/", StringComparison.Ordinal))
+        {
+            repoListPath = "/" + repoListPath;
+        }
+
+        return repoListPath;
+    }
+
+    private static string? NormalizeRepoListUrl(string? repoListUrl)
+    {
+        if (string.IsNullOrWhiteSpace(repoListUrl))
+        {
+            return null;
+        }
+
+        if (!Uri.TryCreate(repoListUrl, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        return uri.ToString().TrimEnd('/');
+    }
+
+    private static string? BuildRepoListUrl(string? apiUrl, string? repoListPath)
+    {
+        if (string.IsNullOrWhiteSpace(apiUrl) || string.IsNullOrWhiteSpace(repoListPath))
+        {
+            return null;
+        }
+
+        return apiUrl.TrimEnd('/') + repoListPath;
     }
 }

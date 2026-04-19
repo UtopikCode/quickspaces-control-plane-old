@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 using Quickspaces.ControlPlane.Core.Services.Identity;
-using Quickspaces.ControlPlane.Core.Services.RepositoryProvider;
+using Quickspaces.ControlPlane.Core.Services.Providers;
 using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Data;
 using Quickspaces.ControlPlane.Infrastructure.Models;
@@ -18,7 +18,7 @@ public class WorkspaceService : IWorkspaceService
     private readonly ControlPlaneDbContext _dbContext;
     private readonly ILogger<WorkspaceService> _logger;
     private readonly IUserContext _userContext;
-    private readonly IRepositoryProviderService _repositoryProviderService;
+    private readonly IProviderService _providerService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="WorkspaceService" />
@@ -27,12 +27,12 @@ public class WorkspaceService : IWorkspaceService
         ControlPlaneDbContext dbContext,
         ILogger<WorkspaceService> logger,
         IUserContext userContext,
-        IRepositoryProviderService repositoryProviderService)
+        IProviderService providerService)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
-        _repositoryProviderService = repositoryProviderService ?? throw new ArgumentNullException(nameof(repositoryProviderService));
+        _providerService = providerService ?? throw new ArgumentNullException(nameof(providerService));
     }
 
     /// <summary>
@@ -42,7 +42,7 @@ public class WorkspaceService : IWorkspaceService
     {
         _logger.LogInformation("Creating workspace for {RepoOwner}/{RepoName}", request.RepoOwner, request.RepoName);
 
-        var provider = _repositoryProviderService.GetProvider(request.RepoProvider);
+        var provider = _providerService.GetProvider(request.RepoProvider);
         var repositoryUrl = BuildRepositoryUrl(provider.RepositoryUrlTemplate, request.RepoProvider, request.RepoOwner, request.RepoName);
 
         var workspace = new Models.Workspace
@@ -127,7 +127,7 @@ public class WorkspaceService : IWorkspaceService
         workspace.RepositoryOwner = request.RepoOwner;
         workspace.RepositoryName = request.RepoName;
         workspace.RepositoryProvider = request.RepoProvider;
-        var provider = _repositoryProviderService.GetProvider(request.RepoProvider);
+        var provider = _providerService.GetProvider(request.RepoProvider);
         workspace.RepositoryUrl = BuildRepositoryUrl(provider.RepositoryUrlTemplate, request.RepoProvider, request.RepoOwner, request.RepoName);
         workspace.Ref = request.Ref;
 

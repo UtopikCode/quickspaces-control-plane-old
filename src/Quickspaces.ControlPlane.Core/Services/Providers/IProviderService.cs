@@ -1,19 +1,19 @@
 using Quickspaces.ControlPlane.Core.Configuration;
 
-namespace Quickspaces.ControlPlane.Core.Services.RepositoryProvider;
+namespace Quickspaces.ControlPlane.Core.Services.Providers;
 
 /// <summary>
-/// Service for repository provider configuration.
+/// Service for provider configuration.
 /// </summary>
-public interface IRepositoryProviderService
+public interface IProviderService
 {
     /// <summary>
-    /// Get all configured repository providers.
+    /// Get all configured providers.
     /// </summary>
-    IEnumerable<RepositoryProviderConfig> GetAvailableProviders();
+    IEnumerable<ProviderConfig> GetAvailableProviders();
 
     /// <summary>
-    /// Get a configured repository provider by key.
+    /// Get a configured provider by key.
     /// </summary>
-    RepositoryProviderConfig GetProvider(string provider);
+    ProviderConfig GetProvider(string provider);
 }

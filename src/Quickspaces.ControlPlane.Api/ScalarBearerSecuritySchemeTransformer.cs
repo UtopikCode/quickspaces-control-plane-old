@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Configuration;
 using Microsoft.OpenApi;
@@ -11,10 +12,12 @@ namespace Quickspaces.ControlPlane.Api;
 internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransformer
 {
     private readonly IConfiguration _configuration;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public BearerSecuritySchemeTransformer(IConfiguration configuration)
+    public BearerSecuritySchemeTransformer(IConfiguration configuration, IHttpContextAccessor httpContextAccessor)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
     }
 
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken = default)
@@ -33,6 +36,9 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         };
         document.Components.SecuritySchemes["Bearer"] = bearerScheme;
 
+        var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/github-app/login");
+        var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/github/token");
+
         // OAuth2 scheme for GitHub OAuth App flow
         var oauth2Scheme = new OpenApiSecurityScheme
         {
@@ -41,8 +47,8 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             {
                 AuthorizationCode = new OpenApiOAuthFlow
                 {
-                    AuthorizationUrl = new Uri("/api/v1/auth/github-app/login", UriKind.Relative),
-                    TokenUrl = new Uri("/api/v1/auth/github/token", UriKind.Relative),
+                    AuthorizationUrl = new Uri(authorizationUrl, UriKind.Absolute),
+                    TokenUrl = new Uri(tokenUrl, UriKind.Absolute),
                     Scopes = new Dictionary<string, string>
                     {
                         { "user", "User profile information" },
@@ -80,5 +86,18 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         }
 
         return Task.CompletedTask;
+    }
+
+    private string BuildAbsoluteUrl(string relativePath)
+    {
+        var httpContext = _httpContextAccessor.HttpContext;
+        if (httpContext?.Request is not { Scheme: { }, Host: { } host } request)
+        {
+            return new Uri(new Uri("http://localhost"), relativePath).ToString();
+        }
+
+        var scheme = request.Scheme;
+        var hostValue = host.Value;
+        return new UriBuilder(scheme, hostValue) { Path = relativePath }.Uri.ToString();
     }
 }
