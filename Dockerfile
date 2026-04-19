@@ -3,11 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS builder
 WORKDIR /src
 
 COPY QuickspacesControlPlane.sln .
-COPY src/Quickspaces.ControlPlane.Api/ Quickspaces.ControlPlane.Api/
-COPY src/Quickspaces.ControlPlane.Core/ Quickspaces.ControlPlane.Core/
-COPY src/Quickspaces.ControlPlane.Infrastructure/ Quickspaces.ControlPlane.Infrastructure/
-COPY src/Quickspaces.ControlPlane.Tests/ Quickspaces.ControlPlane.Tests/
-COPY src/Quickspaces.ControlPlane.Integration.Tests/ Quickspaces.ControlPlane.Integration.Tests/
+COPY src/ src/
 
 RUN dotnet restore QuickspacesControlPlane.sln
 
