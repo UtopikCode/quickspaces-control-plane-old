@@ -16,14 +16,12 @@ using Quickspaces.ControlPlane.Core.Services.Workspace;
 using Quickspaces.ControlPlane.Core.Services.Runner;
 using Quickspaces.ControlPlane.Core.Services.Event;
 using Quickspaces.ControlPlane.Core.Services.Identity;
-using Quickspaces.ControlPlane.Core.Services.Providers;
 using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Infrastructure.Services.Health;
 using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
 using Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
 using Quickspaces.ControlPlane.Infrastructure.Services.Event;
-using Quickspaces.ControlPlane.Infrastructure.Services.Providers;
 using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
@@ -133,39 +131,9 @@ try
     });
 
     // Configure authentication options
-    var providersSection = builder.Configuration.GetSection("Providers");
     builder.Services
         .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
-        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
-        .Configure<ProvidersConfig>(options =>
-        {
-            var providerList = providersSection.Get<List<ProviderConfig>>() ?? new List<ProviderConfig>();
-            var providerDictionary = providersSection.Get<Dictionary<string, ProviderConfig>>();
-            var configuredProviders = GetProviderDictionaryFromList(providerList) ?? providerDictionary;
-
-            options.Providers = configuredProviders ?? new Dictionary<string, ProviderConfig>(StringComparer.OrdinalIgnoreCase);
-
-            if (options.Providers.Count == 0)
-            {
-                var wrapper = providersSection.Get<ProvidersConfig>();
-                if (wrapper?.Providers is { Count: > 0 })
-                {
-                    options.Providers = wrapper.Providers;
-                }
-            }
-        });
-
-    static Dictionary<string, ProviderConfig>? GetProviderDictionaryFromList(List<ProviderConfig>? providers)
-    {
-        if (providers == null || providers.Count == 0)
-        {
-            return null;
-        }
-
-        return providers
-            .Where(provider => !string.IsNullOrWhiteSpace(provider.Slug))
-            .ToDictionary(provider => provider.Slug!, provider => provider, StringComparer.OrdinalIgnoreCase);
-    }
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
 
     builder.Services.AddHttpClient("GitHub", client =>
     {
@@ -226,7 +194,6 @@ try
     // Register application services
     builder.Services.AddScoped<IHealthService, HealthService>();
     builder.Services.AddScoped<IAuthService, AuthService>();
-    builder.Services.AddScoped<IProviderService, ProviderService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
     builder.Services.AddScoped<IWorkspaceLifecycleService, WorkspaceLifecycleService>();
     builder.Services.AddScoped<IWorkspaceExecutionAdapter, QuickSpacesExecutionAdapter>();
