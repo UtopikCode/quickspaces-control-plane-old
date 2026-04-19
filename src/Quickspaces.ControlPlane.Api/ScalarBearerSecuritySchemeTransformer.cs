@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,12 +22,6 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
 
-        // Get OAuth URLs from configuration
-        // AuthorizationUrl points to our backend which handles redirect_uri calculation
-        // TokenUrl points to our backend for secure client-secret exchange
-        var gitHubAuthUrl = _configuration["Authentication:GitHub:AuthorizationUrl"] ?? "/api/v1/auth/github/login";
-        var gitHubTokenUrl = _configuration["Authentication:GitHub:TokenUrl"] ?? "/api/v1/auth/github/token";
-
         // Bearer scheme for manual JWT token input
         var bearerScheme = new OpenApiSecurityScheme
         {
@@ -34,11 +29,11 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             Scheme = "bearer",
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
-            Description = "JWT Bearer token. Obtain one by logging in via OAuth or the /api/v1/auth endpoint."
+            Description = "JWT Bearer token from GitHub App authentication."
         };
         document.Components.SecuritySchemes["Bearer"] = bearerScheme;
 
-        // OAuth2 scheme for OAuth login button
+        // OAuth2 scheme for GitHub OAuth App flow
         var oauth2Scheme = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.OAuth2,
@@ -46,8 +41,8 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             {
                 AuthorizationCode = new OpenApiOAuthFlow
                 {
-                    AuthorizationUrl = new Uri(gitHubAuthUrl, UriKind.RelativeOrAbsolute),
-                    TokenUrl = new Uri(gitHubTokenUrl, UriKind.RelativeOrAbsolute),
+                    AuthorizationUrl = new Uri("/api/v1/auth/github/login", UriKind.Relative),
+                    TokenUrl = new Uri("/api/v1/auth/github/token", UriKind.Relative),
                     Scopes = new Dictionary<string, string>
                     {
                         { "user", "User profile information" },
@@ -55,12 +50,11 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
                     }
                 }
             },
-            Description = "OAuth2 authentication via GitHub"
+            Description = "GitHub OAuth App authorization. Click 'Authorize' to sign in with GitHub and get a token."
         };
         document.Components.SecuritySchemes["OAuth2"] = oauth2Scheme;
 
         // Apply OAuth2 scheme to all operations
-        // The OAuth2 token endpoint returns a JWT that should be used as Bearer token
         var oauth2Reference = new OpenApiSecuritySchemeReference("OAuth2", document, null);
         var oauth2Requirement = new OpenApiSecurityRequirement
         {

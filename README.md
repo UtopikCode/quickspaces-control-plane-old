@@ -12,7 +12,7 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 
 - ✅ A control plane for workspace metadata and lifecycle
 - ✅ A coordinator for runner assignment and scheduling
-- ✅ A GitHub-aware authorization service (OAuth 2.0)
+- ✅ A GitHub-aware authorization service (GitHub App installation flow)
 - ✅ An audit event logging system
 - ✅ RESTful API with OpenAPI 3.1 documentation (Scalar UI)
 - ✅ Clean architecture with separated concerns (Core, Infrastructure, Api layers)
@@ -35,7 +35,7 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 | **API Docs** | OpenAPI 3.1 (Scalar UI) |
 | **Testing** | xUnit, Moq |
 | **Logging** | Serilog (console + rolling files) |
-| **Authentication** | OAuth 2.0 (GitHub, GitLab support) |
+| **Authentication** | GitHub App installation flow |
 | **Architecture** | Clean Architecture 3-layer pattern |
 
 ---
@@ -159,10 +159,9 @@ dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAna
 GET /api/v1/health → {"status": "healthy"}
 ```
 
-### Authentication (OAuth 2.0)
+### Authentication
 ```
-GET    /api/v1/auth/github/callback      # GitHub callback
-GET    /api/v1/auth/me                    # Get current user
+POST   /api/v1/auth/github-app/token      # Exchange GitHub App installation ID for a session token
 POST   /api/v1/auth/logout                # Clear session
 ```
 

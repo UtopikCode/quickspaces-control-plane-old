@@ -20,9 +20,9 @@ public class AuthControllerTests
         var providerUrlCalled = false;
 
         authService
-            .Setup(x => x.GetProviderAuthUrl("github", It.IsAny<string>(), It.IsAny<string>(), null, null))
+            .Setup(x => x.GetProviderAuthUrl("github-app", It.IsAny<string>(), It.IsAny<string>(), null, null))
             .Callback(() => providerUrlCalled = true)
-            .Returns("https://github.com/login/oauth/authorize");
+            .Returns("https://github.com/apps/my-github-app/installations/new");
 
         var logger = Mock.Of<ILogger<AuthController>>();
         var memoryCache = new MemoryCache(new MemoryCacheOptions());
@@ -37,6 +37,7 @@ public class AuthControllerTests
 
         controller.ControllerContext.HttpContext.Request.Scheme = "https";
         controller.ControllerContext.HttpContext.Request.Host = new HostString("api.example.com");
+        controller.ControllerContext.HttpContext.Request.Path = "/api/v1/auth/github-app/login";
 
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper
@@ -44,9 +45,9 @@ public class AuthControllerTests
             .Returns("https://api.example.com/api/v1/auth/github/callback");
         controller.Url = urlHelper.Object;
 
-        var result = controller.Login("github", null, null, "vscode://utopikcode.quickspaces/callback", "external-state", null);
+        var result = controller.Login(null, null, "vscode://utopikcode.quickspaces/callback", "external-state", null);
 
-        authService.Verify(x => x.GetProviderAuthUrl("github", It.IsAny<string>(), It.IsAny<string>(), null, null), Times.Once);
+        authService.Verify(x => x.GetProviderAuthUrl("github-app", It.IsAny<string>(), It.IsAny<string>(), null, null), Times.Once);
         providerUrlCalled.Should().BeTrue();
         result.Should().BeOfType<RedirectResult>();
     }
@@ -69,7 +70,7 @@ public class AuthControllerTests
         controller.ControllerContext.HttpContext.Request.Scheme = "https";
         controller.ControllerContext.HttpContext.Request.Host = new HostString("api.example.com");
 
-        var result = controller.Login("github", null, null, "https://evil.example.com/callback", "external-state", null);
+        var result = controller.Login(null, null, "https://evil.example.com/callback", "external-state", null);
 
         result.Should().BeOfType<BadRequestObjectResult>();
 

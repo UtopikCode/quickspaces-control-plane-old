@@ -23,16 +23,16 @@ See [README.md](../README.md) for an overview of the system.
 
 ## Authentication
 
-All endpoints require a valid OAuth token in the request header:
+Authenticate with the GitHub App installation flow and use the returned JWT for API requests:
 
 ```http
-Authorization: Bearer <github_oauth_token>
+Authorization: Bearer <jwt_token>
 ```
 
 Token validation:
-- GitHub OAuth scope: `user:email` and `repo`
+- JWT signed with the control plane signing key
 - Token expiry checked on every request
-- Tokens automatically refreshed if expired
+- Token issued by `POST /api/v1/auth/github-app/token`
 
 ---
 
@@ -47,8 +47,7 @@ GET    /api/v1/health                            # Service health check
 ### Authentication
 
 ```http
-GET    /api/v1/auth/github/callback              # GitHub OAuth callback
-GET    /api/v1/auth/me                           # Get current user info
+POST   /api/v1/auth/github-app/token             # Exchange GitHub App installation ID for a session token
 POST   /api/v1/auth/logout                       # Invalidate session
 ```
 
@@ -83,19 +82,25 @@ GET    /api/v1/events/{eventId}                  # Get event details
 
 ## Example Requests
 
-### Get Current User
+### Exchange GitHub App Installation
 
 ```http
-GET /api/v1/auth/me
-Authorization: Bearer ghp_1234567890...
+POST /api/v1/auth/github-app/token
+Content-Type: application/json
+
+{
+  "installationId": "123"
+}
 
 200 OK
 Content-Type: application/json
 
 {
-  "userId": "github-12345",
-  "githubUsername": "octocat",
-  "email": "user@example.com"
+  "token": "jwt-token",
+  "provider": "github-app",
+  "username": "my-github-app-installation-123",
+  "providerUserId": "123",
+  "expiresAt": "2026-04-18T13:00:00Z"
 }
 ```
 
@@ -196,7 +201,7 @@ Currently no rate limiting. This will be added in a future release.
 ### v1.0 (Current)
 - Initial API implementation
 - Health, Auth, Workspaces, Runners, Events endpoints
-- OAuth 2.0 authentication
+- GitHub App installation authentication
 - PostgreSQL persistence
   },
   "desired_state": "created",

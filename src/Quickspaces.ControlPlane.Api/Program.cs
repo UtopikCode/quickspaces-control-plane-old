@@ -1,6 +1,5 @@
 using Serilog;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
@@ -19,10 +18,10 @@ using Quickspaces.ControlPlane.Core.Services.RepositoryProvider;
 using Quickspaces.ControlPlane.Core.Configuration;
 using Quickspaces.ControlPlane.Infrastructure.Services.Health;
 using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
-using Quickspaces.ControlPlane.Infrastructure.Services.RepositoryProvider;
 using Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
 using Quickspaces.ControlPlane.Infrastructure.Services.Event;
+using Quickspaces.ControlPlane.Infrastructure.Services.RepositoryProvider;
 using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
@@ -82,29 +81,24 @@ try
         throw new InvalidOperationException("JWT audience is not configured. Set Authentication:Jwt:Audience.");
     }
 
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = "GitHubBearer";
-        options.DefaultChallengeScheme = "GitHubBearer";
-    })
-    .AddScheme<AuthenticationSchemeOptions, GitHubBearerAuthenticationHandler>("GitHubBearer", options => { })
-    .AddJwtBearer("Jwt", options =>
-    {
-        options.SaveToken = true;
-        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
-        options.TokenValidationParameters = new TokenValidationParameters
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
         {
-            ValidateIssuer = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidateAudience = true,
-            ValidAudience = jwtSettings.Audience,
-            ValidateLifetime = true,
-            RequireExpirationTime = true,
-            ClockSkew = TimeSpan.FromMinutes(2),
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey))
-        };
-    });
+            options.SaveToken = true;
+            options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtSettings.Issuer,
+                ValidateAudience = true,
+                ValidAudience = jwtSettings.Audience,
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+                ClockSkew = TimeSpan.FromMinutes(2),
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey))
+            };
+        });
 
     builder.Services.AddAuthorization();
     builder.Services.AddHttpContextAccessor();
@@ -116,11 +110,9 @@ try
 
     // Configure authentication options
     builder.Services
-        .Configure<GitHubSettings>(builder.Configuration.GetSection("Authentication:GitHub"))
         .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
-        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
-        .Configure<OAuthProvidersConfig>(builder.Configuration.GetSection("Authentication:OAuth"))
-        .Configure<RepositoryProvidersConfig>(builder.Configuration.GetSection("RepositoryProviders"));
+        .Configure<GitHubOAuthSettings>(builder.Configuration.GetSection("Authentication:OAuth:Providers:github"))
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
 
     builder.Services.AddHttpClient("GitHub", client =>
     {
@@ -128,10 +120,6 @@ try
         client.DefaultRequestHeaders.UserAgent.ParseAdd("QuickspacesControlPlane/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     });
-
-    // Register OAuth provider factory for agnostic OAuth2 support
-    builder.Services.AddSingleton<IOAuthProviderFactory, OAuthProviderFactory>();
-    builder.Services.AddScoped<IRepositoryProviderService, RepositoryProviderService>();
 
     // Add distributed cache for session (using in-memory)
     builder.Services.AddDistributedMemoryCache();
@@ -185,6 +173,7 @@ try
     // Register application services
     builder.Services.AddScoped<IHealthService, HealthService>();
     builder.Services.AddScoped<IAuthService, AuthService>();
+    builder.Services.AddScoped<IRepositoryProviderService, RepositoryProviderService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
     builder.Services.AddScoped<IWorkspaceLifecycleService, WorkspaceLifecycleService>();
     builder.Services.AddScoped<IWorkspaceExecutionAdapter, QuickSpacesExecutionAdapter>();

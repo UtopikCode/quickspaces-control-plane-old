@@ -8,11 +8,6 @@ namespace Quickspaces.ControlPlane.Core.Services.Auth;
 public interface IAuthService
 {
     /// <summary>
-    /// Get list of available authentication providers
-    /// </summary>
-    AuthProvidersResponse GetAvailableProviders();
-
-    /// <summary>
     /// Get OAuth URL for a provider
     /// </summary>
     string GetProviderAuthUrl(
@@ -20,17 +15,13 @@ public interface IAuthService
         string state,
         string? redirectUri = null,
         string? codeChallenge = null,
-        string? codeChallengeMethod = null);
+        string? codeChallengeMethod = null,
+        string? scope = null);
 
     /// <summary>
-    /// Exchange OAuth code for user identity and session token
+    /// Exchange GitHub OAuth authorization code for user identity and session token
     /// </summary>
-    Task<OAuthCallbackResponse> ExchangeCodeAsync(string provider, string code, string? redirectUri = null, string? codeVerifier = null, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Validate a GitHub OAuth access token and resolve or create a QuickSpaces account.
-    /// </summary>
-    Task<Guid> ResolveGitHubAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default);
+    Task<OAuthCallbackResponse> ExchangeGitHubAuthorizationCodeAsync(string code, string? redirectUri, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Exchange GitHub App installation ID for user identity and session token

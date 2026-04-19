@@ -105,7 +105,7 @@ The codebase follows **Clean Architecture** with three layers:
 1. **Multiple runners per workspace** — Workspaces can migrate between runners
 2. **Single active runner per workspace** — Only one runner can execute it at a time
 3. **Runner tags** — Runners advertise capabilities (CPU, memory, region, container runtime)
-4. **GitHub as source of truth** — All authorization flows through GitHub OAuth
+4. **GitHub as source of truth** — All authorization flows through GitHub App installation authentication
 5. **Audit trail** — All user actions logged to AuditEvent table
 
 ---
@@ -183,8 +183,8 @@ public class AuditEvent
 
 ```
 Health:          GET  /api/v1/health                    # Public, no auth
-Auth:            GET  /api/v1/auth/{provider}/callback  # OAuth callbacks
-                 GET  /api/v1/auth/me                    # Current user
+Auth:            POST /api/v1/auth/github-app/token  # GitHub App installation token exchange
+                 POST /api/v1/auth/logout             # Clear session
 Workspaces:      GET  /api/v1/workspaces                 # List
                  POST /api/v1/workspaces                 # Create
                  GET  /api/v1/workspaces/{id}            # Get
@@ -228,13 +228,13 @@ All errors return:
 
 ## Authentication & Authorization
 
-### OAuth 2.0 Flow
+### GitHub App Installation Flow
 
-1. **Client redirects to GitHub** → `/api/v1/auth/github/callback?code=...`
-2. **Backend exchanges code for token** → GitHub API
-3. **Token stored in User.GithubToken** → PostgreSQL (encrypted)
-4. **Session created** → Distributed cache (in-memory)
-5. **Authorization header required** → `Authorization: Bearer <token>`
+1. **Client submits installation ID** → `POST /api/v1/auth/github-app/token`
+2. **Backend creates GitHub App JWT** → signs with app private key
+3. **Backend requests installation access token** → GitHub API
+4. **Session token created** → JWT returned to client
+5. **Authorization header required** → `Authorization: Bearer <jwt_token>`
 
 ### Token Validation
 

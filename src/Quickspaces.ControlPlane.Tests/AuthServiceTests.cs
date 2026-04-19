@@ -49,25 +49,6 @@ vBtxIEWrKweOPxMH10iTelZT
 -----END PRIVATE KEY-----";
 
     [Fact]
-    public void GetAvailableProviders_IncludesGitHubApp_WhenConfigured()
-    {
-        var githubAppSettings = new GitHubAppSettings
-        {
-            AppId = "123456",
-            PrivateKey = _testPrivateKey,
-            Slug = "my-github-app"
-        };
-
-        using var dbContext = CreateDbContext();
-        var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
-        var service = CreateAuthService(dbContext, httpClientFactory, githubAppSettings);
-
-        var response = service.GetAvailableProviders();
-
-        response.Providers.Should().Contain(p => p.Provider == "github-app");
-    }
-
-    [Fact]
     public void GetProviderAuthUrl_ReturnsGitHubAppInstallUrl_WhenConfigured()
     {
         var githubAppSettings = new GitHubAppSettings
@@ -83,7 +64,49 @@ vBtxIEWrKweOPxMH10iTelZT
 
         var authUrl = service.GetProviderAuthUrl("github-app", "ignored-state");
 
-        authUrl.Should().Be("https://github.com/apps/my-github-app/installations/new");
+        authUrl.Should().Be("https://github.com/apps/my-github-app/installations/new?setup_action=install&state=ignored-state");
+    }
+
+    [Fact]
+    public void GetProviderAuthUrl_Throws_WhenGitHubAppSlugIsPlaceholder()
+    {
+        var githubAppSettings = new GitHubAppSettings
+        {
+            AppId = "123456",
+            PrivateKey = _testPrivateKey,
+            Slug = "your-github-app-slug"
+        };
+
+        using var dbContext = CreateDbContext();
+        var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
+        var service = CreateAuthService(dbContext, httpClientFactory, githubAppSettings);
+
+        service.Invoking(s => s.GetProviderAuthUrl("github-app", "ignored-state"))
+            .Should().Throw<InvalidOperationException>()
+            .WithMessage("GitHub App slug is not configured. Set Authentication:GitHubApp:Slug to your actual GitHub App slug.");
+    }
+
+    [Fact]
+    public void GetProviderAuthUrl_ReturnsGitHubOAuthAuthorizeUrl_WhenConfigured()
+    {
+        var githubOAuthSettings = new GitHubOAuthSettings
+        {
+            ClientId = "my-client-id",
+            ClientSecret = "my-client-secret",
+            Scope = "repo user"
+        };
+
+        using var dbContext = CreateDbContext();
+        var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
+        var service = CreateAuthService(dbContext, httpClientFactory, githubOAuthSettings: githubOAuthSettings);
+
+        var authUrl = service.GetProviderAuthUrl("github", "test-state", "https://api.example.com/api/v1/auth/github/callback", null, null, "repo");
+
+        authUrl.Should().StartWith("https://github.com/login/oauth/authorize?");
+        authUrl.Should().Contain("client_id=my-client-id");
+        authUrl.Should().Contain("redirect_uri=https%3A%2F%2Fapi.example.com%2Fapi%2Fv1%2Fauth%2Fgithub%2Fcallback");
+        authUrl.Should().Contain("state=test-state");
+        authUrl.Should().Contain("scope=repo");
     }
 
     [Fact]
@@ -132,39 +155,22 @@ vBtxIEWrKweOPxMH10iTelZT
         ControlPlaneDbContext dbContext,
         IHttpClientFactory httpClientFactory,
         GitHubAppSettings? githubAppSettings = null,
-        GitHubSettings? githubSettings = null,
+        GitHubOAuthSettings? githubOAuthSettings = null,
         JwtSettings? jwtSettings = null)
     {
         var githubAppMock = Options.Create(githubAppSettings ?? new GitHubAppSettings());
-        var githubMock = Options.Create(githubSettings ?? new GitHubSettings());
+        var githubOAuthMock = Options.Create(githubOAuthSettings ?? new GitHubOAuthSettings());
         var jwtMock = Options.Create(jwtSettings ?? new JwtSettings
         {
             SigningKey = "default-test-signing-key-1234567890"
-        });
-
-        // Create a mock provider factory
-        var providerFactoryMock = new Mock<IOAuthProviderFactory>();
-        providerFactoryMock.Setup(f => f.GetAvailableProviders()).Returns(new[] { "github" });
-        providerFactoryMock.Setup(f => f.GetAvailableProvidersWithDetails()).Returns(new[]
-        {
-            new AuthProviderInfo
-            {
-                Provider = "github",
-                Name = "GitHub",
-                AuthorizationUrl = "https://github.com/login/oauth/authorize",
-                TokenUrl = "https://github.com/login/oauth/access_token",
-                UserUrl = "https://api.github.com/user",
-                ApiUrl = "https://api.github.com/user"
-            }
         });
 
         return new AuthService(
             NullLogger<AuthService>.Instance,
             dbContext,
             httpClientFactory,
-            providerFactoryMock.Object,
-            githubMock,
             githubAppMock,
+            githubOAuthMock,
             jwtMock);
     }
 

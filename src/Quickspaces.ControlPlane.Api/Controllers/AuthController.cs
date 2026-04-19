@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
@@ -32,46 +33,24 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// List available authentication providers
-    /// </summary>
-    [HttpGet("providers")]
-    [ProducesResponseType(typeof(AuthProvidersResponse), StatusCodes.Status200OK)]
-    public IActionResult GetAvailableProviders()
-    {
-        try
-        {
-            var response = _authService.GetAvailableProviders();
-            return Ok(response);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to get auth providers");
-            return StatusCode(
-                StatusCodes.Status500InternalServerError,
-                new ErrorResponse
-                {
-                    Error = "internal_error",
-                    Code = StatusCodes.Status500InternalServerError,
-                    Message = ex.Message
-                });
-        }
-    }
-
-    /// <summary>
-    /// Initiate OAuth login flow for a provider.
+    /// Initiate GitHub OAuth or GitHub App login flow.
     /// Supports both direct web flow and Scalar UI OAuth2 Authorization Code flow.
     /// </summary>
-    [HttpGet("{provider}/login")]
+    [HttpGet("github/login")]
+    [HttpGet("github-app/login")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public IActionResult Login(
-        string provider,
         [FromQuery(Name = "response_type")] string? responseType,
         [FromQuery(Name = "client_id")] string? clientId,
         [FromQuery(Name = "redirect_uri")] string? redirectUri,
         [FromQuery(Name = "state")] string? state,
         [FromQuery(Name = "scope")] string? scope)
     {
+        var provider = Request.Path.Value?.Contains("github-app", StringComparison.OrdinalIgnoreCase) == true
+            ? "github-app"
+            : "github";
+
         try
         {
             // Generate internal state for CSRF protection
@@ -112,11 +91,11 @@ public class AuthController : ControllerBase
                 _logger.LogInformation("Storing external OAuth state and redirect for provider: {Provider}", provider);
             }
 
-            // Use our own callback URL as the redirect_uri for GitHub
+            // Use our own callback URL as the redirect_uri for GitHub or GitHub App
             var gitHubRedirectUri = GetOAuthRedirectUri(provider);
 
             // Get OAuth URL for provider
-            var authUrl = _authService.GetProviderAuthUrl(provider, internalState, gitHubRedirectUri, null, null);
+            var authUrl = _authService.GetProviderAuthUrl(provider, internalState, gitHubRedirectUri, null, null, scope);
 
             _logger.LogInformation("Initiating OAuth login for {Provider} -> GitHub", provider);
             return Redirect(authUrl);
@@ -149,16 +128,53 @@ public class AuthController : ControllerBase
     /// <summary>
     /// OAuth callback handler from GitHub
     /// </summary>
-    [HttpGet("{provider}/callback")]
+    [HttpGet("github/callback")]
+    [HttpGet("github-app/callback")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(OAuthCallbackResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Callback(string provider, [FromQuery] string code, [FromQuery] string state, [FromQuery] string? installationId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Callback(
+        [FromQuery] string? code,
+        [FromQuery(Name = "state")] string? callbackState,
+        [FromQuery(Name = "installation_id")] string? installationId,
+        CancellationToken cancellationToken)
     {
+        var provider = Request.Path.Value?.Contains("github-app", StringComparison.OrdinalIgnoreCase) == true
+            ? "github-app"
+            : "github";
+
         try
         {
-            // Handle GitHub App installation flow separately
-            if (provider.Equals("github-app", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(callbackState) && !ValidateOAuthState(provider, callbackState))
+            {
+                _logger.LogWarning("GitHub callback state validation failed for provider: {Provider}", provider);
+                return BadRequest(
+                    new ErrorResponse
+                    {
+                        Error = "invalid_state",
+                        Code = StatusCodes.Status400BadRequest,
+                        Message = "OAuth state validation failed"
+                    });
+            }
+
+            OAuthCallbackResponse appResponse;
+            if (provider.Equals("github", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    return BadRequest(
+                        new ErrorResponse
+                        {
+                            Error = "invalid_code",
+                            Code = StatusCodes.Status400BadRequest,
+                            Message = "Authorization code not provided"
+                        });
+                }
+
+                appResponse = await _authService.ExchangeGitHubAuthorizationCodeAsync(code, GetOAuthRedirectUri(provider), cancellationToken);
+                _logger.LogInformation("GitHub OAuth authenticated for code exchange");
+            }
+            else
             {
                 if (string.IsNullOrEmpty(installationId))
                 {
@@ -171,51 +187,18 @@ public class AuthController : ControllerBase
                         });
                 }
 
-                var appResponse = await _authService.ExchangeGitHubAppInstallationAsync(installationId, cancellationToken);
+                appResponse = await _authService.ExchangeGitHubAppInstallationAsync(installationId, cancellationToken);
                 _logger.LogInformation("GitHub App installation authenticated: {InstallationId}", installationId);
-                return Ok(appResponse);
             }
 
-            // Validate code
-            if (string.IsNullOrEmpty(code))
+            var externalAppRedirectUri = Request.Cookies[$"oauth_external_redirect_{provider}"];
+            var externalAppState = Request.Cookies[$"oauth_external_state_{provider}"];
+
+            if (!string.IsNullOrWhiteSpace(externalAppRedirectUri) && !string.IsNullOrWhiteSpace(externalAppState))
             {
-                return BadRequest(
-                    new ErrorResponse
-                    {
-                        Error = "invalid_code",
-                        Code = StatusCodes.Status400BadRequest,
-                        Message = "Authorization code not provided"
-                    });
-            }
-
-            // Validate state for CSRF protection
-            if (!ValidateOAuthState(provider, state))
-            {
-                _logger.LogWarning("State mismatch for provider: {Provider}", provider);
-                return BadRequest(
-                    new ErrorResponse
-                    {
-                        Error = "invalid_state",
-                        Code = StatusCodes.Status400BadRequest,
-                        Message = "CSRF validation failed"
-                    });
-            }
-
-            // Exchange code for token
-            var response = await _authService.ExchangeCodeAsync(provider, code, GetOAuthRedirectUri(provider), null, cancellationToken);
-
-            _logger.LogInformation("User authenticated with {Provider}", provider);
-
-            // Check if this is a Scalar OAuth2 flow by looking for external redirect
-            var externalRedirectUri = Request.Cookies[$"oauth_external_redirect_{provider}"];
-            var externalState = Request.Cookies[$"oauth_external_state_{provider}"];
-
-            if (!string.IsNullOrWhiteSpace(externalRedirectUri) && !string.IsNullOrWhiteSpace(externalState))
-            {
-                // Validate redirect URI is still trusted (defense in depth)
-                if (!IsValidRedirectUri(externalRedirectUri))
+                if (!IsValidRedirectUri(externalAppRedirectUri))
                 {
-                    _logger.LogWarning("Rejecting untrusted redirect URI in callback for provider");
+                    _logger.LogWarning("Rejecting untrusted redirect URI in GitHub App callback");
                     return BadRequest(
                         new ErrorResponse
                         {
@@ -225,23 +208,19 @@ public class AuthController : ControllerBase
                         });
                 }
 
-                // Clean up cookies
                 Response.Cookies.Delete($"oauth_external_state_{provider}");
                 Response.Cookies.Delete($"oauth_external_redirect_{provider}");
 
-                // Create a temporary authorization code for Scalar to exchange for JWT
                 var tempAuthCode = Guid.NewGuid().ToString("N");
-                _cache.Set($"oauth_auth_code_{tempAuthCode}", response, TimeSpan.FromMinutes(5));
+                _cache.Set($"oauth_auth_code_{tempAuthCode}", appResponse, TimeSpan.FromMinutes(5));
 
-                _logger.LogInformation("Created temporary auth code for OAuth2 flow");
+                _logger.LogInformation("Created temporary auth code for GitHub App OAuth2 flow");
 
-                // Redirect back to Scalar with our temporary code (not GitHub's code)
-                var redirectWithCode = $"{externalRedirectUri}?code={Uri.EscapeDataString(tempAuthCode)}&state={Uri.EscapeDataString(externalState)}";
+                var redirectWithCode = $"{externalAppRedirectUri}?code={Uri.EscapeDataString(tempAuthCode)}&state={Uri.EscapeDataString(externalAppState)}";
                 return Redirect(redirectWithCode);
             }
 
-            // Traditional web flow: return token directly
-            return Ok(response);
+            return Ok(appResponse);
         }
         catch (Exception ex)
         {
@@ -434,13 +413,11 @@ public class AuthController : ControllerBase
             throw new InvalidOperationException("Unable to determine request host for OAuth redirect URI.");
         }
 
-        var redirectUri = Url.Action(nameof(Callback), "Auth", new { provider }, protocol: scheme, host: host);
-        if (string.IsNullOrWhiteSpace(redirectUri))
-        {
-            throw new InvalidOperationException("Unable to resolve OAuth redirect URI.");
-        }
+        var callbackPath = provider.Equals("github-app", StringComparison.OrdinalIgnoreCase)
+            ? "/api/v1/auth/github-app/callback"
+            : "/api/v1/auth/github/callback";
 
-        return redirectUri;
+        return $"{scheme}://{host}{callbackPath}";
     }
 
     private string CreateOAuthState(string provider)
