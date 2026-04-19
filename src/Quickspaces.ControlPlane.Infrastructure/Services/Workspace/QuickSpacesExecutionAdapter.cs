@@ -35,6 +35,10 @@ public class QuickSpacesExecutionAdapter : IWorkspaceExecutionAdapter
     private readonly IExecutionAdapter _innerAdapter;
     private readonly string _provider;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="QuickSpacesExecutionAdapter"/>.
+    /// </summary>
+    /// <param name="configuration">Application configuration for execution adapter selection.</param>
     public QuickSpacesExecutionAdapter(IConfiguration configuration)
     {
         _provider = configuration["Execution:AdapterType"]?.Trim().ToLowerInvariant() ?? "aws";
@@ -45,18 +49,44 @@ public class QuickSpacesExecutionAdapter : IWorkspaceExecutionAdapter
         };
     }
 
+    /// <summary>
+    /// Start workspace execution without an explicit correlation identifier.
+    /// </summary>
+    /// <param name="workspace">The control plane workspace model.</param>
+    /// <param name="cancellationToken">Cancellation token for the start operation.</param>
+    /// <returns>The observed execution result.</returns>
     public Task<WorkspaceExecutionResult> StartAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
         => StartAsync(workspace, null, cancellationToken);
 
+    /// <summary>
+    /// Start workspace execution with an optional correlation identifier.
+    /// </summary>
+    /// <param name="workspace">The control plane workspace model.</param>
+    /// <param name="correlationId">Optional correlation id for traceability.</param>
+    /// <param name="cancellationToken">Cancellation token for the start operation.</param>
+    /// <returns>The observed execution result.</returns>
     public async Task<WorkspaceExecutionResult> StartAsync(ControlPlaneWorkspace workspace, string? correlationId, CancellationToken cancellationToken = default)
     {
         var observedState = await _innerAdapter.StartAsync(CreateExecutionContext(workspace, correlationId), ToExecutionWorkspace(workspace));
         return MapResult(observedState);
     }
 
+    /// <summary>
+    /// Stop workspace execution without an explicit correlation identifier.
+    /// </summary>
+    /// <param name="workspace">The control plane workspace model.</param>
+    /// <param name="cancellationToken">Cancellation token for the stop operation.</param>
+    /// <returns>The observed execution result.</returns>
     public Task<WorkspaceExecutionResult> StopAsync(ControlPlaneWorkspace workspace, CancellationToken cancellationToken = default)
         => StopAsync(workspace, null, cancellationToken);
 
+    /// <summary>
+    /// Stop workspace execution with an optional correlation identifier.
+    /// </summary>
+    /// <param name="workspace">The control plane workspace model.</param>
+    /// <param name="correlationId">Optional correlation id for traceability.</param>
+    /// <param name="cancellationToken">Cancellation token for the stop operation.</param>
+    /// <returns>The observed execution result.</returns>
     public async Task<WorkspaceExecutionResult> StopAsync(ControlPlaneWorkspace workspace, string? correlationId, CancellationToken cancellationToken = default)
     {
         var observedState = await _innerAdapter.StopAsync(CreateExecutionContext(workspace, correlationId), ToExecutionWorkspace(workspace));

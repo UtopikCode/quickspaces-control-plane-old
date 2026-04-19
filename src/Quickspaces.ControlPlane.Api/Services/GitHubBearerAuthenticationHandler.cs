@@ -13,27 +13,42 @@ using Quickspaces.ControlPlane.Infrastructure.Models;
 
 namespace Quickspaces.ControlPlane.Api.Services;
 
+/// <summary>
+/// Authenticates requests using a GitHub bearer token and maps the GitHub user to a QuickSpaces account.
+/// </summary>
 public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ControlPlaneDbContext _dbContext;
     private readonly GitHubAppSettings _githubAppSettings;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GitHubBearerAuthenticationHandler"/> class.
+    /// </summary>
+    /// <param name="options">The authentication scheme options monitor.</param>
+    /// <param name="logger">The logger factory.</param>
+    /// <param name="encoder">The URL encoder.</param>
+    /// <param name="httpClientFactory">The HTTP client factory.</param>
+    /// <param name="dbContext">The control plane database context.</param>
+    /// <param name="githubAppSettings">GitHub application settings.</param>
     public GitHubBearerAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        ISystemClock clock,
         IHttpClientFactory httpClientFactory,
         ControlPlaneDbContext dbContext,
         IOptions<GitHubAppSettings> githubAppSettings)
-        : base(options, logger, encoder, clock)
+        : base(options, logger, encoder)
     {
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
     }
 
+    /// <summary>
+    /// Authenticate the incoming request using the GitHub bearer token.
+    /// </summary>
+    /// <returns>An authentication result describing success or failure.</returns>
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue("Authorization", out var authorizationHeaders))

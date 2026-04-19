@@ -231,7 +231,7 @@ public class AuthController : ControllerBase
                 var cacheKey = $"oauth_auth_code_{request.Code}";
                 if (!_cache.TryGetValue(cacheKey, out OAuthCallbackResponse? response) || response == null)
                 {
-                    _logger.LogWarning("Temporary auth code not found or expired: {Code}", request.Code);
+                    _logger.LogWarning("Temporary auth code not found or expired.");
                     return BadRequest(
                         new ErrorResponse
                         {
@@ -282,7 +282,7 @@ public class AuthController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            _logger.LogError(ex, "Invalid token request: {Message}", ex.Message);
+            _logger.LogError(ex, "Invalid token request.");
             return BadRequest(
                 new ErrorResponse
                 {
@@ -293,7 +293,7 @@ public class AuthController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning(ex, "GitHub token exchange failed: {Message}", ex.Message);
+            _logger.LogWarning(ex, "GitHub token exchange failed.");
             return BadRequest(
                 new ErrorResponse
                 {
@@ -304,7 +304,7 @@ public class AuthController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error during token exchange: {Message}", ex.Message);
+            _logger.LogError(ex, "Unexpected error during token exchange.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse

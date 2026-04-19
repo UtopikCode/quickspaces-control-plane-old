@@ -5,8 +5,16 @@ using Microsoft.Extensions.Configuration;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Data;
 
+/// <summary>
+/// Creates a <see cref="ControlPlaneDbContext"/> at design time for EF Core tools.
+/// </summary>
 public class DesignTimeControlPlaneDbContextFactory : IDesignTimeDbContextFactory<ControlPlaneDbContext>
 {
+    /// <summary>
+    /// Create a new <see cref="ControlPlaneDbContext"/> using the application's configuration.
+    /// </summary>
+    /// <param name="args">Command-line arguments passed by EF Core tools.</param>
+    /// <returns>A configured <see cref="ControlPlaneDbContext"/> instance.</returns>
     public ControlPlaneDbContext CreateDbContext(string[] args)
     {
         var baseDirectory = Directory.GetCurrentDirectory();

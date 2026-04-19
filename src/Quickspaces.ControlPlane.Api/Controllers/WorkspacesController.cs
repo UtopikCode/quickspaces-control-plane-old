@@ -54,7 +54,7 @@ public class WorkspacesController : ControllerBase
 
             var workspace = await _workspaceService.CreateWorkspaceAsync(request, cancellationToken);
 
-            _logger.LogInformation("Created workspace: {WorkspaceId}", workspace.WorkspaceId);
+            _logger.LogInformation("Created workspace.");
             return CreatedAtAction(nameof(GetWorkspace), new { id = workspace.WorkspaceId }, workspace);
         }
         catch (Exception ex)
@@ -114,7 +114,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (KeyNotFoundException ex)
         {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
+            _logger.LogWarning(ex, "Workspace not found.");
             return NotFound(
                 new ErrorResponse
                 {
@@ -125,7 +125,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to get workspace: {WorkspaceId}", id);
+            _logger.LogError(ex, "Failed to get workspace.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse
@@ -148,12 +148,12 @@ public class WorkspacesController : ControllerBase
         try
         {
             var workspace = await _workspaceLifecycleService.StartWorkspaceAsync(id, cancellationToken);
-            _logger.LogInformation("Started workspace: {WorkspaceId}", id);
+            _logger.LogInformation("Started workspace.");
             return Ok(workspace);
         }
         catch (KeyNotFoundException ex)
         {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
+            _logger.LogWarning(ex, "Workspace not found.");
             return NotFound(
                 new ErrorResponse
                 {
@@ -164,7 +164,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to start workspace: {WorkspaceId}", id);
+            _logger.LogError(ex, "Failed to start workspace.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse
@@ -187,12 +187,12 @@ public class WorkspacesController : ControllerBase
         try
         {
             var workspace = await _workspaceLifecycleService.StopWorkspaceAsync(id, cancellationToken);
-            _logger.LogInformation("Stopped workspace: {WorkspaceId}", id);
+            _logger.LogInformation("Stopped workspace.");
             return Ok(workspace);
         }
         catch (KeyNotFoundException ex)
         {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
+            _logger.LogWarning(ex, "Workspace not found.");
             return NotFound(
                 new ErrorResponse
                 {
@@ -203,7 +203,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to stop workspace: {WorkspaceId}", id);
+            _logger.LogError(ex, "Failed to stop workspace.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse
@@ -226,12 +226,12 @@ public class WorkspacesController : ControllerBase
         try
         {
             var workspace = await _workspaceLifecycleService.ReconcileWorkspaceAsync(id, cancellationToken);
-            _logger.LogInformation("Reconciled workspace: {WorkspaceId}", id);
+            _logger.LogInformation("Reconciled workspace.");
             return Ok(workspace);
         }
         catch (KeyNotFoundException ex)
         {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
+            _logger.LogWarning(ex, "Workspace not found.");
             return NotFound(
                 new ErrorResponse
                 {
@@ -242,7 +242,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to reconcile workspace: {WorkspaceId}", id);
+            _logger.LogError(ex, "Failed to reconcile workspace.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse
@@ -278,12 +278,12 @@ public class WorkspacesController : ControllerBase
 
             var workspace = await _workspaceService.UpdateWorkspaceAsync(id, request, cancellationToken);
 
-            _logger.LogInformation("Updated workspace: {WorkspaceId}", id);
+            _logger.LogInformation("Updated workspace.");
             return Ok(workspace);
         }
         catch (KeyNotFoundException ex)
         {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
+            _logger.LogWarning(ex, "Workspace not found.");
             return NotFound(
                 new ErrorResponse
                 {
@@ -294,7 +294,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to update workspace: {WorkspaceId}", id);
+            _logger.LogError(ex, "Failed to update workspace.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse
@@ -318,12 +318,12 @@ public class WorkspacesController : ControllerBase
         {
             await _workspaceService.DeleteWorkspaceAsync(id, cancellationToken);
 
-            _logger.LogInformation("Deleted workspace: {WorkspaceId}", id);
+            _logger.LogInformation("Deleted workspace.");
             return NoContent();
         }
         catch (KeyNotFoundException ex)
         {
-            _logger.LogWarning(ex, "Workspace not found: {WorkspaceId}", id);
+            _logger.LogWarning(ex, "Workspace not found.");
             return NotFound(
                 new ErrorResponse
                 {
@@ -334,7 +334,7 @@ public class WorkspacesController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to delete workspace: {WorkspaceId}", id);
+            _logger.LogError(ex, "Failed to delete workspace.");
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse
