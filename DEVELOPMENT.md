@@ -80,10 +80,10 @@ dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 dotnet test QuickspacesControlPlane.sln
 
 # Run unit tests only
-dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
 
 # Run integration tests
-dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 
 # Run with verbose output
 dotnet test QuickspacesControlPlane.sln --verbosity normal
@@ -120,10 +120,10 @@ src/Quickspaces.ControlPlane.Api/
 ├── Program.cs          # Dependency injection & middleware setup
 └── Properties/         # Launch settings
 
-src/Quickspaces.ControlPlane.Tests/
+tests/Quickspaces.ControlPlane.Tests/
 └── (Unit tests)
 
-src/Quickspaces.ControlPlane.Integration.Tests/
+tests/Quickspaces.ControlPlane.Integration.Tests/
 └── (Integration tests with database)
 ```
 
@@ -238,8 +238,8 @@ make debug
 ├── src/Quickspaces.ControlPlane.Api/          # Main ASP.NET Core API
 ├── src/Quickspaces.ControlPlane.Core/         # Domain models
 ├── src/Quickspaces.ControlPlane.Infrastructure/  # Database & services
-├── src/Quickspaces.ControlPlane.Tests/        # Unit tests
-├── src/Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
+├── tests/Quickspaces.ControlPlane.Tests/        # Unit tests
+├── tests/Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
 ├── .devcontainer/                         # Dev container config
 ├── .github/workflows/                     # CI/CD pipelines
 └── Makefile                               # Common tasks

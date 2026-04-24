@@ -128,10 +128,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("GitHubToken")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<long>("GitHubUserId")
                         .HasColumnType("bigint");
 
@@ -142,9 +138,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
 
                     b.Property<string>("Metadata")
                         .HasColumnType("text");
-
-                    b.Property<DateTime?>("TokenExpiresAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

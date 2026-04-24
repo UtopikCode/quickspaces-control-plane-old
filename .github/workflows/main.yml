@@ -39,10 +39,10 @@ jobs:
         run: dotnet build QuickspacesControlPlane.sln --configuration Release --no-restore
 
       - name: Run unit tests
-        run: dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Release --no-restore
+        run: dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Release --no-restore
 
       - name: Run integration tests
-        run: dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Release --no-restore
+        run: dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Release --no-restore
 
   docker-build:
     name: Docker Build

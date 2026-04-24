@@ -92,7 +92,7 @@
       "type": "shell",
       "args": [
         "test",
-        "src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj",
+        "tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj",
         "--configuration",
         "Debug",
         "--verbosity",
@@ -115,7 +115,7 @@
       "type": "shell",
       "args": [
         "test",
-        "src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj",
+        "tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj",
         "--configuration",
         "Debug",
         "--verbosity",

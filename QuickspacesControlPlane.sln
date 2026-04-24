@@ -9,9 +9,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quickspaces.ControlPlane.Co
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quickspaces.ControlPlane.Infrastructure", "src\Quickspaces.ControlPlane.Infrastructure\Quickspaces.ControlPlane.Infrastructure.csproj", "{421DDB77-E7D4-4793-898E-D5A779C7A771}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quickspaces.ControlPlane.Tests", "src\Quickspaces.ControlPlane.Tests\Quickspaces.ControlPlane.Tests.csproj", "{A8C1A283-F492-48AB-BB98-1E1F211291E1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quickspaces.ControlPlane.Tests", "tests\Quickspaces.ControlPlane.Tests\Quickspaces.ControlPlane.Tests.csproj", "{A8C1A283-F492-48AB-BB98-1E1F211291E1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quickspaces.ControlPlane.Integration.Tests", "src\Quickspaces.ControlPlane.Integration.Tests\Quickspaces.ControlPlane.Integration.Tests.csproj", "{F1B71F50-E887-4F38-94C0-B7618728477B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quickspaces.ControlPlane.Integration.Tests", "tests\Quickspaces.ControlPlane.Integration.Tests\Quickspaces.ControlPlane.Integration.Tests.csproj", "{F1B71F50-E887-4F38-94C0-B7618728477B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

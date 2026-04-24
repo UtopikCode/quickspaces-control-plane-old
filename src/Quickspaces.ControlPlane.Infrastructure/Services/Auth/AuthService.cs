@@ -86,8 +86,6 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = userProfile.Id,
                 GitHubUsername = username,
-                GitHubToken = tokenResponse.AccessToken,
-                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -96,8 +94,6 @@ public class AuthService : IAuthService
         else
         {
             user.GitHubUsername = username;
-            user.GitHubToken = tokenResponse.AccessToken;
-            user.TokenExpiresAt = null;
             user.UpdatedAt = DateTime.UtcNow;
             _dbContext.Users.Update(user);
         }
@@ -326,8 +322,6 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = userProfile.Id,
                 GitHubUsername = username,
-                GitHubToken = accessToken,
-                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -336,8 +330,6 @@ public class AuthService : IAuthService
         else
         {
             user.GitHubUsername = username;
-            user.GitHubToken = accessToken;
-            user.TokenExpiresAt = null;
             user.UpdatedAt = DateTime.UtcNow;
             _dbContext.Users.Update(user);
         }

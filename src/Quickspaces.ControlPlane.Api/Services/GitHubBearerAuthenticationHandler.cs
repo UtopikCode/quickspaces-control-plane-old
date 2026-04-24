@@ -149,8 +149,6 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
             {
                 GitHubUserId = githubUser.Id,
                 GitHubUsername = username,
-                GitHubToken = string.Empty,
-                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };

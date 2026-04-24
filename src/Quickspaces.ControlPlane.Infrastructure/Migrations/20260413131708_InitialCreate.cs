@@ -61,8 +61,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     GitHubUserId = table.Column<long>(type: "bigint", nullable: false),
                     GitHubUsername = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
-                    GitHubToken = table.Column<string>(type: "text", nullable: false),
-                    TokenExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     Metadata = table.Column<string>(type: "text", nullable: true)

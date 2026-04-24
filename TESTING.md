@@ -8,8 +8,8 @@ See [README.md](README.md) for an overview of the system.
 
 The project uses **xUnit** for unit tests and **xUnit + test containers** for integration tests. Tests are organized in two projects:
 
-- `src/Quickspaces.ControlPlane.Tests/` — Unit tests for services and utilities
-- `src/Quickspaces.ControlPlane.Integration.Tests/` — Integration tests with real database
+- `tests/Quickspaces.ControlPlane.Tests/` — Unit tests for services and utilities
+- `tests/Quickspaces.ControlPlane.Integration.Tests/` — Integration tests with real database
 
 ## Running Tests
 
@@ -29,14 +29,14 @@ dotnet test QuickspacesControlPlane.sln --logger "console;verbosity=detailed"
 ### Unit Tests Only
 
 ```bash
-dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
 ```
 
 ### Integration Tests Only
 
 ```bash
 # Requires PostgreSQL running (docker-compose up postgres)
-dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 ```
 
 ### Code Coverage
@@ -52,10 +52,10 @@ dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
 
 ### Unit Tests
 
-Located in `src/Quickspaces.ControlPlane.Tests/` alongside the code they test:
+Located in `tests/Quickspaces.ControlPlane.Tests/` alongside the code they test:
 
 ```
-src/Quickspaces.ControlPlane.Tests/
+tests/Quickspaces.ControlPlane.Tests/
 ├── Services/
 │   ├── HealthServiceTests.cs
 │   ├── AuthServiceTests.cs
@@ -68,7 +68,7 @@ src/Quickspaces.ControlPlane.Tests/
 
 ### Integration Tests
 
-Located in `src/Quickspaces.ControlPlane.Integration.Tests/` for database operations:
+Located in `tests/Quickspaces.ControlPlane.Integration.Tests/` for database operations:
 
 ```
 QuickspacesControlPlane.Integration.Tests/

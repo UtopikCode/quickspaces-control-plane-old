@@ -120,10 +120,10 @@ jobs:
         run: dotnet restore QuickspacesControlPlane.sln
 
       - name: Run unit tests
-        run: dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
+        run: dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
 
       - name: Run integration tests
-        run: dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
+        run: dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Database=quickspaces_test;Username=postgres;Password=postgres;"
 

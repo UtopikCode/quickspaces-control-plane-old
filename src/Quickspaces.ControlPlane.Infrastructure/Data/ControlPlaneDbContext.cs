@@ -81,7 +81,6 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
             entity.Property(e => e.GitHubUsername).IsRequired().HasMaxLength(255);
             entity.Property(e => e.GitHubUserId).IsRequired();
-            entity.Property(e => e.GitHubToken).IsRequired();
             var metadataProperty = entity.Property(e => e.Metadata)
                 .HasConversion(
                     v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),

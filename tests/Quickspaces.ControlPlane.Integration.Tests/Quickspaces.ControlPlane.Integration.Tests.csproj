@@ -24,9 +24,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../Quickspaces.ControlPlane.Core/Quickspaces.ControlPlane.Core.csproj" />
-    <ProjectReference Include="../Quickspaces.ControlPlane.Infrastructure/Quickspaces.ControlPlane.Infrastructure.csproj" />
-    <ProjectReference Include="../Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj" />
+    <ProjectReference Include="../../src/Quickspaces.ControlPlane.Core/Quickspaces.ControlPlane.Core.csproj" />
+    <ProjectReference Include="../../src/Quickspaces.ControlPlane.Infrastructure/Quickspaces.ControlPlane.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
