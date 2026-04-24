@@ -130,16 +130,30 @@ try
         options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
     });
 
-    // Configure authentication options
+    // Configure authentication and runner HTTP client options
     builder.Services
         .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
-        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
+        .Configure<RunnerApiSettings>(builder.Configuration.GetSection("Execution:RunnerApi"));
 
     builder.Services.AddHttpClient("GitHub", client =>
     {
         client.BaseAddress = new Uri("https://api.github.com/");
         client.DefaultRequestHeaders.UserAgent.ParseAdd("QuickspacesControlPlane/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    });
+
+    var runnerApiSettings = builder.Configuration.GetSection("Execution:RunnerApi").Get<RunnerApiSettings>() ?? new RunnerApiSettings();
+    if (string.IsNullOrWhiteSpace(runnerApiSettings.BaseUrl))
+    {
+        throw new InvalidOperationException("Runner API base URL is not configured. Set Execution:RunnerApi:BaseUrl.");
+    }
+
+    builder.Services.AddHttpClient<IRunnerClient, RunnerHttpClient>(client =>
+    {
+        client.BaseAddress = new Uri(runnerApiSettings.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(runnerApiSettings.TimeoutSeconds);
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     });
 
     // Add distributed cache for session (using in-memory)
@@ -196,7 +210,7 @@ try
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
     builder.Services.AddScoped<IWorkspaceLifecycleService, WorkspaceLifecycleService>();
-    builder.Services.AddScoped<IWorkspaceExecutionAdapter, QuickSpacesExecutionAdapter>();
+    builder.Services.AddScoped<IWorkspaceExecutionAdapter, RunnerHttpExecutionAdapter>();
     builder.Services.AddScoped<IRunnerService, RunnerService>();
     builder.Services.AddScoped<IEventService, EventService>();
 

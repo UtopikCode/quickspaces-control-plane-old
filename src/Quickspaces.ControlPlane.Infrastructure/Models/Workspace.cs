@@ -114,6 +114,22 @@ public class Workspace
     public string? RunnerId { get; set; }
 
     /// <summary>
+    /// Execution adapter type for this workspace.
+    /// </summary>
+    public string? AdapterType { get; set; }
+
+    /// <summary>
+    /// Opaque runtime adapter configuration for the selected adapter.
+    /// </summary>
+    public Dictionary<string, object>? RuntimeConfig { get; set; }
+
+    /// <summary>
+    /// Optional execution profile metadata.
+    /// This is UI-level metadata only and does not influence placement, credential selection, or reconciliation.
+    /// </summary>
+    public Dictionary<string, object>? ExecutionProfile { get; set; }
+
+    /// <summary>
     /// When the last lifecycle state change occurred
     /// </summary>
     public DateTime? LastStateChangeAt { get; set; }

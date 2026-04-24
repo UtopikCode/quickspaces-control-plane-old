@@ -62,11 +62,17 @@ public class ControlPlaneDbContext : DbContext
             (a, b) => a.Count == b.Count && !a.Except(b).Any(),
             a => a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value == null ? 0 : kv.Value.GetHashCode())),
             a => a.ToDictionary(kv => kv.Key, kv => kv.Value));
+
+        static ValueComparer<Dictionary<string, object>?> CreateNullableObjectDictionaryComparer() => new(
+            (a, b) => ReferenceEquals(a, b) || (a != null && b != null && a.Count == b.Count && !a.Except(b).Any()),
+            a => a == null ? 0 : a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value == null ? 0 : kv.Value.GetHashCode())),
+            a => a == null ? null : a.ToDictionary(kv => kv.Key, kv => kv.Value));
 #pragma warning restore CS8602
 
         var nullableStringDictionaryComparer = CreateNullableStringDictionaryComparer();
         var stringDictionaryComparer = CreateStringDictionaryComparer();
         var objectDictionaryComparer = CreateObjectDictionaryComparer();
+        var nullableObjectDictionaryComparer = CreateNullableObjectDictionaryComparer();
 
         // Configure Users
         modelBuilder.Entity<User>(entity =>
@@ -98,6 +104,17 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.DesiredState).IsRequired();
             entity.Property(e => e.ActualState).IsRequired();
             entity.Property(e => e.RunnerId).HasMaxLength(512);
+            entity.Property(e => e.AdapterType).HasMaxLength(255);
+            var runtimeConfigProperty = entity.Property(e => e.RuntimeConfig)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, object>());
+            runtimeConfigProperty.Metadata.SetValueComparer(nullableObjectDictionaryComparer);
+            var executionProfileProperty = entity.Property(e => e.ExecutionProfile)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, object>());
+            executionProfileProperty.Metadata.SetValueComparer(nullableObjectDictionaryComparer);
             entity.Property(e => e.LastStateChangeAt);
             entity.Property(e => e.LastErrorMessage).HasMaxLength(2000);
             entity.Property(e => e.LastErrorAt);

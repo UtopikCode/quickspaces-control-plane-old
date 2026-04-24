@@ -31,6 +31,12 @@ public class WorkspaceDto
     public Dictionary<string, object>? RuntimeConfig { get; set; }
 
     /// <summary>
+    /// Optional execution profile metadata supplied by the UI.
+    /// This is for display and tooling only and is not used for placement or credential resolution.
+    /// </summary>
+    public Dictionary<string, object>? ExecutionProfile { get; set; }
+
+    /// <summary>
     /// Desired workspace state
     /// </summary>
     public required string DesiredState { get; set; }
