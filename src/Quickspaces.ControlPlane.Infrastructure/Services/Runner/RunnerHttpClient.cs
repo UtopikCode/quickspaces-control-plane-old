@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -13,10 +15,12 @@ public class RunnerHttpClient : IRunnerClient
 {
     private readonly HttpClient _httpClient;
     private readonly ILogger<RunnerHttpClient> _logger;
+    private readonly IRunnerAuthenticationProvider _authenticationProvider;
 
-    public RunnerHttpClient(HttpClient httpClient, ILogger<RunnerHttpClient> logger)
+    public RunnerHttpClient(HttpClient httpClient, IRunnerAuthenticationProvider authenticationProvider, ILogger<RunnerHttpClient> logger)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _authenticationProvider = authenticationProvider ?? throw new ArgumentNullException(nameof(authenticationProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -34,7 +38,9 @@ public class RunnerHttpClient : IRunnerClient
     {
         try
         {
-            var response = await _httpClient.GetAsync($"api/v1/runners/{Uri.EscapeDataString(runnerId)}/workspaces/{Uri.EscapeDataString(workspaceId)}/status", cancellationToken);
+            var httpRequest = new HttpRequestMessage(HttpMethod.Get, $"api/v1/runners/{Uri.EscapeDataString(runnerId)}/workspaces/{Uri.EscapeDataString(workspaceId)}/status");
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue(_authenticationProvider.Scheme, _authenticationProvider.Token);
+            var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
             return await ParseResponseAsync(response, cancellationToken);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
@@ -73,6 +79,8 @@ public class RunnerHttpClient : IRunnerClient
         {
             Content = JsonContent.Create(request)
         };
+
+        httpRequest.Headers.Authorization = new AuthenticationHeaderValue(_authenticationProvider.Scheme, _authenticationProvider.Token);
 
         try
         {
@@ -123,6 +131,13 @@ public class RunnerHttpClient : IRunnerClient
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to parse runner response body with status {StatusCode}", response.StatusCode);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var authMessage = payload?.Error?.Message ?? payload?.Message ?? "Runner API rejected service authentication.";
+            _logger.LogError("Runner service authentication failed with status {StatusCode}: {Message}", response.StatusCode, authMessage);
+            throw new RunnerAuthenticationException(authMessage);
         }
 
         if (response.IsSuccessStatusCode && payload is not null)

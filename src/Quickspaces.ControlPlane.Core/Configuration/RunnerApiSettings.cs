@@ -11,6 +11,18 @@ public sealed class RunnerApiSettings
     public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
+    /// Static service token used for runner API authentication.
+    /// This token is a control-plane service secret and must never be derived from or forwarded from user GitHub OAuth credentials.
+    /// </summary>
+    public string ServiceToken { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Authorization scheme for the service token.
+    /// Defaults to Bearer.
+    /// </summary>
+    public string AuthenticationScheme { get; set; } = "Bearer";
+
+    /// <summary>
     /// HTTP request timeout in seconds for runner API calls.
     /// </summary>
     public int TimeoutSeconds { get; set; } = 30;

@@ -149,6 +149,13 @@ try
         throw new InvalidOperationException("Runner API base URL is not configured. Set Execution:RunnerApi:BaseUrl.");
     }
 
+    if (string.IsNullOrWhiteSpace(runnerApiSettings.ServiceToken))
+    {
+        throw new InvalidOperationException("Runner API service token is not configured. Set Execution:RunnerApi:ServiceToken.");
+    }
+
+    builder.Services.AddSingleton<IRunnerAuthenticationProvider, StaticRunnerAuthenticationProvider>();
+
     builder.Services.AddHttpClient<IRunnerClient, RunnerHttpClient>(client =>
     {
         client.BaseAddress = new Uri(runnerApiSettings.BaseUrl);
