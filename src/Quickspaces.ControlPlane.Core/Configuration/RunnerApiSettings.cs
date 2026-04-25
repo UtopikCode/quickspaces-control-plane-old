@@ -13,6 +13,8 @@ public sealed class RunnerApiSettings
     /// <summary>
     /// Static service token used for runner API authentication.
     /// This token is a control-plane service secret and must never be derived from or forwarded from user GitHub OAuth credentials.
+    /// Static service token authentication is supported for early v1 deployments only.
+    /// Preferred long-term service authentication mechanisms are mTLS or cloud-native workload identity.
     /// </summary>
     public string ServiceToken { get; set; } = string.Empty;
 

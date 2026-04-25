@@ -244,6 +244,23 @@ Every request checks:
 - User still exists in database (403 if deleted)
 - GitHub scope valid (`user:email`, `repo`)
 
+### Control Plane → Runner Trust Model
+
+- The Control Plane is the only authenticated client of the Runner API.
+- User authentication and authorization end at the Control Plane.
+- User OAuth tokens are never forwarded to the Runner.
+- The Runner never knows about users, accounts, or permissions.
+- The Runner authenticates only the Control Plane using service-to-service authentication.
+- Accepted runner authentication mechanisms:
+  - mTLS (client certificate presented by the Control Plane)
+  - Cloud-native service identity (AWS IAM / workload identity)
+  - Static service token (acceptable for early v1 only)
+- Runner authorization is intentionally minimal:
+  - If the request is from a trusted Control Plane, execute the lifecycle command.
+  - If not, reject the request.
+- The Runner does not re-evaluate user intent, permissions, or workspace access rights.
+- The Runner should not call back into the Control Plane.
+
 ### Implementation
 
 Authentication middleware added in `Api/Program.cs`:

@@ -191,9 +191,19 @@ Set in `appsettings.Development.json` or as environment variables:
     "LogLevel": {
       "Default": "Information"
     }
+  },
+  "Execution": {
+    "RunnerApi": {
+      "ServiceToken": "REPLACE_WITH_RUNNER_API_SERVICE_TOKEN"
+    }
   }
 }
 ```
+
+The API also requires `Execution:RunnerApi:ServiceToken` to be set for runner service authentication.
+
+> In early v1 deployments, the Runner uses a static service token from `Execution:RunnerApi:ServiceToken`.
+> This token is a control-plane secret and must never be derived from or forwarded from user OAuth credentials.
 
 ## Troubleshooting
 
