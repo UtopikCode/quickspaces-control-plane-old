@@ -19,5 +19,5 @@ jobs:
         uses: UtopikCode/github-actions/.github/actions/cleanup-preview-artifacts@main
         with:
           package_name: quickspaces-control-plane
-          nuget_package: QuickSpaces.ControlPlane.Api.Client
+          nuget_package: Quickspaces.ControlPlane.Api.Client
           github_token: ${{ secrets.GITHUB_TOKEN }}
