@@ -9,30 +9,30 @@ permissions:
   packages: write
 
 jobs:
-  ci:
-    uses: UtopikCode/github-actions/.github/workflows/dotnet-ci.yml@main
+  dotnet-build:
+    uses: UtopikCode/github-actions/.github/workflows/dotnet-build.yml@main
     with:
-      solution: QuickspacesControlPlane.sln
-      dotnet-version: '10.0'
+      solution: QuickSpaces.ControlPlane.sln
+      dotnet-version: '10.0'  
 
-  publish:
-    needs: ci
-    uses: UtopikCode/github-actions/.github/workflows/publish.yml@main
+  publish-docker:
+    needs: dotnet-build
+    uses: UtopikCode/github-actions/.github/workflows/docker-publish.yml@main
     with:
-      publish-docker: true
       docker-tags: |
-        ghcr.io/utopikcode/quickspaces-control-plane:main
-      publish-nuget: true
-      nuget-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
+        ghcr.io/utopikcode/quickspaces-control-plane:0.0.0-main
+
+  publish-nuget:
+    needs: dotnet-build
+    uses: UtopikCode/github-actions/.github/workflows/nuget-publish.yml@main
+    with:
+      nuget-project: src/QuickSpaces.ControlPlane.Api.Client/QuickSpaces.ControlPlane.Api.Client.csproj
       nuget-package-version: 0.0.0-main
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
+      openapi-project: src/QuickSpaces.ControlPlane.Api/QuickSpaces.ControlPlane.Api.csproj
+      openapi-dll: src/QuickSpaces.ControlPlane.Api/bin/Release/net10.0/QuickSpaces.ControlPlane.Api.dll
       openapi-output: openapi-main.json
       openapi-version: v1
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client
-      kiota-class-name: QuickspacesControlPlaneClient
-      upload-openapi-artifact: true
-      openapi-artifact-name: openapi-spec
-    secrets:
-      workflow_token: ${{ secrets.GITHUB_TOKEN }}
+      kiota-output: src/QuickSpaces.ControlPlane.Api.Client/Generated
+      kiota-namespace: QuickSpaces.ControlPlane.Api.Client.Generated
+      kiota-class-name: QuickSpacesControlPlaneClient
+      

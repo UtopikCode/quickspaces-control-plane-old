@@ -7,31 +7,43 @@ on:
 permissions:
   contents: read
   packages: write
+  security-events: write
 
 jobs:
-  ci:
-    uses: UtopikCode/github-actions/.github/workflows/dotnet-ci.yml@main
+  dotnet-codeql:
+    uses: UtopikCode/github-actions/.github/workflows/dotnet-codeql.yml@main
     with:
-      solution: QuickspacesControlPlane.sln
+      solution: QuickSpaces.ControlPlane.sln
       dotnet-version: '10.0'
 
-  publish:
-    needs: ci
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    uses: UtopikCode/github-actions/.github/workflows/publish.yml@main
+  dotnet-build:
+    needs: dotnet-codeql
+    uses: UtopikCode/github-actions/.github/workflows/dotnet-build.yml@main
     with:
-      publish-docker: true
+      solution: QuickSpaces.ControlPlane.sln
+      dotnet-version: '10.0'
+
+  publish-docker:
+    needs: dotnet-build
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    uses: UtopikCode/github-actions/.github/workflows/docker-publish.yml@main
+    with:
       docker-tags: |
-        ghcr.io/utopikcode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
-      publish-nuget: true
-      nuget-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
+        ghcr.io/utopikcode/quickspaces-control-plane:0.0.0-alpha.${{ github.event.pull_request.number }}
+
+  publish-nuget:
+    needs: dotnet-build
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    uses: UtopikCode/github-actions/.github/workflows/nuget-publish.yml@main
+    with:
+      nuget-project: src/QuickSpaces.ControlPlane.Api.Client/QuickSpaces.ControlPlane.Api.Client.csproj
       nuget-package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
+      openapi-project: src/QuickSpaces.ControlPlane.Api/QuickSpaces.ControlPlane.Api.csproj
+      openapi-dll: src/QuickSpaces.ControlPlane.Api/bin/Release/net10.0/QuickSpaces.ControlPlane.Api.dll
       openapi-output: openapi.json
       openapi-version: v1
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client
-      kiota-class-name: QuickspacesControlPlaneClient
-    secrets:
-      workflow_token: ${{ secrets.GITHUB_TOKEN }}
+      kiota-output: src/QuickSpaces.ControlPlane.Api.Client/Generated
+      kiota-namespace: QuickSpaces.ControlPlane.Api.Client.Generated
+      kiota-class-name: QuickSpacesControlPlaneClient
+      openapi-upload-artifact: false
+      
