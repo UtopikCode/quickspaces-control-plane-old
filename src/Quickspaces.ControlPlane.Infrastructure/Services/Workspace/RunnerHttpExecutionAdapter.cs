@@ -18,24 +18,47 @@ public class RunnerHttpExecutionAdapter : IWorkspaceExecutionAdapter
     private readonly IRunnerClient _runnerClient;
     private readonly ILogger<RunnerHttpExecutionAdapter> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RunnerHttpExecutionAdapter"/> class.
+    /// </summary>
+    /// <param name="runnerClient">The runner client used to execute workspace lifecycle actions.</param>
+    /// <param name="logger">The logger used for diagnostics.</param>
     public RunnerHttpExecutionAdapter(IRunnerClient runnerClient, ILogger<RunnerHttpExecutionAdapter> logger)
     {
         _runnerClient = runnerClient ?? throw new ArgumentNullException(nameof(runnerClient));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    /// <summary>
+    /// Starts the given workspace using the runner adapter.
+    /// </summary>
+    /// <param name="workspace">The workspace to start.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The lifecycle execution result.</returns>
     public Task<WorkspaceExecutionResult> StartAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default)
     {
         ValidateRunnerAssignment(workspace);
         return SendLifecycleRequestAsync(workspace.RunnerId!, workspace, "running", (runnerId, request, ct) => _runnerClient.StartWorkspaceAsync(runnerId, request, ct), cancellationToken);
     }
 
+    /// <summary>
+    /// Stops the given workspace using the runner adapter.
+    /// </summary>
+    /// <param name="workspace">The workspace to stop.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The lifecycle execution result.</returns>
     public Task<WorkspaceExecutionResult> StopAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default)
     {
         ValidateRunnerAssignment(workspace);
         return SendLifecycleRequestAsync(workspace.RunnerId!, workspace, "stopped", (runnerId, request, ct) => _runnerClient.StopWorkspaceAsync(runnerId, request, ct), cancellationToken);
     }
 
+    /// <summary>
+    /// Gets the current status of the runner-managed workspace.
+    /// </summary>
+    /// <param name="workspace">The workspace to query.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The lifecycle execution result.</returns>
     public async Task<WorkspaceExecutionResult> StatusAsync(WorkspaceModel workspace, CancellationToken cancellationToken = default)
     {
         ValidateRunnerAssignment(workspace);

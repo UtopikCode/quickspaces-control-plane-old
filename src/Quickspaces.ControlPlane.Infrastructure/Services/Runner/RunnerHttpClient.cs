@@ -30,6 +30,12 @@ public class RunnerHttpClient : IRunnerClient
     private readonly IRunnerAuthenticationProvider _authenticationProvider;
     private readonly QuickSpacesRunnerClient _runnerClient;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RunnerHttpClient"/> class.
+    /// </summary>
+    /// <param name="httpClient">The HTTP client used to call the runner service.</param>
+    /// <param name="authenticationProvider">The provider that supplies runner authentication credentials.</param>
+    /// <param name="logger">The logger used for diagnostics.</param>
     public RunnerHttpClient(HttpClient httpClient, IRunnerAuthenticationProvider authenticationProvider, ILogger<RunnerHttpClient> logger)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
@@ -46,6 +52,13 @@ public class RunnerHttpClient : IRunnerClient
         _runnerClient = new QuickSpacesRunnerClient(requestAdapter);
     }
 
+    /// <summary>
+    /// Sends a start request for a workspace to the runner API.
+    /// </summary>
+    /// <param name="runnerId">The runner identifier.</param>
+    /// <param name="request">The workspace action request.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The runner workspace response.</returns>
     public async Task<RunnerWorkspaceResponse> StartWorkspaceAsync(string runnerId, RunnerWorkspaceActionRequest request, CancellationToken cancellationToken = default)
     {
         return await SendLifecycleRequestAsync(
@@ -55,6 +68,13 @@ public class RunnerHttpClient : IRunnerClient
             cancellationToken);
     }
 
+    /// <summary>
+    /// Sends a stop request for a workspace to the runner API.
+    /// </summary>
+    /// <param name="runnerId">The runner identifier.</param>
+    /// <param name="request">The workspace action request.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The runner workspace response.</returns>
     public async Task<RunnerWorkspaceResponse> StopWorkspaceAsync(string runnerId, RunnerWorkspaceActionRequest request, CancellationToken cancellationToken = default)
     {
         return await SendLifecycleRequestAsync(
@@ -64,6 +84,13 @@ public class RunnerHttpClient : IRunnerClient
             cancellationToken);
     }
 
+    /// <summary>
+    /// Gets the current workspace status from the runner API.
+    /// </summary>
+    /// <param name="runnerId">The runner identifier.</param>
+    /// <param name="workspaceId">The workspace identifier.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The runner workspace response.</returns>
     public async Task<RunnerWorkspaceResponse> GetWorkspaceStatusAsync(string runnerId, string workspaceId, CancellationToken cancellationToken = default)
     {
         try

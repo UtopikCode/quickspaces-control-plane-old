@@ -9,6 +9,10 @@ namespace Quickspaces.ControlPlane.Infrastructure.Services.Runner;
 /// </summary>
 public sealed class StaticRunnerAuthenticationProvider : IRunnerAuthenticationProvider
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="StaticRunnerAuthenticationProvider"/> class.
+    /// </summary>
+    /// <param name="runnerApiSettings">The runner API settings used to configure credentials.</param>
     public StaticRunnerAuthenticationProvider(IOptions<RunnerApiSettings> runnerApiSettings)
     {
         var settings = runnerApiSettings?.Value ?? throw new ArgumentNullException(nameof(runnerApiSettings));
@@ -24,6 +28,13 @@ public sealed class StaticRunnerAuthenticationProvider : IRunnerAuthenticationPr
         Token = settings.ServiceToken.Trim();
     }
 
+    /// <summary>
+    /// The authentication scheme used for runner API requests.
+    /// </summary>
     public string Scheme { get; }
+
+    /// <summary>
+    /// The bearer token used for runner API requests.
+    /// </summary>
     public string Token { get; }
 }
