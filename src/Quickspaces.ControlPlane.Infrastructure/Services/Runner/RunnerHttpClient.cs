@@ -1,8 +1,20 @@
+using System;
+using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Kiota.Abstractions;
+using Microsoft.Kiota.Http.HttpClientLibrary;
+using Microsoft.Kiota.Serialization.Json;
+using QuickSpaces.Runner.Api.Client;
+using QuickSpaces.Runner.Api.Client.Api.V1.Workspaces.Item.Start;
+using QuickSpaces.Runner.Api.Client.Api.V1.Workspaces.Item.Stop;
+using QuickSpaces.Runner.Api.Client.Models;
 using Quickspaces.ControlPlane.Core.Dtos.Runner;
 using Quickspaces.ControlPlane.Core.Services.Runner;
 
@@ -16,22 +28,40 @@ public class RunnerHttpClient : IRunnerClient
     private readonly HttpClient _httpClient;
     private readonly ILogger<RunnerHttpClient> _logger;
     private readonly IRunnerAuthenticationProvider _authenticationProvider;
+    private readonly QuickSpacesRunnerClient _runnerClient;
 
     public RunnerHttpClient(HttpClient httpClient, IRunnerAuthenticationProvider authenticationProvider, ILogger<RunnerHttpClient> logger)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _authenticationProvider = authenticationProvider ?? throw new ArgumentNullException(nameof(authenticationProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+        var requestAdapter = new HttpClientRequestAdapter(
+            new RunnerApiAuthenticationProvider(authenticationProvider),
+            new JsonParseNodeFactory(),
+            new JsonSerializationWriterFactory(),
+            httpClient,
+            new ObservabilityOptions());
+
+        _runnerClient = new QuickSpacesRunnerClient(requestAdapter);
     }
 
     public async Task<RunnerWorkspaceResponse> StartWorkspaceAsync(string runnerId, RunnerWorkspaceActionRequest request, CancellationToken cancellationToken = default)
     {
-        return await SendActionAsync(HttpMethod.Post, $"api/v1/runners/{Uri.EscapeDataString(runnerId)}/workspaces/{Uri.EscapeDataString(request.WorkspaceId)}/start", request, cancellationToken);
+        return await SendLifecycleRequestAsync(
+            request.WorkspaceId,
+            request,
+            workspaceId => _runnerClient.Api.V1.Workspaces[workspaceId].Start,
+            cancellationToken);
     }
 
     public async Task<RunnerWorkspaceResponse> StopWorkspaceAsync(string runnerId, RunnerWorkspaceActionRequest request, CancellationToken cancellationToken = default)
     {
-        return await SendActionAsync(HttpMethod.Post, $"api/v1/runners/{Uri.EscapeDataString(runnerId)}/workspaces/{Uri.EscapeDataString(request.WorkspaceId)}/stop", request, cancellationToken);
+        return await SendLifecycleRequestAsync(
+            request.WorkspaceId,
+            request,
+            workspaceId => _runnerClient.Api.V1.Workspaces[workspaceId].Stop,
+            cancellationToken);
     }
 
     public async Task<RunnerWorkspaceResponse> GetWorkspaceStatusAsync(string runnerId, string workspaceId, CancellationToken cancellationToken = default)
@@ -73,23 +103,54 @@ public class RunnerHttpClient : IRunnerClient
         }
     }
 
-    private async Task<RunnerWorkspaceResponse> SendActionAsync(HttpMethod method, string uri, RunnerWorkspaceActionRequest request, CancellationToken cancellationToken)
+    private async Task<RunnerWorkspaceResponse> SendLifecycleRequestAsync(
+        string workspaceId,
+        RunnerWorkspaceActionRequest request,
+        Func<string, object> actionBuilderFactory,
+        CancellationToken cancellationToken)
     {
-        var httpRequest = new HttpRequestMessage(method, uri)
-        {
-            Content = JsonContent.Create(request)
-        };
-
-        httpRequest.Headers.Authorization = new AuthenticationHeaderValue(_authenticationProvider.Scheme, _authenticationProvider.Token);
+        var requestPayload = BuildLifecycleRequest(request);
+        Stream? responseStream = null;
 
         try
         {
-            var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
-            return await ParseResponseAsync(response, cancellationToken);
+            var actionBuilder = actionBuilderFactory(workspaceId);
+            switch (actionBuilder)
+            {
+                case StartRequestBuilder startBuilder:
+                    responseStream = await startBuilder.PostAsync(requestPayload, null, cancellationToken);
+                    break;
+                case StopRequestBuilder stopBuilder:
+                    responseStream = await stopBuilder.PostAsync(requestPayload, null, cancellationToken);
+                    break;
+                default:
+                    throw new InvalidOperationException("Unsupported runner action builder.");
+            }
+
+            return await ParseResponseStreamAsync(responseStream, cancellationToken);
+        }
+        catch (Microsoft.Kiota.Abstractions.ApiException ex) when (ex.ResponseStatusCode == 401 || ex.ResponseStatusCode == 403)
+        {
+            _logger.LogError(ex, "Runner service authentication failed with status {StatusCode}: {Message}", ex.ResponseStatusCode, ex.Message);
+            throw new RunnerAuthenticationException(ex.Message);
+        }
+        catch (Microsoft.Kiota.Abstractions.ApiException ex)
+        {
+            _logger.LogWarning(ex, "Runner lifecycle request failed with status {StatusCode}", ex.ResponseStatusCode);
+            return new RunnerWorkspaceResponse
+            {
+                Status = "error",
+                Message = ex.Message,
+                Error = new RunnerWorkspaceError
+                {
+                    Code = "runner_api_error",
+                    Message = ex.Message
+                }
+            };
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Runner lifecycle request timed out for {Uri}", uri);
+            _logger.LogWarning(ex, "Runner lifecycle request timed out for workspace {WorkspaceId}", workspaceId);
             return new RunnerWorkspaceResponse
             {
                 Status = "error",
@@ -103,7 +164,7 @@ public class RunnerHttpClient : IRunnerClient
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogWarning(ex, "Runner lifecycle request failed for {Uri}", uri);
+            _logger.LogWarning(ex, "Runner lifecycle request failed for workspace {WorkspaceId}", workspaceId);
             return new RunnerWorkspaceResponse
             {
                 Status = "error",
@@ -111,6 +172,91 @@ public class RunnerHttpClient : IRunnerClient
                 Error = new RunnerWorkspaceError
                 {
                     Code = "runner_request_failed",
+                    Message = ex.Message
+                }
+            };
+        }
+    }
+
+    private static LifecycleRequest BuildLifecycleRequest(RunnerWorkspaceActionRequest request)
+    {
+        var lifecycleRequest = new LifecycleRequest
+        {
+            AdapterSettings = new LifecycleRequest_adapterSettings
+            {
+                AdditionalData = request.RuntimeConfig is not null
+                    ? new Dictionary<string, object>(request.RuntimeConfig)
+                    : new Dictionary<string, object>()
+            },
+            ExecutionProfile = null,
+            Parameters = new LifecycleRequest_parameters
+            {
+                AdditionalData = new Dictionary<string, object>()
+            }
+        };
+
+        if (!string.IsNullOrWhiteSpace(request.AdapterType))
+        {
+            lifecycleRequest.AdapterSettings.AdditionalData["adapterType"] = request.AdapterType;
+        }
+
+        if (request.Labels is not null)
+        {
+            lifecycleRequest.AdapterSettings.AdditionalData["labels"] = request.Labels;
+        }
+
+        if (request.ExecutionProfile is not null)
+        {
+            lifecycleRequest.Parameters.AdditionalData["executionProfile"] = request.ExecutionProfile;
+        }
+
+        return lifecycleRequest;
+    }
+
+    private async Task<RunnerWorkspaceResponse> ParseResponseStreamAsync(Stream? responseStream, CancellationToken cancellationToken)
+    {
+        if (responseStream is null || responseStream == Stream.Null)
+        {
+            return new RunnerWorkspaceResponse
+            {
+                Status = "error",
+                Message = "Runner API returned an empty response.",
+                Error = new RunnerWorkspaceError
+                {
+                    Code = "runner_api_error",
+                    Message = "Runner API returned an empty response."
+                }
+            };
+        }
+
+        try
+        {
+            var payload = await JsonSerializer.DeserializeAsync<RunnerWorkspaceResponse>(responseStream, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            }, cancellationToken);
+
+            return payload ?? new RunnerWorkspaceResponse
+            {
+                Status = "error",
+                Message = "Runner API returned an unrecognized response format.",
+                Error = new RunnerWorkspaceError
+                {
+                    Code = "runner_api_error",
+                    Message = "Runner API returned an unrecognized response format."
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to parse runner lifecycle response stream.");
+            return new RunnerWorkspaceResponse
+            {
+                Status = "error",
+                Message = "Failed to parse runner lifecycle response.",
+                Error = new RunnerWorkspaceError
+                {
+                    Code = "runner_response_parse_error",
                     Message = ex.Message
                 }
             };
