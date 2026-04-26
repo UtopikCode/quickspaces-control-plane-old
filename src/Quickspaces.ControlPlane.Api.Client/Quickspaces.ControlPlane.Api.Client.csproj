@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Quickspaces.ControlPlane.Api.Client</PackageId>
+    <Authors>UtopikCode</Authors>
+    <Company>UtopikCode</Company>
+    <Description>Generated API client for the Quickspaces Control Plane.</Description>
+    <PackageTags>Quickspaces ControlPlane API Client</PackageTags>
+    <RepositoryUrl>https://github.com/UtopikCode/quickspaces-control-plane</RepositoryUrl>
+  </PropertyGroup>
+
+</Project>
