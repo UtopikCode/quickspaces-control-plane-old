@@ -4,6 +4,7 @@ WORKDIR /src
 
 COPY QuickspacesControlPlane.sln .
 COPY src/ src/
+COPY tests/ tests/
 
 RUN dotnet restore QuickspacesControlPlane.sln
 
