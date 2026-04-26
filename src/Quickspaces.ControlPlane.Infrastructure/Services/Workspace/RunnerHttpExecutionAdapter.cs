@@ -9,6 +9,7 @@ namespace Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 /// <summary>
 /// Workspace execution adapter that forwards lifecycle commands to the runner HTTP API.
 ///
+/// The Runner is an external execution service for the Control Plane.
 /// User authentication and authorization end at the Control Plane.
 /// Runner requests are authenticated using Control Plane service identity only.
 /// The Runner does not receive or act on user OAuth tokens.

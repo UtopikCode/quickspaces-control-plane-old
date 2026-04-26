@@ -1,3 +1,5 @@
+using Quickspaces.ControlPlane.Core.Dtos.Workspace;
+
 namespace Quickspaces.ControlPlane.Infrastructure.Models;
 
 /// <summary>
@@ -124,10 +126,11 @@ public class Workspace
     public Dictionary<string, object>? RuntimeConfig { get; set; }
 
     /// <summary>
-    /// Optional execution profile metadata.
-    /// This is UI-level metadata only and does not influence placement, credential selection, or reconciliation.
+    /// Optional execution profile.
+    /// This captures execution intent and is passed through to the Runner.
+    /// The control plane does not validate provider, backend, or runtimeConfig semantics.
     /// </summary>
-    public Dictionary<string, object>? ExecutionProfile { get; set; }
+    public ExecutionProfile? ExecutionProfile { get; set; }
 
     /// <summary>
     /// When the last lifecycle state change occurred

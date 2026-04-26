@@ -26,8 +26,8 @@ public class WorkspaceCreateRequest
     public required string Ref { get; set; }
 
     /// <summary>
-    /// Execution adapter type, e.g. aws, gcp, mock.
-    /// The control plane continues to accept adapter_type directly from the client.
+    /// Execution adapter type supplied with workspace metadata.
+    /// The control plane does not choose adapters or infer backend placement.
     /// </summary>
     public string? AdapterType { get; set; }
 
@@ -38,10 +38,11 @@ public class WorkspaceCreateRequest
     public Dictionary<string, object>? RuntimeConfig { get; set; }
 
     /// <summary>
-    /// Optional UI-level execution profile metadata.
-    /// Profile values are stored as metadata only and do not influence placement, credential selection, or automatic reconciliation.
+    /// Optional execution profile that captures execution intent for the Runner.
+    /// Contains provider, backend, and opaque runtimeConfig.
+    /// The control plane does not validate backend semantics or infrastructure fields.
     /// </summary>
-    public Dictionary<string, object>? ExecutionProfile { get; set; }
+    public ExecutionProfile? ExecutionProfile { get; set; }
 
     /// <summary>
     /// Desired state for initial workspace creation. Ignored by the control plane.

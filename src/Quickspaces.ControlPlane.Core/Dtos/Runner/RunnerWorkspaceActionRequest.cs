@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 
 namespace Quickspaces.ControlPlane.Core.Dtos.Runner;
 
@@ -24,8 +25,9 @@ public sealed class RunnerWorkspaceActionRequest
 
     /// <summary>
     /// Optional execution profile data for the workspace.
+    /// The runner receives this as intent only; the control plane does not validate backend semantics.
     /// </summary>
-    public Dictionary<string, object>? ExecutionProfile { get; init; }
+    public ExecutionProfile? ExecutionProfile { get; init; }
 
     /// <summary>
     /// Optional runtime configuration values for the runner.
