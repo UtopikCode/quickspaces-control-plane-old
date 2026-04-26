@@ -163,7 +163,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: true
-          tags: ghcr.io/utopikcode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
           provenance: false
+          push: true
           sbom: false
+          tags: ghcr.io/utopikcode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
