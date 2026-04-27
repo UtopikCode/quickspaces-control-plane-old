@@ -25,15 +25,15 @@ help:
 
 # Restore NuGet packages
 restore:
-	dotnet restore QuickspacesControlPlane.sln
+	dotnet restore Quickspaces.ControlPlane.sln
 
 # Build the solution
 build: restore
-	dotnet build QuickspacesControlPlane.sln --configuration Release --no-restore
+	dotnet build Quickspaces.ControlPlane.sln --configuration Release --no-restore
 
 # Clean build artifacts
 clean:
-	dotnet clean QuickspacesControlPlane.sln
+	dotnet clean Quickspaces.ControlPlane.sln
 	rm -rf bin obj .vs
 
 # Run unit tests
@@ -55,24 +55,24 @@ test: test-unit test-integration
 
 # Run tests with code coverage
 test-coverage: build
-	dotnet test QuickspacesControlPlane.sln \
+	dotnet test Quickspaces.ControlPlane.sln \
 		--configuration Release \
 		--no-build \
 		--collect:"XPlat Code Coverage"
 
 # Lint code with static analysis
 lint: build
-	dotnet build QuickspacesControlPlane.sln --configuration Release --no-restore \
+	dotnet build Quickspaces.ControlPlane.sln --configuration Release --no-restore \
 		/p:EnableNETAnalyzers=true \
 		/p:AnalysisModeAll=AllRules
 
 # Format code
 format:
-	dotnet format QuickspacesControlPlane.sln
+	dotnet format Quickspaces.ControlPlane.sln
 
 # Check formatting without changes
 format-check:
-	dotnet format QuickspacesControlPlane.sln --verify-no-changes
+	dotnet format Quickspaces.ControlPlane.sln --verify-no-changes
 
 # Run the API server
 run: build
@@ -82,7 +82,7 @@ run: build
 debug: restore
 	dotnet watch run --project src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
 publish: clean restore
-	dotnet publish QuickspacesControlPlane.sln \
+	dotnet publish Quickspaces.ControlPlane.sln \
 		--configuration Release \
 		--no-restore \
 		--output ./publish

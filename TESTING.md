@@ -17,13 +17,13 @@ The project uses **xUnit** for unit tests and **xUnit + test containers** for in
 
 ```bash
 # Run all tests
-dotnet test QuickspacesControlPlane.sln
+dotnet test Quickspaces.ControlPlane.sln
 
 # Run with verbose output
-dotnet test QuickspacesControlPlane.sln --verbosity normal
+dotnet test Quickspaces.ControlPlane.sln --verbosity normal
 
 # Run with detailed logging
-dotnet test QuickspacesControlPlane.sln --logger "console;verbosity=detailed"
+dotnet test Quickspaces.ControlPlane.sln --logger "console;verbosity=detailed"
 ```
 
 ### Unit Tests Only
@@ -43,7 +43,7 @@ dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.Control
 
 ```bash
 # Generate coverage report
-dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
+dotnet test Quickspaces.ControlPlane.sln --collect:XPlat Code Coverage
 
 # Coverage is output to: TestResults/[guid]/coverage.cobertura.xml
 ```
@@ -282,7 +282,7 @@ All tests are automatically run on pull requests via GitHub Actions:
 
 ```yaml
 # .github/workflows/test.yml runs:
-- dotnet test QuickspacesControlPlane.sln
+- dotnet test Quickspaces.ControlPlane.sln
 ```
 
 PRs cannot merge unless all tests pass.

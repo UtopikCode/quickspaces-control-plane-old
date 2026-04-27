@@ -53,7 +53,7 @@ cd quickspaces-control-plane
 docker-compose up -d postgres
 
 # Build and run
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 dotnet run --project Quickspaces.ControlPlane.Api
 ```
 
@@ -118,7 +118,7 @@ For detailed setup, see [QUICKSTART.md](QUICKSTART.md).
 
 ```bash
 # Build
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 
 # Run
 dotnet run --project Quickspaces.ControlPlane.Api
@@ -131,7 +131,7 @@ dotnet watch run --project Quickspaces.ControlPlane.Api
 
 ```bash
 # All tests
-dotnet test QuickspacesControlPlane.sln
+dotnet test Quickspaces.ControlPlane.sln
 
 # Unit tests only
 dotnet test Quickspaces.ControlPlane.Tests
@@ -144,10 +144,10 @@ dotnet test Quickspaces.ControlPlane.Integration.Tests
 
 ```bash
 # Format
-dotnet format QuickspacesControlPlane.sln
+dotnet format Quickspaces.ControlPlane.sln
 
 # Lint (release build with analyzers)
-dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true
+dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true
 ```
 
 ---
@@ -199,7 +199,7 @@ For detailed spec, see [API.md](API.md).
 - `src/Quickspaces.ControlPlane.Api/Program.cs` — DI setup, middleware, configuration
 - `src/Quickspaces.ControlPlane.Infrastructure/Data/ControlPlaneDbContext.cs` — EF Core DbContext
 - `src/Quickspaces.ControlPlane.Infrastructure/Models/` — Domain entities
-- `QuickspacesControlPlane.sln` — Solution file (all projects)
+- `Quickspaces.ControlPlane.sln` — Solution file (all projects)
 
 ---
 

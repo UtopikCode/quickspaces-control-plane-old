@@ -23,10 +23,11 @@
                 "ms-dotnettools.csharp",
                 "ms-dotnettools.vscode-dotnet-runtime",
                 "ms-ossdata.vscode-pgsql",
-                "ms-vscode.makefile-tools"
+                "ms-vscode.makefile-tools",
+                "github.vscode-github-actions"
             ],
             "settings": {
-                "dotnet.defaultSolutionOrFolder": "${workspaceFolder}/QuickspacesControlPlane.sln",
+                "dotnet.defaultSolutionOrFolder": "${workspaceFolder}/Quickspaces.ControlPlane.sln",
                 "omnisharp.enableEditorConfigSupport": true,
                 "omnisharp.enableRoslynAnalyzers": true,
                 "editor.formatOnSave": true,

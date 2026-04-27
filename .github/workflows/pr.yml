@@ -13,14 +13,14 @@ jobs:
   dotnet-codeql:
     uses: UtopikCode/github-actions/.github/workflows/dotnet-codeql.yml@main
     with:
-      solution: QuickspacesControlPlane.sln
+      solution: Quickspaces.ControlPlane.sln
       dotnet-version: '10.0'
 
   dotnet-build:
     needs: dotnet-codeql
     uses: UtopikCode/github-actions/.github/workflows/dotnet-build.yml@main
     with:
-      solution: QuickspacesControlPlane.sln
+      solution: Quickspaces.ControlPlane.sln
       dotnet-version: '10.0'
 
   publish-docker:

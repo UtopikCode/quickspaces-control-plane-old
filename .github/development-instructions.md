@@ -46,10 +46,10 @@ This file defines how code must be written, tested, and maintained in the QuickS
 
 ## Common Dev Commands
 
-- `dotnet build QuickspacesControlPlane.sln`
+- `dotnet build Quickspaces.ControlPlane.sln`
 - `dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj`
 - `dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj`
-- `dotnet format QuickspacesControlPlane.sln`
+- `dotnet format Quickspaces.ControlPlane.sln`
 - `dotnet watch run --project src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj`
 
 ## AI Implementation Checklist

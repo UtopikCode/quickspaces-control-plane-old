@@ -35,8 +35,8 @@ createdb quickspaces_dev
 ### 3. Restore Dependencies & Build
 
 ```bash
-dotnet restore QuickspacesControlPlane.sln
-dotnet build QuickspacesControlPlane.sln --configuration Debug
+dotnet restore Quickspaces.ControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln --configuration Debug
 ```
 
 ### 4. Run Migrations
@@ -57,10 +57,10 @@ The API will be available at `http://localhost:8080` with:
 
 ```bash
 # Debug build (default)
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 
 # Release build
-dotnet build QuickspacesControlPlane.sln --configuration Release
+dotnet build Quickspaces.ControlPlane.sln --configuration Release
 ```
 
 ### Running the API
@@ -77,7 +77,7 @@ dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 
 ```bash
 # Run all tests
-dotnet test QuickspacesControlPlane.sln
+dotnet test Quickspaces.ControlPlane.sln
 
 # Run unit tests only
 dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
@@ -86,20 +86,20 @@ dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.
 dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 
 # Run with verbose output
-dotnet test QuickspacesControlPlane.sln --verbosity normal
+dotnet test Quickspaces.ControlPlane.sln --verbosity normal
 
 # Generate coverage report
-dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
+dotnet test Quickspaces.ControlPlane.sln --collect:XPlat Code Coverage
 ```
 
 ### Code Quality
 
 ```bash
 # Format code (required before commit)
-dotnet format QuickspacesControlPlane.sln
+dotnet format Quickspaces.ControlPlane.sln
 
 # Run linting (as part of Release build)
-dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
+dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
 ```
 
 ## Project Structure
