@@ -8,7 +8,7 @@ COPY nuget.config ./
 COPY src/ src/
 COPY tests/ tests/
 
-RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
+RUN --mount=type=secret,id=github_token,env=PAT \
     dotnet restore Quickspaces.ControlPlane.sln \
         --configfile nuget.config
 

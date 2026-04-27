@@ -91,13 +91,39 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
     private string BuildAbsoluteUrl(string relativePath)
     {
         var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext?.Request is not { Scheme: { }, Host: { } host } request)
+        if (httpContext?.Request is not { Scheme: { } scheme, Host: { } host } request)
         {
-            return new Uri(new Uri("http://localhost"), relativePath).ToString();
+            return new Uri(new Uri("http://localhost"), NormalizePath(relativePath)).ToString();
         }
 
-        var scheme = request.Scheme;
-        var hostValue = host.Value;
-        return new UriBuilder(scheme, hostValue) { Path = relativePath }.Uri.ToString();
+        if (string.IsNullOrWhiteSpace(host.Host))
+        {
+            return new Uri(new Uri("http://localhost"), NormalizePath(relativePath)).ToString();
+        }
+
+        var uriBuilder = new UriBuilder
+        {
+            Scheme = scheme,
+            Host = host.Host,
+            Path = NormalizePath(relativePath)
+        };
+
+        if (host.Port.HasValue)
+        {
+            uriBuilder.Port = host.Port.Value;
+        }
+
+        return uriBuilder.Uri.ToString();
+    }
+
+    private static string NormalizePath(string relativePath)
+    {
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            return "/";
+        }
+
+        return relativePath.StartsWith("/") ? relativePath : "/" + relativePath;
     }
 }
+5
