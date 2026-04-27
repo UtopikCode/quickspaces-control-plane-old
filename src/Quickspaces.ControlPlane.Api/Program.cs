@@ -3,9 +3,13 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Quickspaces.ControlPlane.Infrastructure;
@@ -26,7 +30,6 @@ using Quickspaces.ControlPlane.Infrastructure.Services.Event;
 using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
-using Microsoft.AspNetCore.HttpOverrides;
 
 // Configure Serilog logging
 Log.Logger = new LoggerConfiguration()
@@ -289,4 +292,25 @@ catch (Exception ex)
 finally
 {
     await Log.CloseAndFlushAsync();
+}
+
+public class Startup
+{
+    public void ConfigureServices(IServiceCollection services)
+    {
+        services.AddDataProtection();
+        services.AddEndpointsApiExplorer();
+        services.AddControllers();
+        services.AddSwaggerGen();
+    }
+
+    public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+    {
+        app.UseRouting();
+        app.UseEndpoints(endpoints => endpoints.MapControllers());
+    }
+}
+
+public class StartupProduction : Startup
+{
 }
