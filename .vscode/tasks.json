@@ -7,7 +7,7 @@
       "type": "shell",
       "args": [
         "build",
-        "QuickspacesControlPlane.sln",
+        "Quickspaces.ControlPlane.sln",
         "--configuration",
         "Debug"
       ],
@@ -30,7 +30,7 @@
       "args": [
         "watch",
         "build",
-        "QuickspacesControlPlane.sln",
+        "Quickspaces.ControlPlane.sln",
         "--configuration",
         "Debug"
       ],
@@ -80,7 +80,7 @@
       "type": "shell",
       "args": [
         "build",
-        "QuickspacesControlPlane.sln",
+        "Quickspaces.ControlPlane.sln",
         "--configuration",
         "Release"
       ],
@@ -137,7 +137,7 @@
       "type": "shell",
       "args": [
         "test",
-        "QuickspacesControlPlane.sln",
+        "Quickspaces.ControlPlane.sln",
         "--configuration",
         "Debug",
         "--collect:XPlat Code Coverage"
@@ -155,7 +155,7 @@
       "type": "shell",
       "args": [
         "format",
-        "QuickspacesControlPlane.sln"
+        "Quickspaces.ControlPlane.sln"
       ],
       "presentation": {
         "echo": true,
@@ -170,7 +170,7 @@
       "type": "shell",
       "args": [
         "build",
-        "QuickspacesControlPlane.sln",
+        "Quickspaces.ControlPlane.sln",
         "--configuration",
         "Release",
         "/p:EnableNETAnalyzers=true",

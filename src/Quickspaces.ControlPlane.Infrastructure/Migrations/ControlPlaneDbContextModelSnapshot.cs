@@ -158,6 +158,10 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<int>("ActualState")
                         .HasColumnType("integer");
 
+                    b.Property<string>("AdapterType")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -165,6 +169,9 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("DevContainerConfig")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExecutionProfile")
                         .HasColumnType("text");
 
                     b.Property<string>("Labels")
@@ -209,6 +216,9 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<string>("RunnerId")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
+
+                    b.Property<string>("RuntimeConfig")
+                        .HasColumnType("text");
 
                     b.Property<string>("TtlPolicy")
                         .HasColumnType("text");

@@ -3,16 +3,9 @@
     "dockerComposeFile": "docker-compose.yml",
     "service": "devcontainer",
     "workspaceFolder": "/workspaces/quickspaces-control-plane",
-    "forwardPorts": [8080],
+    "postCreateCommand": "bash -lc 'dotnet tool install --global dotnet-ef --version 10.0.5'",
     "containerEnv": {
         "DOTNET_USE_POLLING_FILE_WATCHER": "1"
-    },
-    "portsAttributes": {
-        "8080": {
-            "label": "Web Server",
-            "onAutoForward": "notify",
-            "visibility": "public"
-        }
     },
     "remoteUser": "vscode",
     "customizations": {
