@@ -10,7 +10,7 @@ COPY tests/ tests/
 
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN \
     dotnet restore Quickspaces.ControlPlane.sln \
-        --configfile nuget.config'
+        --configfile nuget.config
 
 RUN dotnet publish src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj \
         -c Release \
