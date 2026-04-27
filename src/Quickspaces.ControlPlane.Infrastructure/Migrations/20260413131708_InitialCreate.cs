@@ -80,6 +80,9 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     RepositoryName = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                     RepositoryProvider = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                     RepositoryUrl = table.Column<string>(type: "text", nullable: true),
+                    AdapterType = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                    ExecutionProfile = table.Column<string>(type: "text", nullable: true),
+                    RuntimeConfig = table.Column<string>(type: "text", nullable: true),
                     Ref = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                     DesiredState = table.Column<int>(type: "integer", nullable: false),
                     ActualState = table.Column<int>(type: "integer", nullable: false),
@@ -89,6 +92,8 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     TtlPolicy = table.Column<string>(type: "text", nullable: true),
                     Labels = table.Column<string>(type: "text", nullable: true),
+                    LastErrorAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    LastErrorMessage = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     DevContainerConfig = table.Column<string>(type: "text", nullable: true),
                     WorkspaceSettings = table.Column<string>(type: "text", nullable: true),
                     UserId = table.Column<Guid>(type: "uuid", nullable: true)

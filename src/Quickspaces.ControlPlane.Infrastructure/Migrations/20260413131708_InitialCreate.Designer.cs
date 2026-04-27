@@ -206,6 +206,21 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<string>("RepositoryUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("AdapterType")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ExecutionProfile")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RuntimeConfig")
+                        .HasColumnType("text");
+                    b.Property<DateTime?>("LastErrorAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
                     b.Property<string>("TtlPolicy")
                         .HasColumnType("text");
 
