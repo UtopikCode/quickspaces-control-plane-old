@@ -32,14 +32,14 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             Scheme = "bearer",
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
-            Description = "JWT Bearer token from GitHub App authentication."
+            Description = "JWT Bearer token from OAuth authentication."
         };
         document.Components.SecuritySchemes["Bearer"] = bearerScheme;
 
-        var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/github-app/login");
-        var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/github/token");
+        var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/login");
+        var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/token");
 
-        // OAuth2 scheme for GitHub OAuth App flow
+        // OAuth2 scheme for OAuth authorization flow
         var oauth2Scheme = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.OAuth2,
@@ -126,4 +126,3 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         return relativePath.StartsWith("/") ? relativePath : "/" + relativePath;
     }
 }
-5

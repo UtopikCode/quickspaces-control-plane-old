@@ -137,7 +137,7 @@ try
 
     // Configure authentication and runner HTTP client options
     builder.Services
-        .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
+        .Configure<OAuthSettings>(builder.Configuration.GetSection("Authentication:OAuth"))
         .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
         .Configure<RunnerApiSettings>(builder.Configuration.GetSection("Execution:RunnerApi"));
 
@@ -252,8 +252,8 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        var gitHubClientId = app.Configuration["Authentication:GitHubApp:ClientId"] ?? "empty";
-        var gitHubClientSecret = app.Configuration["Authentication:GitHubApp:ClientSecret"] ?? "";
+        var oauthClientId = app.Configuration["Authentication:OAuth:ClientId"] ?? "empty";
+        var oauthClientSecret = app.Configuration["Authentication:OAuth:ClientSecret"] ?? "";
 
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
@@ -265,9 +265,9 @@ try
                 .AddPreferredSecuritySchemes("OAuth2")
                 .AddAuthorizationCodeFlow("OAuth2", flow =>
                 {
-                    flow.ClientId = gitHubClientId;
-                    flow.ClientSecret = gitHubClientSecret;
-                    flow.RedirectUri = "/api/v1/auth/github-app/callback";
+                    flow.ClientId = oauthClientId;
+                    flow.ClientSecret = oauthClientSecret;
+                    flow.RedirectUri = "/api/v1/auth/oauth/callback";
                 })
                 .AddDefaultScopes("OAuth2", ["user", "repo"])
                 .EnablePersistentAuthentication();

@@ -183,7 +183,7 @@ public class AuditEvent
 
 ```
 Health:          GET  /api/v1/health                    # Public, no auth
-Auth:            POST /api/v1/auth/github-app/token  # GitHub App installation token exchange
+Auth:            POST /api/v1/auth/oauth/token  # OAuth token exchange
                  POST /api/v1/auth/logout             # Clear session
 Workspaces:      GET  /api/v1/workspaces                 # List
                  POST /api/v1/workspaces                 # Create
@@ -228,13 +228,12 @@ All errors return:
 
 ## Authentication & Authorization
 
-### GitHub App Installation Flow
+### OAuth Authorization Flow
 
-1. **Client submits installation ID** → `POST /api/v1/auth/github-app/token`
-2. **Backend creates GitHub App JWT** → signs with app private key
-3. **Backend requests installation access token** → GitHub API
-4. **Session token created** → JWT returned to client
-5. **Authorization header required** → `Authorization: Bearer <jwt_token>`
+1. **Client exchanges authorization code** → `POST /api/v1/auth/oauth/token`
+2. **Backend validates the access token or authorization code** → OAuth provider
+3. **Session token created** → JWT returned to client
+4. **Authorization header required** → `Authorization: Bearer <jwt_token>`
 
 ### Token Validation
 

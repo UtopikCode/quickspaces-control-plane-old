@@ -12,7 +12,7 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 
 - ✅ A control plane for workspace metadata and lifecycle
 - ✅ A coordinator for runner assignment and scheduling
-- ✅ A GitHub-aware authorization service (GitHub App installation flow)
+- ✅ An OAuth authorization service (OAuth authorization code and token exchange flow)
 - ✅ An audit event logging system
 - ✅ RESTful API with OpenAPI 3.1 documentation (Scalar UI)
 - ✅ Clean architecture with separated concerns (Core, Infrastructure, Api layers)
@@ -35,7 +35,7 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 | **API Docs** | OpenAPI 3.1 (Scalar UI) |
 | **Testing** | xUnit, Moq |
 | **Logging** | Serilog (console + rolling files) |
-| **Authentication** | GitHub App installation flow |
+| **Authentication** | OAuth authorization flow |
 | **Architecture** | Clean Architecture 3-layer pattern |
 
 ---
@@ -161,7 +161,7 @@ GET /api/v1/health → {"status": "healthy"}
 
 ### Authentication
 ```
-POST   /api/v1/auth/github-app/token      # Exchange GitHub App installation ID for a session token
+POST   /api/v1/auth/oauth/token           # Exchange OAuth token for a session token
 POST   /api/v1/auth/logout                # Clear session
 ```
 

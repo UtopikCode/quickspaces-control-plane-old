@@ -30,7 +30,7 @@ public class AuthControllerTests
         var logger = Mock.Of<ILogger<AuthController>>();
         var memoryCache = new MemoryCache(new MemoryCacheOptions());
 
-        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new GitHubAppSettings()))
+        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new OAuthSettings()))
         {
             ControllerContext = new ControllerContext
             {
@@ -40,12 +40,12 @@ public class AuthControllerTests
 
         controller.ControllerContext.HttpContext.Request.Scheme = "https";
         controller.ControllerContext.HttpContext.Request.Host = new HostString("api.example.com");
-        controller.ControllerContext.HttpContext.Request.Path = "/api/v1/auth/github-app/login";
+        controller.ControllerContext.HttpContext.Request.Path = "/api/v1/auth/oauth/login";
 
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper
             .Setup(x => x.Action(It.IsAny<UrlActionContext>()))
-            .Returns("https://api.example.com/api/v1/auth/github-app/callback");
+            .Returns("https://api.example.com/api/v1/auth/oauth/callback");
         controller.Url = urlHelper.Object;
 
         var result = controller.Login(null, null, "vscode://utopikcode.quickspaces/callback", "external-state", null);
@@ -62,7 +62,7 @@ public class AuthControllerTests
         var logger = Mock.Of<ILogger<AuthController>>();
         var memoryCache = new MemoryCache(new MemoryCacheOptions());
 
-        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new GitHubAppSettings()))
+        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new OAuthSettings()))
         {
             ControllerContext = new ControllerContext
             {
@@ -88,11 +88,11 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task ExchangeGitHubToken_WithAuthorizationHeader_ReturnsControlPlaneToken()
+    public async Task ExchangeOAuthToken_WithAuthorizationHeader_ReturnsControlPlaneToken()
     {
         var authService = new Mock<IAuthService>(MockBehavior.Strict);
         authService
-            .Setup(x => x.ExchangeGitHubAccessTokenAsync("github-token", It.IsAny<CancellationToken>()))
+            .Setup(x => x.ExchangeAccessTokenAsync("github-token", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new OAuthCallbackResponse
             {
                 Token = "control-plane-jwt",
@@ -105,14 +105,14 @@ public class AuthControllerTests
         var logger = Mock.Of<ILogger<AuthController>>();
         var memoryCache = new MemoryCache(new MemoryCacheOptions());
 
-        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new GitHubAppSettings()));
+        var controller = new AuthController(authService.Object, logger, memoryCache, Options.Create(new OAuthSettings()));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext()
         };
         controller.ControllerContext.HttpContext.Request.Headers["Authorization"] = "Bearer github-token";
 
-        var result = await controller.ExchangeGitHubToken(new AuthController.GitHubTokenExchangeRequest(), CancellationToken.None);
+        var result = await controller.ExchangeOAuthToken(new AuthController.OAuthTokenExchangeRequest(), CancellationToken.None);
 
         result.Should().BeOfType<OkObjectResult>();
         var okResult = result as OkObjectResult;
@@ -126,6 +126,6 @@ public class AuthControllerTests
         tokenProperty!.GetValue(response)?.Should().Be("control-plane-jwt");
         typeProperty!.GetValue(response)?.Should().Be("Bearer");
 
-        authService.Verify(x => x.ExchangeGitHubAccessTokenAsync("github-token", It.IsAny<CancellationToken>()), Times.Once);
+        authService.Verify(x => x.ExchangeAccessTokenAsync("github-token", It.IsAny<CancellationToken>()), Times.Once);
     }
 }

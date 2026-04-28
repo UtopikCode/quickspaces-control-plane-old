@@ -1,6 +1,7 @@
+version: '3.9'
+
 services:
   postgres:
-    container_name: quickspaces-postgres
     environment:
       POSTGRES_DB: quickspaces
       POSTGRES_PASSWORD: postgres
@@ -18,7 +19,6 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   quickspaces:
-    container_name: quickspaces
     depends_on:
       postgres:
         condition: service_healthy
@@ -32,6 +32,5 @@ services:
         target: 8080
     restart: unless-stopped
 
-version: '3.9'
 volumes:
   postgres_data: null

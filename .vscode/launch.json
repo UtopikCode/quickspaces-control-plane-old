@@ -12,7 +12,7 @@
             "cwd": "${workspaceFolder}/src/Quickspaces.ControlPlane.Api",
             "stopAtEntry": false,
             "launchBrowser": {
-                "enabled": false
+                "enabled": true
             },
             "serverReadyAction": {
                 "pattern": "Now listening on:\\s+(https?://\\S+)",

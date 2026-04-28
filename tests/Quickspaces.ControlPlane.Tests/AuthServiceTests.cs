@@ -22,9 +22,9 @@ public class AuthServiceTests
 
 
     [Fact]
-    public void GetProviderAuthUrl_ReturnsGitHubAppOAuthAuthorizeUrl_WhenGitHubAppOAuthConfigured()
+    public void GetProviderAuthUrl_ReturnsOAuthAuthorizeUrl_WhenOAuthConfigured()
     {
-        var githubAppSettings = new GitHubAppSettings
+        var oauthSettings = new OAuthSettings
         {
             ClientId = "my-github-app-client-id",
             ClientSecret = "my-github-app-client-secret",
@@ -33,21 +33,21 @@ public class AuthServiceTests
 
         using var dbContext = CreateDbContext();
         var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
-        var service = CreateAuthService(dbContext, httpClientFactory, githubAppSettings: githubAppSettings);
+        var service = CreateAuthService(dbContext, httpClientFactory, oauthSettings: oauthSettings);
 
-        var authUrl = service.GetProviderAuthUrl("test-state", "https://api.example.com/api/v1/auth/github-app/callback", null, null, "read:user");
+        var authUrl = service.GetProviderAuthUrl("test-state", "https://api.example.com/api/v1/auth/oauth/callback", null, null, "read:user");
 
         authUrl.Should().StartWith("https://github.com/login/oauth/authorize?");
         authUrl.Should().Contain("client_id=my-github-app-client-id");
-        authUrl.Should().Contain("redirect_uri=https%3A%2F%2Fapi.example.com%2Fapi%2Fv1%2Fauth%2Fgithub-app%2Fcallback");
+        authUrl.Should().Contain("redirect_uri=https%3A%2F%2Fapi.example.com%2Fapi%2Fv1%2Fauth%2Foauth%2Fcallback");
         authUrl.Should().Contain("state=test-state");
         authUrl.Should().Contain("scope=read%3Auser");
     }
 
     [Fact]
-    public async Task ExchangeGitHubAuthorizationCodeAsync_ReturnsSessionToken_WhenGitHubAppOAuthConfigured()
+    public async Task ExchangeAuthorizationCodeAsync_ReturnsSessionToken_WhenOAuthConfigured()
     {
-        var githubAppSettings = new GitHubAppSettings
+        var oauthSettings = new OAuthSettings
         {
             ClientId = "my-github-app-client-id",
             ClientSecret = "my-github-app-client-secret"
@@ -91,20 +91,20 @@ public class AuthServiceTests
 
         using var dbContext = CreateDbContext();
         var httpClientFactory = CreateHttpClientFactory(handler);
-        var service = CreateAuthService(dbContext, httpClientFactory, githubAppSettings: githubAppSettings);
+        var service = CreateAuthService(dbContext, httpClientFactory, oauthSettings: oauthSettings);
 
-        var result = await service.ExchangeGitHubAuthorizationCodeAsync("test-code", "https://api.example.com/api/v1/auth/github-app/callback");
+        var result = await service.ExchangeAuthorizationCodeAsync("test-code", "https://api.example.com/api/v1/auth/oauth/callback");
 
-        result.Provider.Should().Be("github-app");
+        result.Provider.Should().Be("oauth");
         result.ProviderUserId.Should().Be("12345");
         result.Username.Should().Be("testuser");
         result.Token.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
-    public async Task ExchangeGitHubAccessTokenAsync_ReturnsSessionToken_WhenGitHubTokenHasRequiredScopes()
+    public async Task ExchangeAccessTokenAsync_ReturnsSessionToken_WhenTokenHasRequiredScopes()
     {
-        var githubAppSettings = new GitHubAppSettings
+        var oauthSettings = new OAuthSettings
         {
             RequiredAccessTokenScopes = "repo"
         };
@@ -133,11 +133,11 @@ public class AuthServiceTests
 
         using var dbContext = CreateDbContext();
         var httpClientFactory = CreateHttpClientFactory(handler);
-        var service = CreateAuthService(dbContext, httpClientFactory, githubAppSettings: githubAppSettings);
+        var service = CreateAuthService(dbContext, httpClientFactory, oauthSettings: oauthSettings);
 
-        var result = await service.ExchangeGitHubAccessTokenAsync("valid-token");
+        var result = await service.ExchangeAccessTokenAsync("valid-token");
 
-        result.Provider.Should().Be("github");
+        result.Provider.Should().Be("oauth");
         result.ProviderUserId.Should().Be("12345");
         result.Username.Should().Be("testuser");
         result.Token.Should().NotBeNullOrWhiteSpace();
@@ -147,10 +147,10 @@ public class AuthServiceTests
     private static AuthService CreateAuthService(
         ControlPlaneDbContext dbContext,
         IHttpClientFactory httpClientFactory,
-        GitHubAppSettings? githubAppSettings = null,
+        OAuthSettings? oauthSettings = null,
         JwtSettings? jwtSettings = null)
     {
-        var githubAppMock = Options.Create(githubAppSettings ?? new GitHubAppSettings());
+        var oauthSettingsMock = Options.Create(oauthSettings ?? new OAuthSettings());
         var jwtMock = Options.Create(jwtSettings ?? new JwtSettings
         {
             SigningKey = "default-test-signing-key-1234567890"
@@ -160,7 +160,7 @@ public class AuthServiceTests
             NullLogger<AuthService>.Instance,
             dbContext,
             httpClientFactory,
-            githubAppMock,
+            oauthSettingsMock,
             jwtMock);
     }
 

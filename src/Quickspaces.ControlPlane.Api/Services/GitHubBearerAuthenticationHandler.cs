@@ -20,7 +20,7 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ControlPlaneDbContext _dbContext;
-    private readonly GitHubAppSettings _githubAppSettings;
+    private readonly OAuthSettings _oauthSettings;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GitHubBearerAuthenticationHandler"/> class.
@@ -30,19 +30,19 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
     /// <param name="encoder">The URL encoder.</param>
     /// <param name="httpClientFactory">The HTTP client factory.</param>
     /// <param name="dbContext">The control plane database context.</param>
-    /// <param name="githubAppSettings">GitHub application settings.</param>
+    /// <param name="oauthSettings">OAuth settings.</param>
     public GitHubBearerAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
         IHttpClientFactory httpClientFactory,
         ControlPlaneDbContext dbContext,
-        IOptions<GitHubAppSettings> githubAppSettings)
+        IOptions<OAuthSettings> oauthSettings)
         : base(options, logger, encoder)
     {
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
-        _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
+        _oauthSettings = oauthSettings?.Value ?? throw new ArgumentNullException(nameof(oauthSettings));
     }
 
     /// <summary>
@@ -110,10 +110,10 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
             return null;
         }
 
-        var requiredScopes = _githubAppSettings.RequiredAccessTokenScopes?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var requiredScopes = _oauthSettings.RequiredAccessTokenScopes?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (requiredScopes is not null && requiredScopes.Any() && !HasRequiredScopes(response, requiredScopes))
         {
-            Logger.LogWarning("GitHub token missing required scopes: {RequiredScopes}", _githubAppSettings.RequiredAccessTokenScopes);
+            Logger.LogWarning("GitHub token missing required scopes: {RequiredScopes}", _oauthSettings.RequiredAccessTokenScopes);
             return null;
         }
 
