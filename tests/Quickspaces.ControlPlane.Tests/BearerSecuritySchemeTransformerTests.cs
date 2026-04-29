@@ -44,10 +44,10 @@ public class BearerSecuritySchemeTransformerTests
 
         var oauth2SchemeValue = oauth2Scheme!;
         oauth2SchemeValue.Flows.Should().NotBeNull();
-        var authorizationCodeFlow = oauth2SchemeValue.Flows.AuthorizationCode;
+        var authorizationCodeFlow = oauth2SchemeValue.Flows!.AuthorizationCode;
         authorizationCodeFlow.Should().NotBeNull();
 
-        authorizationCodeFlow.AuthorizationUrl.ToString().Should().Be("https://api.example.com:5001/api/v1/auth/oauth/login");
-        authorizationCodeFlow.TokenUrl.ToString().Should().Be("https://api.example.com:5001/api/v1/auth/oauth/token");
+        authorizationCodeFlow!.AuthorizationUrl!.ToString().Should().Be("https://api.example.com:5001/api/v1/auth/oauth/login");
+        authorizationCodeFlow.TokenUrl!.ToString().Should().Be("https://api.example.com:5001/api/v1/auth/oauth/token");
     }
 }

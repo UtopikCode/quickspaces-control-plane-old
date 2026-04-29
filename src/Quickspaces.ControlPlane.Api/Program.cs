@@ -294,8 +294,14 @@ finally
     await Log.CloseAndFlushAsync();
 }
 
+/// <summary>
+/// Configures services and middleware for the Quickspaces Control Plane API.
+/// </summary>
 public class Startup
 {
+    /// <summary>
+    /// Adds required services to the dependency injection container.
+    /// </summary>
     public void ConfigureServices(IServiceCollection services)
     {
         services.AddDataProtection();
@@ -304,6 +310,9 @@ public class Startup
         services.AddSwaggerGen();
     }
 
+    /// <summary>
+    /// Configures the HTTP request pipeline.
+    /// </summary>
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
         app.UseRouting();
@@ -311,10 +320,16 @@ public class Startup
     }
 }
 
+/// <summary>
+/// Startup configuration used in production environments.
+/// </summary>
 public class StartupProduction : Startup
 {
 }
 
+/// <summary>
+/// The main program entry point for the Quickspaces Control Plane API.
+/// </summary>
 public partial class Program
 {
 }
