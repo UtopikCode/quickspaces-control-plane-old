@@ -55,15 +55,23 @@ public class RunnerHttpClientTests
         parametersProperty.Should().NotBeNull();
         executionProfileProperty.Should().NotBeNull();
 
-        var adapterSettings = adapterSettingsProperty!.GetValue(lifecycleRequest) as IDictionary<string, object>;
-        adapterSettings.Should().NotBeNull();
-        adapterSettings![("adapterType")].Should().Be("test-adapter");
-        adapterSettings![("labels")].Should().BeEquivalentTo(request.Labels);
-        adapterSettings![("key")].Should().Be("value");
+        var adapterSettingsObject = adapterSettingsProperty!.GetValue(lifecycleRequest);
+        var adapterSettingsAdditionalData = adapterSettingsObject!
+            .GetType()
+            .GetProperty("AdditionalData")!
+            .GetValue(adapterSettingsObject) as IDictionary<string, object>;
+        adapterSettingsAdditionalData.Should().NotBeNull();
+        adapterSettingsAdditionalData!["adapterType"].Should().Be("test-adapter");
+        adapterSettingsAdditionalData!["labels"].Should().BeEquivalentTo(request.Labels);
+        adapterSettingsAdditionalData!["key"].Should().Be("value");
 
-        var parameters = parametersProperty!.GetValue(lifecycleRequest) as IDictionary<string, object>;
-        parameters.Should().NotBeNull();
-        parameters![("executionProfile")].Should().NotBeNull();
+        var parametersObject = parametersProperty!.GetValue(lifecycleRequest);
+        var parametersAdditionalData = parametersObject!
+            .GetType()
+            .GetProperty("AdditionalData")!
+            .GetValue(parametersObject) as IDictionary<string, object>;
+        parametersAdditionalData.Should().NotBeNull();
+        parametersAdditionalData!["executionProfile"].Should().NotBeNull();
 
         var executionProfile = executionProfileProperty!.GetValue(lifecycleRequest);
         executionProfile.Should().BeOfType<string>();

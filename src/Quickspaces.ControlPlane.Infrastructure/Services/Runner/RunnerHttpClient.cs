@@ -175,25 +175,31 @@ public class RunnerHttpClient : IRunnerClient
             ExecutionProfile = request.ExecutionProfile is not null
                 ? JsonSerializer.Serialize(request.ExecutionProfile)
                 : null,
-            AdapterSettings = request.RuntimeConfig is not null
-                ? new Dictionary<string, object>(request.RuntimeConfig)
-                : new Dictionary<string, object>(),
-            Parameters = new Dictionary<string, object>()
+            AdapterSettings = new RunnerApiClient.Models.LifecycleRequest_adapterSettings
+            {
+                AdditionalData = request.RuntimeConfig is not null
+                    ? new Dictionary<string, object>(request.RuntimeConfig)
+                    : new Dictionary<string, object>()
+            },
+            Parameters = new RunnerApiClient.Models.LifecycleRequest_parameters
+            {
+                AdditionalData = new Dictionary<string, object>()
+            }
         };
 
         if (!string.IsNullOrWhiteSpace(request.AdapterType))
         {
-            lifecycleRequest.AdapterSettings["adapterType"] = request.AdapterType;
+            lifecycleRequest.AdapterSettings.AdditionalData["adapterType"] = request.AdapterType;
         }
 
         if (request.Labels is not null)
         {
-            lifecycleRequest.AdapterSettings["labels"] = request.Labels;
+            lifecycleRequest.AdapterSettings.AdditionalData["labels"] = request.Labels;
         }
 
         if (request.ExecutionProfile is not null)
         {
-            lifecycleRequest.Parameters["executionProfile"] = request.ExecutionProfile;
+            lifecycleRequest.Parameters.AdditionalData["executionProfile"] = request.ExecutionProfile;
         }
 
         return lifecycleRequest;
