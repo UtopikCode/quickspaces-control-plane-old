@@ -143,6 +143,77 @@ public class AuthServiceTests
         result.Token.Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public void GetProviderAuthUrl_Throws_WhenOAuthNotConfigured()
+    {
+        using var dbContext = CreateDbContext();
+        var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
+        var service = CreateAuthService(dbContext, httpClientFactory);
+
+        Action action = () => service.GetProviderAuthUrl("test-state", "https://api.example.com/api/v1/auth/oauth/callback", null, null, null);
+
+        action.Should().Throw<InvalidOperationException>()
+            .WithMessage("OAuth client credentials are not configured. Set Authentication:OAuth:ClientId and Authentication:OAuth:ClientSecret.");
+    }
+
+    [Fact]
+    public async Task ExchangeAuthorizationCodeAsync_Throws_WhenCodeIsMissing()
+    {
+        var oauthSettings = new OAuthSettings
+        {
+            ClientId = "my-github-app-client-id",
+            ClientSecret = "my-github-app-client-secret"
+        };
+
+        using var dbContext = CreateDbContext();
+        var httpClientFactory = CreateHttpClientFactory(new DelegatingHandlerStub());
+        var service = CreateAuthService(dbContext, httpClientFactory, oauthSettings: oauthSettings);
+
+        Func<Task> action = async () => await service.ExchangeAuthorizationCodeAsync(string.Empty, "https://api.example.com/api/v1/auth/oauth/callback");
+
+        await action.Should().ThrowAsync<ArgumentException>()
+            .WithMessage("Authorization code is required.*");
+    }
+
+    [Fact]
+    public async Task ExchangeAccessTokenAsync_Throws_WhenRequiredScopesMissing()
+    {
+        var oauthSettings = new OAuthSettings
+        {
+            RequiredAccessTokenScopes = "repo"
+        };
+
+        var handler = new DelegatingHandlerStub(request =>
+        {
+            if (request.Method == HttpMethod.Get && request.RequestUri?.PathAndQuery == "/user")
+            {
+                var responseBody = new
+                {
+                    id = 12345,
+                    login = "testuser"
+                };
+
+                var json = JsonContent.Create(responseBody).ReadAsStringAsync().Result;
+                var response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+                };
+                response.Headers.Add("X-OAuth-Scopes", "read:user");
+                return Task.FromResult(response);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+
+        using var dbContext = CreateDbContext();
+        var httpClientFactory = CreateHttpClientFactory(handler);
+        var service = CreateAuthService(dbContext, httpClientFactory, oauthSettings: oauthSettings);
+
+        Func<Task> action = async () => await service.ExchangeAccessTokenAsync("valid-token");
+
+        await action.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Access token is missing required scopes.");
+    }
 
     private static AuthService CreateAuthService(
         ControlPlaneDbContext dbContext,

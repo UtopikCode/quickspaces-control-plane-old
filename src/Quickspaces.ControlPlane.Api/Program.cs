@@ -314,3 +314,7 @@ public class Startup
 public class StartupProduction : Startup
 {
 }
+
+public partial class Program
+{
+}
