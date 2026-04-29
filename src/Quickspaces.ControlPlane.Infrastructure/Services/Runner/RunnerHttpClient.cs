@@ -100,11 +100,18 @@ public class RunnerHttpClient : IRunnerClient
             ? string.Join("; ", response.Errors)
             : null;
 
+        if (string.IsNullOrWhiteSpace(errors))
+        {
+            errors = null;
+        }
+
+        var succeeded = response.Success == true;
+
         return new RunnerWorkspaceResponse
         {
-            Status = response.Success ? "success" : "error",
-            Message = errors ?? (response.Success ? "Runner action completed successfully." : "Runner API returned an error."),
-            Error = string.IsNullOrWhiteSpace(errors)
+            Status = succeeded ? "success" : "error",
+            Message = errors ?? (succeeded ? "Runner action completed successfully." : "Runner API returned an error."),
+            Error = errors is null
                 ? null
                 : new RunnerWorkspaceError
                 {
@@ -161,9 +168,9 @@ public class RunnerHttpClient : IRunnerClient
     }
 
 
-    private static LifecycleRequest BuildLifecycleRequest(RunnerWorkspaceActionRequest request)
+    private static RunnerApiClient.Models.LifecycleRequest BuildLifecycleRequest(RunnerWorkspaceActionRequest request)
     {
-        var lifecycleRequest = new LifecycleRequest
+        var lifecycleRequest = new RunnerApiClient.Models.LifecycleRequest
         {
             ExecutionProfile = request.ExecutionProfile is not null
                 ? JsonSerializer.Serialize(request.ExecutionProfile)

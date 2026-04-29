@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text.Json;
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Quickspaces.ControlPlane.Core.Dtos.Runner;
+using Quickspaces.ControlPlane.Core.Dtos.Workspace;
+using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
+using Quickspaces.Runner.Api.Client.Models;
+using Xunit;
+
+namespace Quickspaces.ControlPlane.Tests;
+
+public class RunnerHttpClientTests
+{
+    [Fact]
+    public void BuildLifecycleRequest_MapsRunnerWorkspaceActionRequest_ToExternalLifecycleRequest()
+    {
+        var request = new RunnerWorkspaceActionRequest
+        {
+            WorkspaceId = "workspace-1",
+            DesiredState = "running",
+            AdapterType = "test-adapter",
+            RuntimeConfig = new Dictionary<string, object>
+            {
+                ["key"] = "value"
+            },
+            Labels = new Dictionary<string, string>
+            {
+                ["env"] = "dev"
+            },
+            ExecutionProfile = new ExecutionProfile
+            {
+                Provider = "provider1",
+                Backend = "backend1",
+                RuntimeConfig = new Dictionary<string, object>
+                {
+                    ["profileKey"] = "profileValue"
+                }
+            }
+        };
+
+        var method = typeof(RunnerHttpClient).GetMethod("BuildLifecycleRequest", BindingFlags.NonPublic | BindingFlags.Static);
+        method.Should().NotBeNull();
+
+        var lifecycleRequest = method!.Invoke(null, new object[] { request });
+        lifecycleRequest.Should().NotBeNull();
+
+        var lifecycleType = lifecycleRequest!.GetType();
+        var adapterSettingsProperty = lifecycleType.GetProperty("AdapterSettings");
+        var parametersProperty = lifecycleType.GetProperty("Parameters");
+        var executionProfileProperty = lifecycleType.GetProperty("ExecutionProfile");
+
+        adapterSettingsProperty.Should().NotBeNull();
+        parametersProperty.Should().NotBeNull();
+        executionProfileProperty.Should().NotBeNull();
+
+        var adapterSettings = adapterSettingsProperty!.GetValue(lifecycleRequest) as IDictionary<string, object>;
+        adapterSettings.Should().NotBeNull();
+        adapterSettings![("adapterType")].Should().Be("test-adapter");
+        adapterSettings![("labels")].Should().BeEquivalentTo(request.Labels);
+        adapterSettings![("key")].Should().Be("value");
+
+        var parameters = parametersProperty!.GetValue(lifecycleRequest) as IDictionary<string, object>;
+        parameters.Should().NotBeNull();
+        parameters![("executionProfile")].Should().NotBeNull();
+
+        var executionProfile = executionProfileProperty!.GetValue(lifecycleRequest);
+        executionProfile.Should().BeOfType<string>();
+        executionProfile!.ToString().Should().Contain("provider1");
+        executionProfile.ToString().Should().Contain("backend1");
+        executionProfile.ToString().Should().Contain("profileKey");
+    }
+
+    [Fact]
+    public void ConvertLifecycleResponse_MapsExternalLifecycleResponse_ToRunnerWorkspaceResponse()
+    {
+        var lifecycleResponse = new LifecycleResponse
+        {
+            Success = true,
+            Errors = new List<string>(),
+            ActualState = null
+        };
+
+        var method = typeof(RunnerHttpClient).GetMethod("ConvertLifecycleResponse", BindingFlags.NonPublic | BindingFlags.Instance);
+        method.Should().NotBeNull();
+
+        var instance = new RunnerHttpClient(new HttpClient(), new TestRunnerAuthenticationProvider(), NullLogger<RunnerHttpClient>.Instance);
+        var result = method!.Invoke(instance, new object?[] { lifecycleResponse });
+
+        result.Should().NotBeNull();
+        var workspaceResponse = result as RunnerWorkspaceResponse;
+        workspaceResponse.Should().NotBeNull();
+        workspaceResponse!.Status.Should().Be("success");
+        workspaceResponse.Message.Should().Be("Runner action completed successfully.");
+        workspaceResponse.Error.Should().BeNull();
+    }
+
+    private sealed class TestRunnerAuthenticationProvider : Quickspaces.ControlPlane.Core.Services.Runner.IRunnerAuthenticationProvider
+    {
+        public string Scheme => "Bearer";
+        public string Token => "token";
+    }
+}
