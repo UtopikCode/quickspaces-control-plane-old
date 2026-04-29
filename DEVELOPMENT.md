@@ -99,7 +99,7 @@ dotnet test Quickspaces.ControlPlane.sln --collect:XPlat Code Coverage
 dotnet format Quickspaces.ControlPlane.sln
 
 # Run linting (as part of Release build)
-dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
+dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules /p:TreatWarningsAsErrors=true
 ```
 
 ## Project Structure

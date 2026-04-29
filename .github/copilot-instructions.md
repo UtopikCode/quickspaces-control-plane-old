@@ -1,4 +1,4 @@
-# QuickSpaces Global Copilot Instructions
+# Quickspaces Global Copilot Instructions
 
 These instructions codify the invariant architecture and security model that must never be violated.
 
@@ -7,7 +7,7 @@ These instructions codify the invariant architecture and security model that mus
 - This system is strictly **edge-triggered**.
   - No background polling, no reconciliation loops, no agents.
   - Nothing happens unless an explicit request arrives.
-- QuickSpaces enforces strict separation of concern:
+- Quickspaces enforces strict separation of concern:
   - Control Plane decides **WHEN** execution happens.
   - Runner executes **HOW** execution happens.
   - Execution adapters implement **WHAT** happens.

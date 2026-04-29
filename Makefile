@@ -38,14 +38,14 @@ clean:
 
 # Run unit tests
 test-unit: build
-	dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj \
+	dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj \
 		--configuration Release \
 		--no-build \
 		--verbosity normal
 
 # Run integration tests
 test-integration: build
-	dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj \
+	dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj \
 		--configuration Release \
 		--no-build \
 		--verbosity normal
@@ -64,7 +64,8 @@ test-coverage: build
 lint: build
 	dotnet build Quickspaces.ControlPlane.sln --configuration Release --no-restore \
 		/p:EnableNETAnalyzers=true \
-		/p:AnalysisModeAll=AllRules
+		/p:AnalysisModeAll=AllRules \
+		/p:TreatWarningsAsErrors=true
 
 # Format code
 format:

@@ -14,7 +14,7 @@ using Quickspaces.ControlPlane.Infrastructure.Models;
 namespace Quickspaces.ControlPlane.Api.Services;
 
 /// <summary>
-/// Authenticates requests using a GitHub bearer token and maps the GitHub user to a QuickSpaces account.
+/// Authenticates requests using a GitHub bearer token and maps the GitHub user to a Quickspaces account.
 /// </summary>
 public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
@@ -76,7 +76,7 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
                 return AuthenticateResult.Fail("GitHub token validation failed.");
             }
 
-            var account = await ResolveQuickSpacesAccountAsync(githubUser, Context.RequestAborted);
+            var account = await ResolveQuickspacesAccountAsync(githubUser, Context.RequestAborted);
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, account.Id.ToString()),
@@ -139,7 +139,7 @@ public sealed class GitHubBearerAuthenticationHandler : AuthenticationHandler<Au
         return requiredScopes.All(required => grantedScopes.Contains(required.Trim().ToLowerInvariant()));
     }
 
-    private async Task<User> ResolveQuickSpacesAccountAsync(GitHubUserResponse githubUser, CancellationToken cancellationToken)
+    private async Task<User> ResolveQuickspacesAccountAsync(GitHubUserResponse githubUser, CancellationToken cancellationToken)
     {
         var username = githubUser.Login ?? githubUser.Name ?? $"github-user-{githubUser.Id}";
         var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.GitHubUserId == githubUser.Id, cancellationToken);

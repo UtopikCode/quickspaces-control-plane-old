@@ -147,7 +147,7 @@ dotnet test Quickspaces.ControlPlane.Integration.Tests
 dotnet format Quickspaces.ControlPlane.sln
 
 # Lint (release build with analyzers)
-dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true
+dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:TreatWarningsAsErrors=true
 ```
 
 ---

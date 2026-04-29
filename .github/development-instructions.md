@@ -1,6 +1,6 @@
 # Development Hygiene Instructions
 
-This file defines how code must be written, tested, and maintained in the QuickSpaces Control Plane API repo.
+This file defines how code must be written, tested, and maintained in the Quickspaces Control Plane API repo.
 
 ## Formatting and Style
 

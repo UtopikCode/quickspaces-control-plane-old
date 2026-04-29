@@ -31,7 +31,7 @@ public class ControlPlaneDbContext : DbContext
     /// <summary>
     /// Runners table
     /// </summary>
-    public DbSet<Runner> Runners { get; set; } = null!;
+    public DbSet<Quickspaces.ControlPlane.Infrastructure.Models.Runner> Runners { get; set; } = null!;
 
     /// <summary>
     /// Events table for audit logging
@@ -134,7 +134,7 @@ public class ControlPlaneDbContext : DbContext
         });
 
         // Configure Runners
-        modelBuilder.Entity<Runner>(entity =>
+        modelBuilder.Entity<Quickspaces.ControlPlane.Infrastructure.Models.Runner>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
