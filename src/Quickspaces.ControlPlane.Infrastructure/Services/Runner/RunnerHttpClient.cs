@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Kiota.Abstractions;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Microsoft.Kiota.Serialization.Json;
-using Quickspaces.Runner.Api.Client;
+using RunnerApiClient = Quickspaces.Runner.Api.Client;
 using Quickspaces.Runner.Api.Client.Models;
 using Quickspaces.ControlPlane.Core.Dtos.Runner;
 using Quickspaces.ControlPlane.Core.Services.Runner;
@@ -28,7 +28,7 @@ public class RunnerHttpClient : IRunnerClient
     private readonly HttpClient _httpClient;
     private readonly ILogger<RunnerHttpClient> _logger;
     private readonly IRunnerAuthenticationProvider _authenticationProvider;
-    private readonly QuickspacesRunnerApiClient _runnerClient;
+    private readonly RunnerApiClient.QuickspacesRunnerApiClient _runnerClient;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RunnerHttpClient"/> class.
@@ -49,7 +49,7 @@ public class RunnerHttpClient : IRunnerClient
             httpClient,
             new ObservabilityOptions());
 
-        _runnerClient = new QuickspacesRunnerApiClient(httpClient);
+        _runnerClient = new RunnerApiClient.QuickspacesRunnerApiClient(httpClient);
     }
 
     /// <summary>
