@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: quickspaces-postgres
+    container_name: quickspaces-control-plane-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -18,7 +18,7 @@ services:
 
   devcontainer:
     image: mcr.microsoft.com/devcontainers/dotnet:10.0-noble
-    container_name: quickspaces-devcontainer
+    container_name: quickspaces-control-plane-devcontainer
     volumes:
       - ..:/workspaces/quickspaces-control-plane:cached
     working_dir: /workspaces/quickspaces-control-plane
