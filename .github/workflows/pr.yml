@@ -43,7 +43,7 @@ jobs:
       openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
       openapi-output: openapi.json
       openapi-version: v1
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated/src
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
       kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
       kiota-class-name: QuickspacesControlPlaneClient
       openapi-upload-artifact: false
@@ -59,7 +59,7 @@ jobs:
       openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
       openapi-output: openapi.json
       openapi-version: v1
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated/src
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
       kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
       kiota-class-name: QuickspacesControlPlaneClient
       openapi-upload-artifact: false
