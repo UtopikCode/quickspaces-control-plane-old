@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <QuickspacesRunnerApiClientVersion>$(QUICKSPACES_RUNNER_API_CLIENT_VERSION)</QuickspacesRunnerApiClientVersion>
+    <QuickspacesRunnerApiClientVersion Condition="'$(QuickspacesRunnerApiClientVersion)' == ''">0.0.0-main</QuickspacesRunnerApiClientVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,7 +24,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.5" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.5" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.5" />
-    <PackageReference Include="Quickspaces.Runner.Api.Client" Version="0.0.0-alpha.3" />
+    <PackageReference Include="Quickspaces.Runner.Api.Client" Version="$(QuickspacesRunnerApiClientVersion)" />
   </ItemGroup>
 
   <ItemGroup>
