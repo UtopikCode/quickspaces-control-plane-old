@@ -47,4 +47,19 @@ jobs:
       kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
       kiota-class-name: QuickspacesControlPlaneClient
       openapi-upload-artifact: false
-      
+  
+  publish-npm:
+    needs: dotnet-build
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    uses: UtopikCode/github-actions/.github/workflows/npm-publish.yml@main
+    with:
+      package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
+      package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
+      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
+      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
+      openapi-output: openapi.json
+      openapi-version: v1
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
+      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
+      kiota-class-name: QuickspacesControlPlaneClient
+      openapi-upload-artifact: false
