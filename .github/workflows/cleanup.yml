@@ -14,7 +14,8 @@ jobs:
     name: Cleanup PR Docker image and NuGet package
     uses: UtopikCode/github-actions/.github/workflows/cleanup-preview-artifacts.yml@main
     with:
-      github-token: ${{ secrets.GITHUB_TOKEN }}
       docker-package: quickspaces-control-plane
       npm-package: '@utopikcode/quickspaces-control-plane-api-client'
       nuget-package: Quickspaces.ControlPlane.Api.Client
+    secrets:
+      github-token: ${{ secrets.GITHUB_TOKEN }}
