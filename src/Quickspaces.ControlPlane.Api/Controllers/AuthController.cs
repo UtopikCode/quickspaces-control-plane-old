@@ -23,24 +23,24 @@ public class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly ILogger<AuthController> _logger;
     private readonly IMemoryCache _cache;
-    private readonly GitHubAppSettings _githubAppSettings;
+    private readonly OAuthSettings _oauthSettings;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AuthController" />
     /// </summary>
-    public AuthController(IAuthService authService, ILogger<AuthController> logger, IMemoryCache cache, IOptions<GitHubAppSettings> githubAppSettings)
+    public AuthController(IAuthService authService, ILogger<AuthController> logger, IMemoryCache cache, IOptions<OAuthSettings> oauthSettings)
     {
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
-        _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
+        _oauthSettings = oauthSettings?.Value ?? throw new ArgumentNullException(nameof(oauthSettings));
     }
 
     /// <summary>
-    /// Initiate GitHub App login flow.
+    /// Initiate OAuth login flow.
     /// Supports both direct web flow and Scalar UI OAuth2 Authorization Code flow.
     /// </summary>
-    [HttpGet("github-app/login")]
+    [HttpGet("oauth/login")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public IActionResult Login(
@@ -50,9 +50,9 @@ public class AuthController : ControllerBase
         [FromQuery(Name = "state")] string? state,
         [FromQuery(Name = "scope")] string? scope)
     {
-        var provider = Request.Path.Value?.Contains("github-app", StringComparison.OrdinalIgnoreCase) == true
-            ? "github-app"
-            : "github";
+        var provider = Request.Path.Value?.Contains("oauth", StringComparison.OrdinalIgnoreCase) == true
+            ? "oauth"
+            : "oauth";
 
         try
         {
@@ -94,13 +94,13 @@ public class AuthController : ControllerBase
                 _logger.LogInformation("Storing external OAuth state and redirect for provider: {Provider}", provider);
             }
 
-            // Use our own callback URL as the redirect_uri for GitHub or GitHub App
-            var gitHubRedirectUri = GetOAuthRedirectUri(provider);
+            // Use our own callback URL as the redirect_uri for OAuth
+            var redirectUriForProvider = GetOAuthRedirectUri(provider);
 
-            // Get GitHub App OAuth URL
-            var authUrl = _authService.GetProviderAuthUrl(internalState, gitHubRedirectUri, null, null, scope);
+            // Get OAuth URL
+            var authUrl = _authService.GetProviderAuthUrl(internalState, redirectUriForProvider, null, null, scope);
 
-            _logger.LogInformation("Initiating OAuth login for {Provider} -> GitHub", provider);
+            _logger.LogInformation("Initiating OAuth login for {Provider}", provider);
             return Redirect(authUrl);
         }
         catch (ArgumentException ex)
@@ -129,9 +129,9 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// OAuth callback handler from GitHub
+    /// OAuth callback handler from provider
     /// </summary>
-    [HttpGet("github-app/callback")]
+    [HttpGet("oauth/callback")]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesResponseType(typeof(OAuthCallbackResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -140,13 +140,13 @@ public class AuthController : ControllerBase
         [FromQuery(Name = "state")] string? callbackState,
         CancellationToken cancellationToken)
     {
-        const string provider = "github-app";
+        const string provider = "oauth";
 
         try
         {
             if (!string.IsNullOrWhiteSpace(callbackState) && !ValidateOAuthState(provider, callbackState))
             {
-                _logger.LogWarning("GitHub callback state validation failed for provider: {Provider}", provider);
+                _logger.LogWarning("OAuth callback state validation failed for provider: {Provider}", provider);
                 return BadRequest(
                     new ErrorResponse
                     {
@@ -167,8 +167,8 @@ public class AuthController : ControllerBase
                     });
             }
 
-            var appResponse = await _authService.ExchangeGitHubAuthorizationCodeAsync(code, GetOAuthRedirectUri(provider), cancellationToken);
-            _logger.LogInformation("GitHub App OAuth authenticated for code exchange");
+            var appResponse = await _authService.ExchangeAuthorizationCodeAsync(code, GetOAuthRedirectUri(provider), cancellationToken);
+            _logger.LogInformation("OAuth authenticated for code exchange");
 
             var externalAppRedirectUri = Request.Cookies[$"oauth_external_redirect_{provider}"];
             var externalAppState = Request.Cookies[$"oauth_external_state_{provider}"];
@@ -177,7 +177,7 @@ public class AuthController : ControllerBase
             {
                 if (!IsValidRedirectUri(externalAppRedirectUri))
                 {
-                    _logger.LogWarning("Rejecting untrusted redirect URI in GitHub App callback");
+                    _logger.LogWarning("Rejecting untrusted redirect URI in OAuth callback");
                     return BadRequest(
                         new ErrorResponse
                         {
@@ -193,7 +193,7 @@ public class AuthController : ControllerBase
                 var tempAuthCode = Guid.NewGuid().ToString("N");
                 _cache.Set($"oauth_auth_code_{tempAuthCode}", appResponse, TimeSpan.FromMinutes(5));
 
-                _logger.LogInformation("Created temporary auth code for GitHub App OAuth2 flow");
+                _logger.LogInformation("Created temporary auth code for OAuth2 flow");
 
                 var redirectWithCode = $"{externalAppRedirectUri}?code={Uri.EscapeDataString(tempAuthCode)}&state={Uri.EscapeDataString(externalAppState)}";
                 return Redirect(redirectWithCode);
@@ -218,10 +218,10 @@ public class AuthController : ControllerBase
     /// <summary>
     /// Exchange temporary authorization code for JWT token (for Scalar UI OAuth2 flow)
     /// </summary>
-    [HttpPost("github/token")]
+    [HttpPost("oauth/token")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ExchangeGitHubToken([FromForm] GitHubTokenExchangeRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> ExchangeOAuthToken([FromForm] OAuthTokenExchangeRequest request, CancellationToken cancellationToken)
     {
         try
         {
@@ -254,30 +254,30 @@ public class AuthController : ControllerBase
                 });
             }
 
-            var githubToken = !string.IsNullOrWhiteSpace(request?.GitHubToken)
-                ? request.GitHubToken
+            var accessToken = !string.IsNullOrWhiteSpace(request?.AccessToken)
+                ? request.AccessToken
                 : GetAuthorizationBearerToken();
 
-            if (string.IsNullOrWhiteSpace(githubToken))
+            if (string.IsNullOrWhiteSpace(accessToken))
             {
-                _logger.LogWarning("Token exchange request missing GitHub access token");
+                _logger.LogWarning("Token exchange request missing access token");
                 return BadRequest(
                     new ErrorResponse
                     {
                         Error = "invalid_token",
                         Code = StatusCodes.Status400BadRequest,
-                        Message = "GitHub access token not provided"
+                        Message = "Access token not provided"
                     });
             }
 
-            var tokenResponse = await _authService.ExchangeGitHubAccessTokenAsync(githubToken, cancellationToken);
-            _logger.LogInformation("Token exchange successful using GitHub access token");
+            var tokenResponse = await _authService.ExchangeAccessTokenAsync(accessToken, cancellationToken);
+            _logger.LogInformation("Token exchange successful using access token");
             return Ok(new
             {
                 access_token = tokenResponse.Token,
                 token_type = "Bearer",
                 expires_in = (int)Math.Max(0, (tokenResponse.ExpiresAt - DateTime.UtcNow).TotalSeconds),
-                scope = _githubAppSettings.RequiredAccessTokenScopes
+                scope = _oauthSettings.RequiredAccessTokenScopes
             });
         }
         catch (ArgumentException ex)
@@ -393,7 +393,7 @@ public class AuthController : ControllerBase
             throw new InvalidOperationException("Unable to determine request host for OAuth redirect URI.");
         }
 
-        var callbackPath = "/api/v1/auth/github-app/callback";
+        var callbackPath = "/api/v1/auth/oauth/callback";
 
         return $"{scheme}://{host}{callbackPath}";
     }
@@ -500,9 +500,9 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Request model for GitHub token exchange via form data.
+    /// Request model for OAuth token exchange via form data.
     /// </summary>
-    public sealed record GitHubTokenExchangeRequest
+    public sealed record OAuthTokenExchangeRequest
     {
         /// <summary>
         /// Gets or sets the grant type (authorization_code).
@@ -511,7 +511,7 @@ public class AuthController : ControllerBase
         public string? GrantType { get; init; }
 
         /// <summary>
-        /// Gets or sets the authorization code from GitHub.
+        /// Gets or sets the authorization code.
         /// </summary>
         [FromForm(Name = "code")]
         public string? Code { get; init; }
@@ -541,10 +541,10 @@ public class AuthController : ControllerBase
         public string? State { get; init; }
 
         /// <summary>
-        /// Gets or sets the GitHub access token for direct token exchange.
+        /// Gets or sets the access token for direct token exchange.
         /// </summary>
-        [FromForm(Name = "github_token")]
-        public string? GitHubToken { get; init; }
+        [FromForm(Name = "access_token")]
+        public string? AccessToken { get; init; }
     }
 
     private sealed record OAuthState

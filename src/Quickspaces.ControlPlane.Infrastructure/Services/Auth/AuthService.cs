@@ -29,7 +29,7 @@ public class AuthService : IAuthService
     private readonly ILogger<AuthService> _logger;
     private readonly ControlPlaneDbContext _dbContext;
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly GitHubAppSettings _githubAppSettings;
+    private readonly OAuthSettings _oauthSettings;
     private readonly JwtSettings _jwtSettings;
 
     /// <summary>
@@ -39,38 +39,38 @@ public class AuthService : IAuthService
         ILogger<AuthService> logger,
         ControlPlaneDbContext dbContext,
         IHttpClientFactory httpClientFactory,
-        IOptions<GitHubAppSettings> githubAppSettings,
+        IOptions<OAuthSettings> oauthSettings,
         IOptions<JwtSettings> jwtSettings)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
-        _githubAppSettings = githubAppSettings?.Value ?? throw new ArgumentNullException(nameof(githubAppSettings));
+        _oauthSettings = oauthSettings?.Value ?? throw new ArgumentNullException(nameof(oauthSettings));
         _jwtSettings = jwtSettings?.Value ?? throw new ArgumentNullException(nameof(jwtSettings));
     }
 
 
     /// <summary>
-    /// Get GitHub App OAuth authorization URL.
+    /// Get the OAuth provider authorization URL.
     /// </summary>
     public string GetProviderAuthUrl(string state, string? redirectUri = null, string? codeChallenge = null, string? codeChallengeMethod = null, string? scope = null)
     {
-        return BuildGitHubAppOAuthAuthorizeUrl(redirectUri, state, scope);
+        return BuildOAuthAuthorizeUrl(redirectUri, state, scope);
     }
 
     /// <summary>
-    /// Exchange GitHub OAuth authorization code for user identity and session token
+    /// Exchange an OAuth authorization code for user identity and session token
     /// </summary>
-    public async Task<OAuthCallbackResponse> ExchangeGitHubAuthorizationCodeAsync(string code, string? redirectUri, CancellationToken cancellationToken = default)
+    public async Task<OAuthCallbackResponse> ExchangeAuthorizationCodeAsync(string code, string? redirectUri, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
             throw new ArgumentException("Authorization code is required.", nameof(code));
         }
 
-        if (!IsGitHubAppOAuthConfigured())
+        if (!IsOAuthConfigured())
         {
-            throw new InvalidOperationException("GitHub App OAuth client credentials are not configured. Set Authentication:GitHubApp:ClientId and Authentication:GitHubApp:ClientSecret.");
+            throw new InvalidOperationException("OAuth client credentials are not configured. Set Authentication:OAuth:ClientId and Authentication:OAuth:ClientSecret.");
         }
 
         var client = _httpClientFactory.CreateClient("GitHub");
@@ -86,8 +86,6 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = userProfile.Id,
                 GitHubUsername = username,
-                GitHubToken = tokenResponse.AccessToken,
-                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -96,8 +94,6 @@ public class AuthService : IAuthService
         else
         {
             user.GitHubUsername = username;
-            user.GitHubToken = tokenResponse.AccessToken;
-            user.TokenExpiresAt = null;
             user.UpdatedAt = DateTime.UtcNow;
             _dbContext.Users.Update(user);
         }
@@ -110,7 +106,7 @@ public class AuthService : IAuthService
         return new OAuthCallbackResponse
         {
             Token = jwt,
-            Provider = "github-app",
+            Provider = "oauth",
             Username = username,
             ProviderUserId = userProfile.Id.ToString(),
             ExpiresAt = expiresAt
@@ -118,17 +114,17 @@ public class AuthService : IAuthService
     }
 
     /// <summary>
-    /// Exchange a GitHub access token for a control plane session token.
+    /// Exchange an OAuth access token for a control plane session token.
     /// </summary>
-    public async Task<OAuthCallbackResponse> ExchangeGitHubAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default)
+    public async Task<OAuthCallbackResponse> ExchangeAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(accessToken))
         {
-            throw new ArgumentException("GitHub access token is required.", nameof(accessToken));
+            throw new ArgumentException("Access token is required.", nameof(accessToken));
         }
 
         var client = _httpClientFactory.CreateClient("GitHub");
-        var userProfile = await GetGitHubUserProfileAsync(client, accessToken, cancellationToken, _githubAppSettings.RequiredAccessTokenScopes?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        var userProfile = await GetGitHubUserProfileAsync(client, accessToken, cancellationToken, _oauthSettings.RequiredAccessTokenScopes?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
         var user = await UpsertGitHubUserAsync(userProfile, accessToken, cancellationToken);
 
@@ -138,7 +134,7 @@ public class AuthService : IAuthService
         return new OAuthCallbackResponse
         {
             Token = jwt,
-            Provider = "github",
+            Provider = "oauth",
             Username = user.GitHubUsername,
             ProviderUserId = userProfile.Id.ToString(),
             ExpiresAt = expiresAt
@@ -196,20 +192,20 @@ public class AuthService : IAuthService
     }
 
 
-    private string BuildGitHubAppOAuthAuthorizeUrl(string? redirectUri = null, string? state = null, string? scope = null)
+    private string BuildOAuthAuthorizeUrl(string? redirectUri = null, string? state = null, string? scope = null)
     {
-        if (!IsGitHubAppOAuthConfigured())
+        if (!IsOAuthConfigured())
         {
-            throw new InvalidOperationException("GitHub App OAuth client credentials are not configured. Set Authentication:GitHubApp:ClientId and Authentication:GitHubApp:ClientSecret.");
+            throw new InvalidOperationException("OAuth client credentials are not configured. Set Authentication:OAuth:ClientId and Authentication:OAuth:ClientSecret.");
         }
 
         var oauthScope = !string.IsNullOrWhiteSpace(scope)
             ? scope.Trim()
-            : _githubAppSettings.OAuthScope;
+            : _oauthSettings.OAuthScope;
 
         var authorizeUrl = new StringBuilder("https://github.com/login/oauth/authorize");
         authorizeUrl.Append("?client_id=");
-        authorizeUrl.Append(Uri.EscapeDataString(_githubAppSettings.ClientId));
+        authorizeUrl.Append(Uri.EscapeDataString(_oauthSettings.ClientId));
 
         if (!string.IsNullOrWhiteSpace(redirectUri))
         {
@@ -239,12 +235,12 @@ public class AuthService : IAuthService
         string? redirectUri,
         CancellationToken cancellationToken)
     {
-        var clientId = _githubAppSettings.ClientId;
-        var clientSecret = _githubAppSettings.ClientSecret;
+        var clientId = _oauthSettings.ClientId;
+        var clientSecret = _oauthSettings.ClientSecret;
 
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
-            throw new InvalidOperationException("GitHub App OAuth client credentials are not configured.");
+            throw new InvalidOperationException("OAuth client credentials are not configured.");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://github.com/login/oauth/access_token");
@@ -273,7 +269,7 @@ public class AuthService : IAuthService
             PropertyNameCaseInsensitive = true
         }, cancellationToken);
 
-        return tokenResponse ?? throw new InvalidOperationException("Unable to parse GitHub OAuth token response.");
+        return tokenResponse ?? throw new InvalidOperationException("Unable to parse OAuth token response.");
     }
 
     private async Task<GitHubOAuthUserResponse> GetGitHubUserProfileAsync(HttpClient client, string accessToken, CancellationToken cancellationToken, IEnumerable<string>? requiredScopes = null)
@@ -288,7 +284,7 @@ public class AuthService : IAuthService
 
         if (requiredScopes is not null && requiredScopes.Any() && !HasRequiredScopes(response, requiredScopes))
         {
-            throw new InvalidOperationException("GitHub access token is missing required scopes.");
+            throw new InvalidOperationException("Access token is missing required scopes.");
         }
 
         var userProfile = await response.Content.ReadFromJsonAsync<GitHubOAuthUserResponse>(new JsonSerializerOptions
@@ -326,8 +322,6 @@ public class AuthService : IAuthService
             {
                 GitHubUserId = userProfile.Id,
                 GitHubUsername = username,
-                GitHubToken = accessToken,
-                TokenExpiresAt = null,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -336,8 +330,6 @@ public class AuthService : IAuthService
         else
         {
             user.GitHubUsername = username;
-            user.GitHubToken = accessToken;
-            user.TokenExpiresAt = null;
             user.UpdatedAt = DateTime.UtcNow;
             _dbContext.Users.Update(user);
         }
@@ -357,10 +349,10 @@ public class AuthService : IAuthService
 
 
 
-    private bool IsGitHubAppOAuthConfigured()
+    private bool IsOAuthConfigured()
     {
-        return !string.IsNullOrWhiteSpace(_githubAppSettings.ClientId)
-            && !string.IsNullOrWhiteSpace(_githubAppSettings.ClientSecret);
+        return !string.IsNullOrWhiteSpace(_oauthSettings.ClientId)
+            && !string.IsNullOrWhiteSpace(_oauthSettings.ClientSecret);
     }
 
     private sealed record GitHubAccessTokenResponse(

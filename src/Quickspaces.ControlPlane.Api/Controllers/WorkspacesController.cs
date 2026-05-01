@@ -162,6 +162,17 @@ public class WorkspacesController : ControllerBase
                     Message = ex.Message
                 });
         }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Invalid lifecycle transition.");
+            return Conflict(
+                new ErrorResponse
+                {
+                    Error = "invalid_state",
+                    Code = StatusCodes.Status409Conflict,
+                    Message = ex.Message
+                });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to start workspace.");
@@ -201,6 +212,17 @@ public class WorkspacesController : ControllerBase
                     Message = ex.Message
                 });
         }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Invalid lifecycle transition.");
+            return Conflict(
+                new ErrorResponse
+                {
+                    Error = "invalid_state",
+                    Code = StatusCodes.Status409Conflict,
+                    Message = ex.Message
+                });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to stop workspace.");
@@ -237,6 +259,17 @@ public class WorkspacesController : ControllerBase
                 {
                     Error = "not_found",
                     Code = StatusCodes.Status404NotFound,
+                    Message = ex.Message
+                });
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Invalid lifecycle transition.");
+            return Conflict(
+                new ErrorResponse
+                {
+                    Error = "invalid_state",
+                    Code = StatusCodes.Status409Conflict,
                     Message = ex.Message
                 });
         }

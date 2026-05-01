@@ -8,6 +8,8 @@ namespace Quickspaces.ControlPlane.Core.Services.Workspace;
 /// All methods must be invoked only via explicit API endpoints or user actions.
 /// Do NOT call these methods from background services, event handlers, timers, or automatic reconciliation loops.
 /// This service enforces the edge-triggered lifecycle model: adapters execute only when explicitly commanded.
+/// Execution failures are represented explicitly by adapter/runner error responses and stored error metadata.
+/// The control plane does not retry, poll, or perform automatic recovery when lifecycle requests fail.
 /// </summary>
 public interface IWorkspaceLifecycleService
 {

@@ -32,14 +32,14 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
             Scheme = "bearer",
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
-            Description = "JWT Bearer token from GitHub App authentication."
+            Description = "JWT Bearer token from OAuth authentication."
         };
         document.Components.SecuritySchemes["Bearer"] = bearerScheme;
 
-        var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/github-app/login");
-        var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/github/token");
+        var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/login");
+        var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/token");
 
-        // OAuth2 scheme for GitHub OAuth App flow
+        // OAuth2 scheme for OAuth authorization flow
         var oauth2Scheme = new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.OAuth2,
@@ -91,13 +91,38 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
     private string BuildAbsoluteUrl(string relativePath)
     {
         var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext?.Request is not { Scheme: { }, Host: { } host } request)
+        if (httpContext?.Request is not { Scheme: { } scheme, Host: { } host } request)
         {
-            return new Uri(new Uri("http://localhost"), relativePath).ToString();
+            return new Uri(new Uri("http://localhost"), NormalizePath(relativePath)).ToString();
         }
 
-        var scheme = request.Scheme;
-        var hostValue = host.Value;
-        return new UriBuilder(scheme, hostValue) { Path = relativePath }.Uri.ToString();
+        if (string.IsNullOrWhiteSpace(host.Host))
+        {
+            return new Uri(new Uri("http://localhost"), NormalizePath(relativePath)).ToString();
+        }
+
+        var uriBuilder = new UriBuilder
+        {
+            Scheme = scheme,
+            Host = host.Host,
+            Path = NormalizePath(relativePath)
+        };
+
+        if (host.Port.HasValue)
+        {
+            uriBuilder.Port = host.Port.Value;
+        }
+
+        return uriBuilder.Uri.ToString();
+    }
+
+    private static string NormalizePath(string relativePath)
+    {
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            return "/";
+        }
+
+        return relativePath.StartsWith("/") ? relativePath : "/" + relativePath;
     }
 }

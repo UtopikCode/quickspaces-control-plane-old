@@ -129,10 +129,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("GitHubToken")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<long>("GitHubUserId")
                         .HasColumnType("bigint");
 
@@ -143,9 +139,6 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
 
                     b.Property<string>("Metadata")
                         .HasColumnType("text");
-
-                    b.Property<DateTime?>("TokenExpiresAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -213,6 +206,21 @@ namespace Quickspaces.ControlPlane.Infrastructure.Migrations
                     b.Property<string>("RepositoryUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("AdapterType")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ExecutionProfile")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RuntimeConfig")
+                        .HasColumnType("text");
+                    b.Property<DateTime?>("LastErrorAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
                     b.Property<string>("TtlPolicy")
                         .HasColumnType("text");
 

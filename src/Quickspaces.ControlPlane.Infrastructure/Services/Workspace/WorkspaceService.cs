@@ -50,6 +50,9 @@ public class WorkspaceService : IWorkspaceService
             Ref = request.Ref,
             DesiredState = Models.WorkspaceDesiredState.Stopped,
             ActualState = Models.WorkspaceActualState.Unknown,
+            AdapterType = request.AdapterType,
+            RuntimeConfig = request.RuntimeConfig,
+            ExecutionProfile = request.ExecutionProfile,
             Labels = request.Labels,
             TtlPolicy = request.TtlPolicy,
             CreatedAt = DateTime.UtcNow,
@@ -129,6 +132,9 @@ public class WorkspaceService : IWorkspaceService
         // PATCH /workspaces/{id} may update metadata only, not trigger execution.
         workspace.Labels = request.Labels ?? workspace.Labels;
         workspace.TtlPolicy = request.TtlPolicy ?? workspace.TtlPolicy;
+        workspace.AdapterType = request.AdapterType ?? workspace.AdapterType;
+        workspace.RuntimeConfig = request.RuntimeConfig ?? workspace.RuntimeConfig;
+        workspace.ExecutionProfile = request.ExecutionProfile ?? workspace.ExecutionProfile;
         workspace.UpdatedAt = DateTime.UtcNow;
 
         _dbContext.Workspaces.Update(workspace);
@@ -178,8 +184,9 @@ public class WorkspaceService : IWorkspaceService
                     Ref = workspace.Ref
                 }
             },
-            AdapterType = null,
-            RuntimeConfig = null,
+            AdapterType = workspace.AdapterType,
+            RuntimeConfig = workspace.RuntimeConfig,
+            ExecutionProfile = workspace.ExecutionProfile,
             DesiredState = workspace.DesiredState.ToString().ToLower(),
             ActualState = workspace.ActualState.ToString().ToLower(),
             RunnerId = workspace.RunnerId,

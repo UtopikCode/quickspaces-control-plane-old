@@ -21,16 +21,6 @@ public class User
     public required string GitHubUsername { get; set; }
 
     /// <summary>
-    /// GitHub OAuth token
-    /// </summary>
-    public required string GitHubToken { get; set; }
-
-    /// <summary>
-    /// Token expiration timestamp
-    /// </summary>
-    public DateTime? TokenExpiresAt { get; set; }
-
-    /// <summary>
     /// When the user was created
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

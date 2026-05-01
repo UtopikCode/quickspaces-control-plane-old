@@ -23,7 +23,7 @@ See [README.md](../README.md) for an overview of the system.
 
 ## Authentication
 
-Authenticate with the GitHub App installation flow and use the returned JWT for API requests:
+Authenticate with the OAuth token exchange flow and use the returned JWT for API requests:
 
 ```http
 Authorization: Bearer <jwt_token>
@@ -32,7 +32,7 @@ Authorization: Bearer <jwt_token>
 Token validation:
 - JWT signed with the control plane signing key
 - Token expiry checked on every request
-- Token issued by `POST /api/v1/auth/github-app/token`
+- Token issued by `POST /api/v1/auth/oauth/token`
 
 ---
 
@@ -47,7 +47,7 @@ GET    /api/v1/health                            # Service health check
 ### Authentication
 
 ```http
-POST   /api/v1/auth/github-app/token             # Exchange GitHub App installation ID for a session token
+POST   /api/v1/auth/oauth/token                # Exchange OAuth token for a session token
 POST   /api/v1/auth/logout                       # Invalidate session
 ```
 
@@ -82,25 +82,22 @@ GET    /api/v1/events/{eventId}                  # Get event details
 
 ## Example Requests
 
-### Exchange GitHub App Installation
+### Exchange OAuth Access Token
 
 ```http
-POST /api/v1/auth/github-app/token
-Content-Type: application/json
+POST /api/v1/auth/oauth/token
+Content-Type: application/x-www-form-urlencoded
 
-{
-  "installationId": "123"
-}
+grant_type=authorization_code&code=<auth_code>&redirect_uri=<callback_url>&client_id=<client_id>&client_secret=<client_secret>
 
 200 OK
 Content-Type: application/json
 
 {
-  "token": "jwt-token",
-  "provider": "github-app",
-  "username": "my-github-app-installation-123",
-  "providerUserId": "123",
-  "expiresAt": "2026-04-18T13:00:00Z"
+  "access_token": "jwt-token",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "user repo"
 }
 ```
 

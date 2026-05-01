@@ -31,6 +31,12 @@ public class WorkspaceDto
     public Dictionary<string, object>? RuntimeConfig { get; set; }
 
     /// <summary>
+    /// Execution profile that captures runtime execution intent.
+    /// The control plane persists this as intent and does not validate provider or backend semantics.
+    /// </summary>
+    public ExecutionProfile? ExecutionProfile { get; set; }
+
+    /// <summary>
     /// Desired workspace state
     /// </summary>
     public required string DesiredState { get; set; }

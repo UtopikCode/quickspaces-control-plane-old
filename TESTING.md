@@ -8,8 +8,8 @@ See [README.md](README.md) for an overview of the system.
 
 The project uses **xUnit** for unit tests and **xUnit + test containers** for integration tests. Tests are organized in two projects:
 
-- `src/Quickspaces.ControlPlane.Tests/` — Unit tests for services and utilities
-- `src/Quickspaces.ControlPlane.Integration.Tests/` — Integration tests with real database
+- `tests/Quickspaces.ControlPlane.Tests/` — Unit tests for services and utilities
+- `tests/Quickspaces.ControlPlane.Integration.Tests/` — Integration tests with real database
 
 ## Running Tests
 
@@ -17,33 +17,33 @@ The project uses **xUnit** for unit tests and **xUnit + test containers** for in
 
 ```bash
 # Run all tests
-dotnet test QuickspacesControlPlane.sln
+dotnet test Quickspaces.ControlPlane.sln
 
 # Run with verbose output
-dotnet test QuickspacesControlPlane.sln --verbosity normal
+dotnet test Quickspaces.ControlPlane.sln --verbosity normal
 
 # Run with detailed logging
-dotnet test QuickspacesControlPlane.sln --logger "console;verbosity=detailed"
+dotnet test Quickspaces.ControlPlane.sln --logger "console;verbosity=detailed"
 ```
 
 ### Unit Tests Only
 
 ```bash
-dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
 ```
 
 ### Integration Tests Only
 
 ```bash
 # Requires PostgreSQL running (docker-compose up postgres)
-dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 ```
 
 ### Code Coverage
 
 ```bash
 # Generate coverage report
-dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
+dotnet test Quickspaces.ControlPlane.sln --collect:XPlat Code Coverage
 
 # Coverage is output to: TestResults/[guid]/coverage.cobertura.xml
 ```
@@ -52,10 +52,10 @@ dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
 
 ### Unit Tests
 
-Located in `src/Quickspaces.ControlPlane.Tests/` alongside the code they test:
+Located in `tests/Quickspaces.ControlPlane.Tests/` alongside the code they test:
 
 ```
-src/Quickspaces.ControlPlane.Tests/
+tests/Quickspaces.ControlPlane.Tests/
 ├── Services/
 │   ├── HealthServiceTests.cs
 │   ├── AuthServiceTests.cs
@@ -68,7 +68,7 @@ src/Quickspaces.ControlPlane.Tests/
 
 ### Integration Tests
 
-Located in `src/Quickspaces.ControlPlane.Integration.Tests/` for database operations:
+Located in `tests/Quickspaces.ControlPlane.Integration.Tests/` for database operations:
 
 ```
 QuickspacesControlPlane.Integration.Tests/
@@ -282,7 +282,7 @@ All tests are automatically run on pull requests via GitHub Actions:
 
 ```yaml
 # .github/workflows/test.yml runs:
-- dotnet test QuickspacesControlPlane.sln
+- dotnet test Quickspaces.ControlPlane.sln
 ```
 
 PRs cannot merge unless all tests pass.

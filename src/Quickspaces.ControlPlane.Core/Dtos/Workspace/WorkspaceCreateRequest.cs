@@ -26,6 +26,25 @@ public class WorkspaceCreateRequest
     public required string Ref { get; set; }
 
     /// <summary>
+    /// Execution adapter type supplied with workspace metadata.
+    /// The control plane does not choose adapters or infer backend placement.
+    /// </summary>
+    public string? AdapterType { get; set; }
+
+    /// <summary>
+    /// Opaque runtime adapter configuration values.
+    /// This is passed directly to the selected adapter and not inferred by the control plane.
+    /// </summary>
+    public Dictionary<string, object>? RuntimeConfig { get; set; }
+
+    /// <summary>
+    /// Optional execution profile that captures execution intent for the Runner.
+    /// Contains provider, backend, and opaque runtimeConfig.
+    /// The control plane does not validate backend semantics or infrastructure fields.
+    /// </summary>
+    public ExecutionProfile? ExecutionProfile { get; set; }
+
+    /// <summary>
     /// Desired state for initial workspace creation. Ignored by the control plane.
     /// Workspaces are created with a stopped intent and require an explicit lifecycle command to execute.
     /// </summary>

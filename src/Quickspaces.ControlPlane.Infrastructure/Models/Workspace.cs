@@ -1,3 +1,5 @@
+using Quickspaces.ControlPlane.Core.Dtos.Workspace;
+
 namespace Quickspaces.ControlPlane.Infrastructure.Models;
 
 /// <summary>
@@ -112,6 +114,23 @@ public class Workspace
     /// Runner assignment identifier
     /// </summary>
     public string? RunnerId { get; set; }
+
+    /// <summary>
+    /// Execution adapter type for this workspace.
+    /// </summary>
+    public string? AdapterType { get; set; }
+
+    /// <summary>
+    /// Opaque runtime adapter configuration for the selected adapter.
+    /// </summary>
+    public Dictionary<string, object>? RuntimeConfig { get; set; }
+
+    /// <summary>
+    /// Optional execution profile.
+    /// This captures execution intent and is passed through to the Runner.
+    /// The control plane does not validate provider, backend, or runtimeConfig semantics.
+    /// </summary>
+    public ExecutionProfile? ExecutionProfile { get; set; }
 
     /// <summary>
     /// When the last lifecycle state change occurred

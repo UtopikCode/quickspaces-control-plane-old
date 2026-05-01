@@ -3,8 +3,13 @@ using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Quickspaces.ControlPlane.Infrastructure;
@@ -25,7 +30,6 @@ using Quickspaces.ControlPlane.Infrastructure.Services.Event;
 using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
-using Microsoft.AspNetCore.HttpOverrides;
 
 // Configure Serilog logging
 Log.Logger = new LoggerConfiguration()
@@ -125,21 +129,43 @@ try
     builder.Services.AddAuthorization();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<IUserContext, UserContext>();
+    builder.Services.AddSwaggerGen();
     builder.Services.AddOpenApi(options =>
     {
         options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
     });
 
-    // Configure authentication options
+    // Configure authentication and runner HTTP client options
     builder.Services
-        .Configure<GitHubAppSettings>(builder.Configuration.GetSection("Authentication:GitHubApp"))
-        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"));
+        .Configure<OAuthSettings>(builder.Configuration.GetSection("Authentication:OAuth"))
+        .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
+        .Configure<RunnerApiSettings>(builder.Configuration.GetSection("Execution:RunnerApi"));
 
     builder.Services.AddHttpClient("GitHub", client =>
     {
         client.BaseAddress = new Uri("https://api.github.com/");
         client.DefaultRequestHeaders.UserAgent.ParseAdd("QuickspacesControlPlane/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    });
+
+    var runnerApiSettings = builder.Configuration.GetSection("Execution:RunnerApi").Get<RunnerApiSettings>() ?? new RunnerApiSettings();
+    if (string.IsNullOrWhiteSpace(runnerApiSettings.BaseUrl))
+    {
+        throw new InvalidOperationException("Runner API base URL is not configured. Set Execution:RunnerApi:BaseUrl.");
+    }
+
+    if (string.IsNullOrWhiteSpace(runnerApiSettings.ServiceToken))
+    {
+        throw new InvalidOperationException("Runner API service token is not configured. Set Execution:RunnerApi:ServiceToken.");
+    }
+
+    builder.Services.AddSingleton<IRunnerAuthenticationProvider, StaticRunnerAuthenticationProvider>();
+
+    builder.Services.AddHttpClient<IRunnerClient, RunnerHttpClient>(client =>
+    {
+        client.BaseAddress = new Uri(runnerApiSettings.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(runnerApiSettings.TimeoutSeconds);
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     });
 
     // Add distributed cache for session (using in-memory)
@@ -196,7 +222,7 @@ try
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
     builder.Services.AddScoped<IWorkspaceLifecycleService, WorkspaceLifecycleService>();
-    builder.Services.AddScoped<IWorkspaceExecutionAdapter, QuickSpacesExecutionAdapter>();
+    builder.Services.AddScoped<IWorkspaceExecutionAdapter, RunnerHttpExecutionAdapter>();
     builder.Services.AddScoped<IRunnerService, RunnerService>();
     builder.Services.AddScoped<IEventService, EventService>();
 
@@ -226,8 +252,8 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        var gitHubClientId = app.Configuration["Authentication:GitHubApp:ClientId"] ?? "empty";
-        var gitHubClientSecret = app.Configuration["Authentication:GitHubApp:ClientSecret"] ?? "";
+        var oauthClientId = app.Configuration["Authentication:OAuth:ClientId"] ?? "empty";
+        var oauthClientSecret = app.Configuration["Authentication:OAuth:ClientSecret"] ?? "";
 
         app.MapOpenApi();
         app.MapScalarApiReference(options =>
@@ -239,9 +265,9 @@ try
                 .AddPreferredSecuritySchemes("OAuth2")
                 .AddAuthorizationCodeFlow("OAuth2", flow =>
                 {
-                    flow.ClientId = gitHubClientId;
-                    flow.ClientSecret = gitHubClientSecret;
-                    flow.RedirectUri = "/api/v1/auth/github-app/callback";
+                    flow.ClientId = oauthClientId;
+                    flow.ClientSecret = oauthClientSecret;
+                    flow.RedirectUri = "/api/v1/auth/oauth/callback";
                 })
                 .AddDefaultScopes("OAuth2", ["user", "repo"])
                 .EnablePersistentAuthentication();
@@ -266,4 +292,44 @@ catch (Exception ex)
 finally
 {
     await Log.CloseAndFlushAsync();
+}
+
+/// <summary>
+/// Configures services and middleware for the Quickspaces Control Plane API.
+/// </summary>
+public class Startup
+{
+    /// <summary>
+    /// Adds required services to the dependency injection container.
+    /// </summary>
+    public void ConfigureServices(IServiceCollection services)
+    {
+        services.AddDataProtection();
+        services.AddEndpointsApiExplorer();
+        services.AddControllers();
+        services.AddSwaggerGen();
+    }
+
+    /// <summary>
+    /// Configures the HTTP request pipeline.
+    /// </summary>
+    public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+    {
+        app.UseRouting();
+        app.UseEndpoints(endpoints => endpoints.MapControllers());
+    }
+}
+
+/// <summary>
+/// Startup configuration used in production environments.
+/// </summary>
+public class StartupProduction : Startup
+{
+}
+
+/// <summary>
+/// The main program entry point for the Quickspaces Control Plane API.
+/// </summary>
+public partial class Program
+{
 }

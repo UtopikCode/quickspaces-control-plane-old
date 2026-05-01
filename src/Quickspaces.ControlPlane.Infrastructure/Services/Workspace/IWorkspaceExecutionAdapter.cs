@@ -61,6 +61,8 @@ public sealed class WorkspaceExecutionResult
 
     /// <summary>
     /// Adapter diagnostic details for failed operations.
+    /// This can represent runner rejection, partial execution, or underlying infrastructure failure.
+    /// The control plane records the failure and preserves the error metadata without retrying.
     /// </summary>
     public WorkspaceExecutionError? Error { get; set; }
 

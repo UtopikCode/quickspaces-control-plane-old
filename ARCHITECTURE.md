@@ -183,7 +183,7 @@ public class AuditEvent
 
 ```
 Health:          GET  /api/v1/health                    # Public, no auth
-Auth:            POST /api/v1/auth/github-app/token  # GitHub App installation token exchange
+Auth:            POST /api/v1/auth/oauth/token  # OAuth token exchange
                  POST /api/v1/auth/logout             # Clear session
 Workspaces:      GET  /api/v1/workspaces                 # List
                  POST /api/v1/workspaces                 # Create
@@ -228,13 +228,12 @@ All errors return:
 
 ## Authentication & Authorization
 
-### GitHub App Installation Flow
+### OAuth Authorization Flow
 
-1. **Client submits installation ID** → `POST /api/v1/auth/github-app/token`
-2. **Backend creates GitHub App JWT** → signs with app private key
-3. **Backend requests installation access token** → GitHub API
-4. **Session token created** → JWT returned to client
-5. **Authorization header required** → `Authorization: Bearer <jwt_token>`
+1. **Client exchanges authorization code** → `POST /api/v1/auth/oauth/token`
+2. **Backend validates the access token or authorization code** → OAuth provider
+3. **Session token created** → JWT returned to client
+4. **Authorization header required** → `Authorization: Bearer <jwt_token>`
 
 ### Token Validation
 
@@ -243,6 +242,23 @@ Every request checks:
 - Token not expired (refresh if needed)
 - User still exists in database (403 if deleted)
 - GitHub scope valid (`user:email`, `repo`)
+
+### Control Plane → Runner Trust Model
+
+- The Control Plane is the only authenticated client of the Runner API.
+- User authentication and authorization end at the Control Plane.
+- User OAuth tokens are never forwarded to the Runner.
+- The Runner never knows about users, accounts, or permissions.
+- The Runner authenticates only the Control Plane using service-to-service authentication.
+- Accepted runner authentication mechanisms:
+  - mTLS (client certificate presented by the Control Plane)
+  - Cloud-native service identity (workload identity)
+  - Static service token (acceptable for early v1 only)
+- Runner authorization is intentionally minimal:
+  - If the request is from a trusted Control Plane, execute the lifecycle command.
+  - If not, reject the request.
+- The Runner does not re-evaluate user intent, permissions, or workspace access rights.
+- The Runner should not call back into the Control Plane.
 
 ### Implementation
 
@@ -255,37 +271,28 @@ Authentication middleware added in `Api/Program.cs`:
 
 ## State Machine
 
-### Workspace States
+### Workspace State Model
 
-```
-┌─────────┐
-│ pending │  (awaiting runner assignment)
-└────┬────┘
-     │ (runner assigned)
-     ▼
-┌─────────┐
-│ running │  (actively executing)
-└────┬────┘
-     │
-  ┌──┴──┐
-  │     │
-  ▼     ▼
-┌──────┐ ┌──────┐
-│paused│ │stopped│
-└──┬───┘ └───┬──┘
-   │         │
-   └────┬────┘
-        │
-        ▼
-   ┌────────┐
-   │ error  │  (runner crash, timeout, etc.)
-   └────────┘
-```
+The control plane maintains two separate concerns:
+- `DesiredState` is the explicit intent from the control plane: `running`, `stopped`, or `deleted`
+- `ActualState` is the runtime status reported by the Runner/adapter: `unknown`, `starting`, `running`, `stopping`, `stopped`, or `error`
 
-Transitions via:
-- `POST /api/v1/workspaces/{id}/start` → pending → running
-- `POST /api/v1/workspaces/{id}/stop` → running → stopped
-- `POST /api/v1/workspaces/{id}/pause` → running → paused
+State transitions are edge-triggered and always initiated by explicit lifecycle commands.
+There is no automatic polling, retry loop, or background reconciliation.
+
+Transitions via explicit API calls:
+- `POST /api/v1/workspaces/{id}/start` → sets `DesiredState=running`, then invokes the Runner
+- `POST /api/v1/workspaces/{id}/stop` → sets `DesiredState=stopped`, then invokes the Runner
+- `POST /api/v1/workspaces/{id}/reconcile` → explicitly queries current runtime status from the Runner
+
+### Failure Representation
+
+Execution failures are represented explicitly by the Runner or adapter and preserved by the control plane:
+- Runner rejection: lifecycle requests may be declined by the Runner and surfaced as `ActualState=error` plus error metadata
+- Partial execution: an execution may enter `transitioning` while still reporting diagnostic error details; the control plane records the failure state without interpreting or retrying it
+- Infrastructure failure: runtime or provider failures are surfaced by the Runner/adapter as error details; the control plane stores these details and does not perform automatic recovery
+
+The control plane does not perform retries, polling, automatic healing, or adapter selection.
 
 ### Runner States
 

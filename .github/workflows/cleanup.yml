@@ -1,85 +1,24 @@
-name: Cleanup
+name: Cleanup preview artifacts
 
 on:
-  workflow_run:
-    workflows:
-      - Main Branch
+  pull_request:
     types:
-      - completed
+      - closed
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
-  docker-pr-cleanup:
-    name: Delete PR Docker image
+  cleanup:
+    name: Cleanup PR Docker image and NuGet package
     runs-on: ubuntu-latest
-    # Only clean up PR images after Main Branch workflow succeeds on main
-    # (i.e., after PR is merged). Does NOT delete images when PR is closed without merging.
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
-    permissions:
-      contents: read
-      packages: write
 
     steps:
-      - name: Delete PR package versions from GHCR
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OWNER: ${{ github.repository_owner }}
-          REPOSITORY: ${{ github.event.repository.name }}
-          PACKAGE_NAME: quickspaces-control-plane
-          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-
-          pr_info=$(curl -sSL \
-            -H "Accept: application/vnd.github.groot-preview+json" \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "https://api.github.com/repos/$OWNER/$REPOSITORY/commits/$COMMIT_SHA/pulls")
-
-          pr_number=$(printf '%s' "$pr_info" | jq -r '.[0].number // empty')
-          pr_head_sha=$(printf '%s' "$pr_info" | jq -r '.[0].head.sha // empty')
-
-          if [ -z "$pr_number" ]; then
-            echo "No PR associated with commit $COMMIT_SHA"
-            exit 0
-          fi
-
-          echo "Found PR #$pr_number with head SHA $pr_head_sha"
-          pr_tag="pr-$pr_number"
-
-          # Query GHCR for all package versions with pagination
-          page=1
-          deleted=false
-
-          while true; do
-            response=$(curl -sSL \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/orgs/$OWNER/packages/container/$PACKAGE_NAME/versions?per_page=100&page=$page")
-            
-            # Check if response is empty
-            if [ "$(printf '%s' "$response" | jq 'length')" -eq 0 ]; then
-              break
-            fi
-
-            # Find and delete versions with the PR tag
-            ids=$(printf '%s' "$response" | jq -r --arg TAG "$pr_tag" '.[] | select(.metadata.container.tags[]? == $TAG) | .id')
-            
-            if [ -n "$ids" ]; then
-              for id in $ids; do
-                echo "Deleting GHCR package version $id for tag $pr_tag"
-                delete_response=$(curl -sSL -X DELETE \
-                  -H "Authorization: Bearer $GITHUB_TOKEN" \
-                  -H "Accept: application/vnd.github+json" \
-                  "https://api.github.com/orgs/$OWNER/packages/container/$PACKAGE_NAME/versions/$id")
-                echo "Delete response: $delete_response"
-                deleted=true
-              done
-            fi
-
-            ((page++))
-          done
-
-          if [ "$deleted" = false ]; then
-            echo "No GHCR package versions found for PR tag $pr_tag"
-          else
-            echo "Successfully cleaned up PR tag $pr_tag"
-          fi
+      - name: Cleanup preview artifacts
+        uses: UtopikCode/github-actions/.github/workflows/cleanup-preview-artifacts@main
+        with:
+          package_name: quickspaces-control-plane
+          nuget_package: Quickspaces.ControlPlane.Api.Client
+          # npm_package: @quickspaces/control-plane-api-client
+          github_token: ${{ secrets.GITHUB_TOKEN }}

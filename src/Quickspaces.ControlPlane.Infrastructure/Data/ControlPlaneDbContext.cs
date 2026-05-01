@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Models;
 
 namespace Quickspaces.ControlPlane.Infrastructure.Data;
@@ -30,7 +31,7 @@ public class ControlPlaneDbContext : DbContext
     /// <summary>
     /// Runners table
     /// </summary>
-    public DbSet<Runner> Runners { get; set; } = null!;
+    public DbSet<Quickspaces.ControlPlane.Infrastructure.Models.Runner> Runners { get; set; } = null!;
 
     /// <summary>
     /// Events table for audit logging
@@ -62,11 +63,23 @@ public class ControlPlaneDbContext : DbContext
             (a, b) => a.Count == b.Count && !a.Except(b).Any(),
             a => a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value == null ? 0 : kv.Value.GetHashCode())),
             a => a.ToDictionary(kv => kv.Key, kv => kv.Value));
+
+        static ValueComparer<Dictionary<string, object>?> CreateNullableObjectDictionaryComparer() => new(
+            (a, b) => ReferenceEquals(a, b) || (a != null && b != null && a.Count == b.Count && !a.Except(b).Any()),
+            a => a == null ? 0 : a.Aggregate(0, (hash, kv) => HashCode.Combine(hash, kv.Key, kv.Value == null ? 0 : kv.Value.GetHashCode())),
+            a => a == null ? null : a.ToDictionary(kv => kv.Key, kv => kv.Value));
+
+        static ValueComparer<ExecutionProfile?> CreateNullableExecutionProfileComparer() => new(
+            (a, b) => ReferenceEquals(a, b) || (a != null && b != null && System.Text.Json.JsonSerializer.Serialize(a, (System.Text.Json.JsonSerializerOptions?)null) == System.Text.Json.JsonSerializer.Serialize(b, (System.Text.Json.JsonSerializerOptions?)null)),
+            a => a == null ? 0 : System.Text.Json.JsonSerializer.Serialize(a, (System.Text.Json.JsonSerializerOptions?)null).GetHashCode(),
+            a => a == null ? null : System.Text.Json.JsonSerializer.Deserialize<ExecutionProfile>(System.Text.Json.JsonSerializer.Serialize(a, (System.Text.Json.JsonSerializerOptions?)null), (System.Text.Json.JsonSerializerOptions?)null));
 #pragma warning restore CS8602
 
         var nullableStringDictionaryComparer = CreateNullableStringDictionaryComparer();
         var stringDictionaryComparer = CreateStringDictionaryComparer();
         var objectDictionaryComparer = CreateObjectDictionaryComparer();
+        var nullableObjectDictionaryComparer = CreateNullableObjectDictionaryComparer();
+        var nullableExecutionProfileComparer = CreateNullableExecutionProfileComparer();
 
         // Configure Users
         modelBuilder.Entity<User>(entity =>
@@ -75,7 +88,6 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
             entity.Property(e => e.GitHubUsername).IsRequired().HasMaxLength(255);
             entity.Property(e => e.GitHubUserId).IsRequired();
-            entity.Property(e => e.GitHubToken).IsRequired();
             var metadataProperty = entity.Property(e => e.Metadata)
                 .HasConversion(
                     v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
@@ -98,6 +110,17 @@ public class ControlPlaneDbContext : DbContext
             entity.Property(e => e.DesiredState).IsRequired();
             entity.Property(e => e.ActualState).IsRequired();
             entity.Property(e => e.RunnerId).HasMaxLength(512);
+            entity.Property(e => e.AdapterType).HasMaxLength(255);
+            var runtimeConfigProperty = entity.Property(e => e.RuntimeConfig)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? null : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<string, object>());
+            runtimeConfigProperty.Metadata.SetValueComparer(nullableObjectDictionaryComparer);
+            var executionProfileProperty = entity.Property(e => e.ExecutionProfile)
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
+                    v => string.IsNullOrEmpty(v) ? null : System.Text.Json.JsonSerializer.Deserialize<ExecutionProfile>(v, (System.Text.Json.JsonSerializerOptions?)null));
+            executionProfileProperty.Metadata.SetValueComparer(nullableExecutionProfileComparer);
             entity.Property(e => e.LastStateChangeAt);
             entity.Property(e => e.LastErrorMessage).HasMaxLength(2000);
             entity.Property(e => e.LastErrorAt);
@@ -111,7 +134,7 @@ public class ControlPlaneDbContext : DbContext
         });
 
         // Configure Runners
-        modelBuilder.Entity<Runner>(entity =>
+        modelBuilder.Entity<Quickspaces.ControlPlane.Infrastructure.Models.Runner>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedOnAdd();

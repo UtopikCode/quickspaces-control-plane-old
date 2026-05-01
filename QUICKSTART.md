@@ -21,7 +21,7 @@ cd /workspaces/quickspaces-control-plane
 docker-compose up -d postgres
 
 # Build and run
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 ```
 
@@ -34,8 +34,8 @@ API available at: **http://localhost:8080**
 createdb quickspaces_dev
 
 # 2. Restore and build
-dotnet restore QuickspacesControlPlane.sln
-dotnet build QuickspacesControlPlane.sln
+dotnet restore Quickspaces.ControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 
 # 3. Run (migrations apply automatically)
 dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug

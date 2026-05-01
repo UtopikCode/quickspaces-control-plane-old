@@ -12,7 +12,7 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 
 - ✅ A control plane for workspace metadata and lifecycle
 - ✅ A coordinator for runner assignment and scheduling
-- ✅ A GitHub-aware authorization service (GitHub App installation flow)
+- ✅ An OAuth authorization service (OAuth authorization code and token exchange flow)
 - ✅ An audit event logging system
 - ✅ RESTful API with OpenAPI 3.1 documentation (Scalar UI)
 - ✅ Clean architecture with separated concerns (Core, Infrastructure, Api layers)
@@ -35,7 +35,7 @@ Built with **ASP.NET Core (.NET 10)** and **PostgreSQL**.
 | **API Docs** | OpenAPI 3.1 (Scalar UI) |
 | **Testing** | xUnit, Moq |
 | **Logging** | Serilog (console + rolling files) |
-| **Authentication** | GitHub App installation flow |
+| **Authentication** | OAuth authorization flow |
 | **Architecture** | Clean Architecture 3-layer pattern |
 
 ---
@@ -53,7 +53,7 @@ cd quickspaces-control-plane
 docker-compose up -d postgres
 
 # Build and run
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 dotnet run --project Quickspaces.ControlPlane.Api
 ```
 
@@ -118,7 +118,7 @@ For detailed setup, see [QUICKSTART.md](QUICKSTART.md).
 
 ```bash
 # Build
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 
 # Run
 dotnet run --project Quickspaces.ControlPlane.Api
@@ -131,7 +131,7 @@ dotnet watch run --project Quickspaces.ControlPlane.Api
 
 ```bash
 # All tests
-dotnet test QuickspacesControlPlane.sln
+dotnet test Quickspaces.ControlPlane.sln
 
 # Unit tests only
 dotnet test Quickspaces.ControlPlane.Tests
@@ -144,10 +144,10 @@ dotnet test Quickspaces.ControlPlane.Integration.Tests
 
 ```bash
 # Format
-dotnet format QuickspacesControlPlane.sln
+dotnet format Quickspaces.ControlPlane.sln
 
 # Lint (release build with analyzers)
-dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true
+dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:TreatWarningsAsErrors=true
 ```
 
 ---
@@ -161,7 +161,7 @@ GET /api/v1/health → {"status": "healthy"}
 
 ### Authentication
 ```
-POST   /api/v1/auth/github-app/token      # Exchange GitHub App installation ID for a session token
+POST   /api/v1/auth/oauth/token           # Exchange OAuth token for a session token
 POST   /api/v1/auth/logout                # Clear session
 ```
 
@@ -199,7 +199,7 @@ For detailed spec, see [API.md](API.md).
 - `src/Quickspaces.ControlPlane.Api/Program.cs` — DI setup, middleware, configuration
 - `src/Quickspaces.ControlPlane.Infrastructure/Data/ControlPlaneDbContext.cs` — EF Core DbContext
 - `src/Quickspaces.ControlPlane.Infrastructure/Models/` — Domain entities
-- `QuickspacesControlPlane.sln` — Solution file (all projects)
+- `Quickspaces.ControlPlane.sln` — Solution file (all projects)
 
 ---
 

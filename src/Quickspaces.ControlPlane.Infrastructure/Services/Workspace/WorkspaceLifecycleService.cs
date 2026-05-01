@@ -210,6 +210,32 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
         {
             throw new InvalidOperationException($"Cannot {operation} a deleted workspace.");
         }
+
+        if (string.Equals(operation, "start", StringComparison.OrdinalIgnoreCase))
+        {
+            if (workspace.DesiredState == WorkspaceDesiredState.Running)
+            {
+                throw new InvalidOperationException("Cannot start workspace; desired state is already running.");
+            }
+
+            if (workspace.ActualState == WorkspaceActualState.Running || workspace.ActualState == WorkspaceActualState.Starting)
+            {
+                throw new InvalidOperationException("Cannot start workspace; workspace is already running or starting.");
+            }
+        }
+
+        if (string.Equals(operation, "stop", StringComparison.OrdinalIgnoreCase))
+        {
+            if (workspace.DesiredState == WorkspaceDesiredState.Stopped)
+            {
+                throw new InvalidOperationException("Cannot stop workspace; desired state is already stopped.");
+            }
+
+            if (workspace.ActualState == WorkspaceActualState.Stopped || workspace.ActualState == WorkspaceActualState.Stopping)
+            {
+                throw new InvalidOperationException("Cannot stop workspace; workspace is already stopped or stopping.");
+            }
+        }
     }
 
     private async Task<WorkspaceModel> LoadWorkspaceAsync(string workspaceId, CancellationToken cancellationToken)
@@ -245,8 +271,9 @@ public class WorkspaceLifecycleService : IWorkspaceLifecycleService
                     Ref = workspace.Ref
                 }
             },
-            AdapterType = null,
-            RuntimeConfig = null,
+            AdapterType = workspace.AdapterType,
+            RuntimeConfig = workspace.RuntimeConfig,
+            ExecutionProfile = workspace.ExecutionProfile,
             DesiredState = workspace.DesiredState.ToString().ToLower(),
             ActualState = workspace.ActualState.ToString().ToLower(),
             RunnerId = workspace.RunnerId,

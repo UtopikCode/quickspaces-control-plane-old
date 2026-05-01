@@ -7,163 +7,61 @@ on:
 permissions:
   contents: read
   packages: write
+  security-events: write
 
 jobs:
-  lint:
-    if: github.event_name == 'pull_request'
-    name: Lint
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+  dotnet-codeql:
+    uses: UtopikCode/github-actions/.github/workflows/dotnet-codeql.yml@main
+    with:
+      solution: Quickspaces.ControlPlane.sln
+      dotnet-version: '10.0'
+      run-codeql: false
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
+  dotnet-build:
+    needs: dotnet-codeql
+    uses: UtopikCode/github-actions/.github/workflows/dotnet-build.yml@main
+    with:
+      solution: Quickspaces.ControlPlane.sln
+      dotnet-version: '10.0'
 
-      - name: Checkout execution adapter repo
-        uses: actions/checkout@v6
-        with:
-          repository: UtopikCode/quickspaces-execution
-          path: quickspaces-execution
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Restore dependencies
-        run: dotnet restore QuickspacesControlPlane.sln
-
-      - name: Run code analysis
-        run: dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules --no-restore
-
-  format:
-    if: github.event_name == 'pull_request'
-    name: Format Check
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Checkout execution adapter repo
-        uses: actions/checkout@v6
-        with:
-          repository: UtopikCode/quickspaces-execution
-          path: quickspaces-execution
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Restore dependencies
-        run: dotnet restore QuickspacesControlPlane.sln
-
-      - name: Check code format
-        run: dotnet format QuickspacesControlPlane.sln --verify-no-changes --verbosity diagnostic
-
-  test:
-    if: github.event_name == 'pull_request'
-    name: Test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_DB: quickspaces_test
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Checkout execution adapter repo
-        uses: actions/checkout@v6
-        with:
-          repository: UtopikCode/quickspaces-execution
-          path: quickspaces-execution
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Restore dependencies
-        run: dotnet restore QuickspacesControlPlane.sln
-
-      - name: Run unit tests
-        run: dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
-
-      - name: Run integration tests
-        run: dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj --configuration Debug --no-restore --verbosity normal --collect:"XPlat Code Coverage"
-        env:
-          ConnectionStrings__DefaultConnection: "Host=localhost;Database=quickspaces_test;Username=postgres;Password=postgres;"
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v6
-        with:
-          files: '**/coverage.cobertura.xml'
-          flags: unittests
-          name: codecov-umbrella
-          fail_ci_if_error: false
-
-  build-pr-image:
+  publish-docker:
+    needs: dotnet-build
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    name: Build PR Docker image
-    runs-on: ubuntu-latest
-    needs: [lint, format, test]
+    uses: UtopikCode/github-actions/.github/workflows/docker-publish.yml@main
+    with:
+      docker-tags: |
+        ghcr.io/utopikcode/quickspaces-control-plane:0.0.0-alpha.${{ github.event.pull_request.number }}
 
-    steps:
-      - name: Checkout PR head commit
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push PR Docker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/utopikcode/quickspaces-control-plane:pr-${{ github.event.pull_request.number }}
-          provenance: false
-          sbom: false
+  publish-nuget:
+    needs: dotnet-build
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    uses: UtopikCode/github-actions/.github/workflows/nuget-publish.yml@main
+    with:
+      kiota-class-name: QuickspacesControlPlaneClient
+      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
+      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
+      openapi-output: openapi.json
+      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
+      openapi-upload-artifact: false
+      openapi-version: v1
+      package-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
+      package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
+      publish-overwrite: true
+  
+  publish-npm:
+    needs: dotnet-build
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    uses: UtopikCode/github-actions/.github/workflows/npm-publish.yml@main
+    with:
+      kiota-class-name: QuickspacesControlPlaneClient
+      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
+      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
+      openapi-output: openapi.json
+      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
+      openapi-upload-artifact: false
+      openapi-version: v1
+      package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
+      package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
+      publish-overwrite: true

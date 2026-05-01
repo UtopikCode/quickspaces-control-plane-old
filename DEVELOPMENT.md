@@ -35,8 +35,8 @@ createdb quickspaces_dev
 ### 3. Restore Dependencies & Build
 
 ```bash
-dotnet restore QuickspacesControlPlane.sln
-dotnet build QuickspacesControlPlane.sln --configuration Debug
+dotnet restore Quickspaces.ControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln --configuration Debug
 ```
 
 ### 4. Run Migrations
@@ -57,10 +57,10 @@ The API will be available at `http://localhost:8080` with:
 
 ```bash
 # Debug build (default)
-dotnet build QuickspacesControlPlane.sln
+dotnet build Quickspaces.ControlPlane.sln
 
 # Release build
-dotnet build QuickspacesControlPlane.sln --configuration Release
+dotnet build Quickspaces.ControlPlane.sln --configuration Release
 ```
 
 ### Running the API
@@ -77,29 +77,29 @@ dotnet run --project Quickspaces.ControlPlane.Api --configuration Debug
 
 ```bash
 # Run all tests
-dotnet test QuickspacesControlPlane.sln
+dotnet test Quickspaces.ControlPlane.sln
 
 # Run unit tests only
-dotnet test src/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj
 
 # Run integration tests
-dotnet test src/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
+dotnet test tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj
 
 # Run with verbose output
-dotnet test QuickspacesControlPlane.sln --verbosity normal
+dotnet test Quickspaces.ControlPlane.sln --verbosity normal
 
 # Generate coverage report
-dotnet test QuickspacesControlPlane.sln --collect:XPlat Code Coverage
+dotnet test Quickspaces.ControlPlane.sln --collect:XPlat Code Coverage
 ```
 
 ### Code Quality
 
 ```bash
 # Format code (required before commit)
-dotnet format QuickspacesControlPlane.sln
+dotnet format Quickspaces.ControlPlane.sln
 
 # Run linting (as part of Release build)
-dotnet build QuickspacesControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules
+dotnet build Quickspaces.ControlPlane.sln --configuration Release /p:EnableNETAnalyzers=true /p:AnalysisModeAll=AllRules /p:TreatWarningsAsErrors=true
 ```
 
 ## Project Structure
@@ -120,10 +120,10 @@ src/Quickspaces.ControlPlane.Api/
 ├── Program.cs          # Dependency injection & middleware setup
 └── Properties/         # Launch settings
 
-src/Quickspaces.ControlPlane.Tests/
+tests/Quickspaces.ControlPlane.Tests/
 └── (Unit tests)
 
-src/Quickspaces.ControlPlane.Integration.Tests/
+tests/Quickspaces.ControlPlane.Integration.Tests/
 └── (Integration tests with database)
 ```
 
@@ -191,9 +191,19 @@ Set in `appsettings.Development.json` or as environment variables:
     "LogLevel": {
       "Default": "Information"
     }
+  },
+  "Execution": {
+    "RunnerApi": {
+      "ServiceToken": "REPLACE_WITH_RUNNER_API_SERVICE_TOKEN"
+    }
   }
 }
 ```
+
+The API also requires `Execution:RunnerApi:ServiceToken` to be set for runner service authentication.
+
+> In early v1 deployments, the Runner uses a static service token from `Execution:RunnerApi:ServiceToken`.
+> This token is a control-plane secret and must never be derived from or forwarded from user OAuth credentials.
 
 ## Troubleshooting
 
@@ -238,8 +248,8 @@ make debug
 ├── src/Quickspaces.ControlPlane.Api/          # Main ASP.NET Core API
 ├── src/Quickspaces.ControlPlane.Core/         # Domain models
 ├── src/Quickspaces.ControlPlane.Infrastructure/  # Database & services
-├── src/Quickspaces.ControlPlane.Tests/        # Unit tests
-├── src/Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
+├── tests/Quickspaces.ControlPlane.Tests/        # Unit tests
+├── tests/Quickspaces.ControlPlane.Integration.Tests/  # Integration tests
 ├── .devcontainer/                         # Dev container config
 ├── .github/workflows/                     # CI/CD pipelines
 └── Makefile                               # Common tasks
