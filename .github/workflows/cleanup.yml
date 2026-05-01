@@ -17,5 +17,3 @@ jobs:
       docker-package: quickspaces-control-plane
       npm-package: '@utopikcode/quickspaces-control-plane-api-client'
       nuget-package: Quickspaces.ControlPlane.Api.Client
-    secrets:
-      github-token: ${{ secrets.GITHUB_TOKEN }}
