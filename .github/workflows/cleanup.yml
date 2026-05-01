@@ -16,9 +16,9 @@ jobs:
 
     steps:
       - name: Cleanup preview artifacts
-        uses: UtopikCode/github-actions/.github/workflows/cleanup-preview-artifacts@main
+        uses: UtopikCode/github-actions/.github/workflows/cleanup-preview-artifacts.yml@main
         with:
-          package_name: quickspaces-control-plane
-          nuget_package: Quickspaces.ControlPlane.Api.Client
-          # npm_package: @quickspaces/control-plane-api-client
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          docker-package: quickspaces-control-plane
+          npm-package: '@utopikcode/quickspaces-control-plane-api-client'
+          nuget-package: Quickspaces.ControlPlane.Api.Client
