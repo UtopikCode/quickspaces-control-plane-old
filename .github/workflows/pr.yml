@@ -43,7 +43,6 @@ jobs:
       openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
       openapi-output: openapi.json
       openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-upload-artifact: false
       openapi-version: v1
       package-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
       package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
@@ -60,7 +59,6 @@ jobs:
       openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
       openapi-output: openapi.json
       openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-upload-artifact: false
       openapi-version: v1
       package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
       package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
