@@ -26,26 +26,28 @@ jobs:
     needs: dotnet-build
     uses: UtopikCode/github-actions/.github/workflows/nuget-publish.yml@main
     with:
-      nuget-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
-      nuget-package-version: 0.0.0-main
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
+      kiota-class-name: QuickspacesControlPlaneClient
+      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
       openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
       openapi-output: openapi-main.json
+      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
       openapi-version: v1
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
-      kiota-class-name: QuickspacesControlPlaneClient
+      package-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
+      package-version: 0.0.0-main
+      publish-overwrite: true
       
   publish-npm:
     needs: dotnet-build
     uses: UtopikCode/github-actions/.github/workflows/npm-publish.yml@main
     with:
-      package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
-      package-version: 0.0.0-main
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
+      kiota-class-name: QuickspacesControlPlaneClient
+      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
+      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
       openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
       openapi-output: openapi-main.json
+      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
       openapi-version: v1
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
-      kiota-class-name: QuickspacesControlPlaneClient
+      package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
+      package-version: 0.0.0-main
+      publish-overwrite: true

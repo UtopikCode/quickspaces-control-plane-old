@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <QuickspacesRunnerApiClientVersion>$(QUICKSPACES_RUNNER_API_CLIENT_VERSION)</QuickspacesRunnerApiClientVersion>
-    <QuickspacesRunnerApiClientVersion Condition="'$(QuickspacesRunnerApiClientVersion)' == ''">0.0.0-alpha.1</QuickspacesRunnerApiClientVersion>
+    <QuickspacesRunnerApiClientVersion Condition="'$(QuickspacesRunnerApiClientVersion)' == ''">0.0.0-alpha.3</QuickspacesRunnerApiClientVersion>
   </PropertyGroup>
 
   <ItemGroup>
