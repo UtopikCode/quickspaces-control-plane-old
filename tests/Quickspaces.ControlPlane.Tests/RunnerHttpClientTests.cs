@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Quickspaces.ControlPlane.Core.Dtos.Runner;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
-using Quickspaces.Runner.Api.Client.Models;
+using Quickspaces.Runner.Api.Client.Generated.Models;
 using Xunit;
 
 namespace Quickspaces.ControlPlane.Tests;
