@@ -8,6 +8,6 @@ The package is intended to be published from this folder. When the client is gen
 
 ## Package metadata
 
-- package name: `@quickspaces/control-plane-api-client`
+- package name: `@utopikcode/quickspaces-control-plane-api-client`
 - package version: managed by CI via `package-version`
 - package directory: `src/Quickspaces.ControlPlane.Api.Client/Generated`
