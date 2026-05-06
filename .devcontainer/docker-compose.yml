@@ -5,6 +5,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: quickspaces
+    network_mode: host
     ports:
       - "5432:5432"
     volumes:
@@ -21,10 +22,15 @@ services:
       - ..:/workspaces/quickspaces-control-plane:cached
     working_dir: /workspaces/quickspaces-control-plane
     command: sleep infinity
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=localhost;Port=5432;Database=quickspaces;Username=postgres;Password=postgres;
+    env_file: devcontainer.env
+    network_mode: host
+    ports:
+      - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
-    env_file: devcontainer.env
         
 volumes:
   postgres_data:
