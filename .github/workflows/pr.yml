@@ -9,9 +9,6 @@ permissions:
   packages: write
   security-events: write
 
-env:
-  ASPNETCORE_ENVIRONMENT: OpenApi
-
 jobs:
   dotnet-codeql:
     uses: UtopikCode/github-actions/.github/workflows/dotnet-codeql.yml@main
