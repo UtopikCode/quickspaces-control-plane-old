@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Quickspaces.ControlPlane.Core.Dtos.Runner;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
-using Quickspaces.Runner.Api.Client.Generated.Models;
+using RunnerModels = Quickspaces.Runner.Api.Client.Generated.Models;
 using Xunit;
 
 namespace Quickspaces.ControlPlane.Tests;
@@ -87,7 +87,7 @@ public class RunnerHttpClientTests
     [Fact]
     public void ConvertLifecycleResponse_MapsExternalLifecycleResponse_ToRunnerWorkspaceResponse()
     {
-        var lifecycleResponse = new LifecycleResponse
+        var lifecycleResponse = new RunnerModels.LifecycleResponse
         {
             Success = true,
             Errors = new List<string>(),
