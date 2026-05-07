@@ -37,7 +37,7 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = AppContext.BaseDirectory
 });
 
-var isBuildMode = builder.Environment.IsEnvironment("Build");
+var isOpenApiMode = builder.Environment.IsEnvironment("OpenApi");
 
 // Add services
 builder.Services.AddControllers();
@@ -158,7 +158,7 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
 
-if (!isBuildMode)
+if (!isOpenApiMode)
 {
     builder.Services.AddDatabase(builder.Configuration);
 
@@ -182,7 +182,7 @@ builder.Services.AddScoped<IEventService, EventService>();
 
 var app = builder.Build();
 
-if (!isBuildMode)
+if (!isOpenApiMode)
 {
     // Apply migrations if needed
     using (var scope = app.Services.CreateScope())
