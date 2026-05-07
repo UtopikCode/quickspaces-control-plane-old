@@ -114,6 +114,17 @@ public class AuthController : ControllerBase
                     Message = "Provider not configured or not found"
                 });
         }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "OAuth login attempt failed because OAuth is not configured.");
+            return BadRequest(
+                new ErrorResponse
+                {
+                    Error = "oauth_not_configured",
+                    Code = StatusCodes.Status400BadRequest,
+                    Message = "GitHub OAuth is not configured. Set Authentication:OAuth:ClientId and Authentication:OAuth:ClientSecret."
+                });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to initiate login for provider: {Provider}", provider);

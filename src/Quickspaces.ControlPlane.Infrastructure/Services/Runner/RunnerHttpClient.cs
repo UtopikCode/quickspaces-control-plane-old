@@ -170,11 +170,11 @@ public class RunnerHttpClient : IRunnerClient
 
     private static LifecycleRequest BuildLifecycleRequest(RunnerWorkspaceActionRequest request)
     {
+        // ExecutionProfile is opaque intent for the runner. Do not serialize it into
+        // the generated lifecycle request string property; forward it unchanged as
+        // a structured object through Parameters.AdditionalData.
         var lifecycleRequest = new LifecycleRequest
         {
-            ExecutionProfile = request.ExecutionProfile is not null
-                ? JsonSerializer.Serialize(request.ExecutionProfile)
-                : null,
             AdapterSettings = new LifecycleRequest_adapterSettings
             {
                 AdditionalData = request.RuntimeConfig is not null

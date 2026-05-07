@@ -36,39 +36,55 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
         };
         document.Components.SecuritySchemes["Bearer"] = bearerScheme;
 
-        var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/login");
-        var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/token");
-
-        // OAuth2 scheme for OAuth authorization flow
-        var oauth2Scheme = new OpenApiSecurityScheme
+        var bearerReference = new OpenApiSecuritySchemeReference("Bearer", document, null);
+        var bearerRequirement = new OpenApiSecurityRequirement
         {
-            Type = SecuritySchemeType.OAuth2,
-            Flows = new OpenApiOAuthFlows
+            [bearerReference] = new List<string>()
+        };
+
+        var oAuthClientId = _configuration["Authentication:OAuth:ClientId"];
+        var oAuthClientSecret = _configuration["Authentication:OAuth:ClientSecret"];
+        var isOAuthConfigured = !string.IsNullOrWhiteSpace(oAuthClientId) && !string.IsNullOrWhiteSpace(oAuthClientSecret);
+
+        OpenApiSecurityRequirement? oauth2Requirement = null;
+        if (isOAuthConfigured)
+        {
+            var authorizationUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/login");
+            var tokenUrl = BuildAbsoluteUrl("/api/v1/auth/oauth/token");
+
+            // OAuth2 scheme for OAuth authorization flow
+            var oauth2Scheme = new OpenApiSecurityScheme
             {
-                AuthorizationCode = new OpenApiOAuthFlow
+                Type = SecuritySchemeType.OAuth2,
+                Flows = new OpenApiOAuthFlows
                 {
-                    AuthorizationUrl = new Uri(authorizationUrl, UriKind.Absolute),
-                    TokenUrl = new Uri(tokenUrl, UriKind.Absolute),
-                    Scopes = new Dictionary<string, string>
+                    AuthorizationCode = new OpenApiOAuthFlow
                     {
-                        { "user", "User profile information" },
-                        { "repo", "Repository access" }
+                        AuthorizationUrl = new Uri(authorizationUrl, UriKind.Absolute),
+                        TokenUrl = new Uri(tokenUrl, UriKind.Absolute),
+                        Scopes = new Dictionary<string, string>
+                        {
+                            { "user", "User profile information" },
+                            { "repo", "Repository access" }
+                        }
                     }
-                }
-            },
-            Description = "GitHub OAuth App authorization. Click 'Authorize' to sign in with GitHub and get a token."
-        };
-        document.Components.SecuritySchemes["OAuth2"] = oauth2Scheme;
+                },
+                Description = "GitHub OAuth App authorization. Click 'Authorize' to sign in with GitHub and get a token."
+            };
+            document.Components.SecuritySchemes["OAuth2"] = oauth2Scheme;
 
-        // Apply OAuth2 scheme to all operations
-        var oauth2Reference = new OpenApiSecuritySchemeReference("OAuth2", document, null);
-        var oauth2Requirement = new OpenApiSecurityRequirement
-        {
-            [oauth2Reference] = new List<string> { "user", "repo" }
-        };
+            oauth2Requirement = new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("OAuth2", document, null)] = new List<string> { "user", "repo" }
+            };
+        }
 
         document.Security ??= new List<OpenApiSecurityRequirement>();
-        document.Security.Add(oauth2Requirement);
+        document.Security.Add(bearerRequirement);
+        if (oauth2Requirement is not null)
+        {
+            document.Security.Add(oauth2Requirement);
+        }
 
         if (document.Paths is not null)
         {
@@ -79,7 +95,11 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
                     foreach (var operation in path.Operations.Values)
                     {
                         operation.Security ??= new List<OpenApiSecurityRequirement>();
-                        operation.Security.Add(oauth2Requirement);
+                        operation.Security.Add(bearerRequirement);
+                        if (oauth2Requirement is not null)
+                        {
+                            operation.Security.Add(oauth2Requirement);
+                        }
                     }
                 }
             }
