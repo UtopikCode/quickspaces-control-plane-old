@@ -102,6 +102,9 @@ builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUserContext, UserContext>();
 
+// Register Scalar OpenAPI document transformer for auth/security scheme enrichment
+builder.Services.AddSingleton<IOpenApiDocumentTransformer, BearerSecuritySchemeTransformer>();
+
 // Configure authentication and runner HTTP client options
 builder.Services
     .Configure<OAuthSettings>(builder.Configuration.GetSection("Authentication:OAuth"))
@@ -206,6 +209,8 @@ if (app.Environment.IsDevelopment())
                 {
                     flow.ClientId = oauthClientId;
                     flow.ClientSecret = oauthClientSecret;
+                    flow.AuthorizationUrl = "/api/v1/auth/oauth/login";
+                    flow.TokenUrl = "/api/v1/auth/oauth/token";
                     flow.RedirectUri = "/api/v1/auth/oauth/callback";
                 })
                 .AddDefaultScopes("OAuth2", ["user", "repo"])
