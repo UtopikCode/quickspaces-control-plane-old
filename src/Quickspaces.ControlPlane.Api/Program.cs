@@ -31,7 +31,13 @@ using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
 using Scalar.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory
+});
+
+var isBuildMode = builder.Environment.IsEnvironment("Build");
 
 // Add services
 builder.Services.AddControllers();
@@ -119,6 +125,7 @@ builder.Services.AddHttpClient("GitHub", client =>
 });
 
 var runnerApiSettings = builder.Configuration.GetSection("Execution:RunnerApi").Get<RunnerApiSettings>() ?? new RunnerApiSettings();
+
 if (string.IsNullOrWhiteSpace(runnerApiSettings.BaseUrl))
 {
     throw new InvalidOperationException("Runner API base URL is not configured. Set Execution:RunnerApi:BaseUrl.");
@@ -151,12 +158,18 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
 
-// Add database
-builder.Services.AddDatabase(builder.Configuration);
+if (!isBuildMode)
+{
+    builder.Services.AddDatabase(builder.Configuration);
 
-// Add health checks
-builder.Services.AddHealthChecks()
-    .AddDbContextCheck<ControlPlaneDbContext>();
+    // Add health checks
+    builder.Services.AddHealthChecks()
+        .AddDbContextCheck<ControlPlaneDbContext>();
+}
+else
+{
+    builder.Services.AddHealthChecks();
+}
 
 // Register application services
 builder.Services.AddScoped<IHealthService, HealthService>();
@@ -169,11 +182,14 @@ builder.Services.AddScoped<IEventService, EventService>();
 
 var app = builder.Build();
 
-// Apply migrations if needed
-using (var scope = app.Services.CreateScope())
+if (!isBuildMode)
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<ControlPlaneDbContext>();
-    await dbContext.Database.MigrateAsync();
+    // Apply migrations if needed
+    using (var scope = app.Services.CreateScope())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<ControlPlaneDbContext>();
+        await dbContext.Database.MigrateAsync();
+    }
 }
 
 // Configure the HTTP request pipeline
