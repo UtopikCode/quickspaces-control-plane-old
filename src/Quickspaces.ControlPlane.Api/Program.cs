@@ -1,34 +1,32 @@
-using Serilog;
 using System.Linq;
-using Microsoft.EntityFrameworkCore;
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using Quickspaces.ControlPlane.Infrastructure;
-using Quickspaces.ControlPlane.Infrastructure.Extensions;
-using Quickspaces.ControlPlane.Infrastructure.Data;
-using Quickspaces.ControlPlane.Core.Services.Health;
-using Quickspaces.ControlPlane.Core.Services.Auth;
-using Quickspaces.ControlPlane.Core.Services.Workspace;
-using Quickspaces.ControlPlane.Core.Services.Runner;
-using Quickspaces.ControlPlane.Core.Services.Event;
-using Quickspaces.ControlPlane.Core.Services.Identity;
-using Quickspaces.ControlPlane.Core.Configuration;
-using Quickspaces.ControlPlane.Infrastructure.Services.Health;
-using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
-using Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
-using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
-using Quickspaces.ControlPlane.Infrastructure.Services.Event;
-using Quickspaces.ControlPlane.Api.Services;
 using Quickspaces.ControlPlane.Api;
+using Quickspaces.ControlPlane.Api.Services;
+using Quickspaces.ControlPlane.Core.Configuration;
+using Quickspaces.ControlPlane.Core.Services.Auth;
+using Quickspaces.ControlPlane.Core.Services.Event;
+using Quickspaces.ControlPlane.Core.Services.Health;
+using Quickspaces.ControlPlane.Core.Services.Identity;
+using Quickspaces.ControlPlane.Core.Services.Runner;
+using Quickspaces.ControlPlane.Core.Services.Workspace;
+using Quickspaces.ControlPlane.Infrastructure;
+using Quickspaces.ControlPlane.Infrastructure.Data;
+using Quickspaces.ControlPlane.Infrastructure.Extensions;
+using Quickspaces.ControlPlane.Infrastructure.Services.Auth;
+using Quickspaces.ControlPlane.Infrastructure.Services.Event;
+using Quickspaces.ControlPlane.Infrastructure.Services.Health;
+using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
+using Quickspaces.ControlPlane.Infrastructure.Services.Workspace;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -39,13 +37,14 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 
 var isOpenApiMode = builder.Environment.IsEnvironment("OpenApi");
 
-// Add services
+// Core services
 builder.Services.AddControllers();
-builder.Services.AddDataProtection();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddMemoryCache();
 builder.Services.AddSwaggerGen();
+builder.Services.AddDataProtection();
+builder.Services.AddMemoryCache();
 
+// Authentication configuration
 var jwtSettings = builder.Configuration.GetSection("Authentication:Jwt").Get<JwtSettings>() ?? new JwtSettings();
 
 if (string.IsNullOrWhiteSpace(jwtSettings.SigningKey))
@@ -102,21 +101,21 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey))
     };
 })
-.AddScheme<AuthenticationSchemeOptions, GitHubBearerAuthenticationHandler>("GitHubBearer", options => { });
+.AddScheme<AuthenticationSchemeOptions, GitHubBearerAuthenticationHandler>("GitHubBearer", _ => { });
 
 builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUserContext, UserContext>();
 
-// Register Scalar OpenAPI document transformer for auth/security scheme enrichment
 builder.Services.AddSingleton<IOpenApiDocumentTransformer, BearerSecuritySchemeTransformer>();
 
-// Configure authentication and runner HTTP client options
+// Options binding
 builder.Services
     .Configure<OAuthSettings>(builder.Configuration.GetSection("Authentication:OAuth"))
     .Configure<JwtSettings>(builder.Configuration.GetSection("Authentication:Jwt"))
     .Configure<RunnerApiSettings>(builder.Configuration.GetSection("Execution:RunnerApi"));
 
+// HTTP clients
 builder.Services.AddHttpClient("GitHub", client =>
 {
     client.BaseAddress = new Uri("https://api.github.com/");
@@ -145,10 +144,9 @@ builder.Services.AddHttpClient<IRunnerClient, RunnerHttpClient>(client =>
     client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 });
 
-// Add distributed cache for session (using in-memory)
+// Session and caching
 builder.Services.AddDistributedMemoryCache();
 
-// Add session support for OAuth state management
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(30);
@@ -158,11 +156,10 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
 
+// Database and health
 if (!isOpenApiMode)
 {
     builder.Services.AddDatabase(builder.Configuration);
-
-    // Add health checks
     builder.Services.AddHealthChecks()
         .AddDbContextCheck<ControlPlaneDbContext>();
 }
@@ -171,7 +168,7 @@ else
     builder.Services.AddHealthChecks();
 }
 
-// Register application services
+// Application services
 builder.Services.AddScoped<IHealthService, HealthService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IWorkspaceService, WorkspaceService>();
@@ -184,15 +181,12 @@ var app = builder.Build();
 
 if (!isOpenApiMode)
 {
-    // Apply migrations if needed
-    using (var scope = app.Services.CreateScope())
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<ControlPlaneDbContext>();
-        await dbContext.Database.MigrateAsync();
-    }
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ControlPlaneDbContext>();
+    await dbContext.Database.MigrateAsync();
 }
 
-// Configure the HTTP request pipeline
+// HTTP request pipeline
 app.UseRouting();
 app.UseSession();
 app.UseAuthentication();
@@ -206,7 +200,7 @@ app.UseSwagger(options =>
 if (app.Environment.IsDevelopment())
 {
     var oauthClientId = app.Configuration["Authentication:OAuth:ClientId"] ?? "empty";
-    var oauthClientSecret = app.Configuration["Authentication:OAuth:ClientSecret"] ?? "";
+    var oauthClientSecret = app.Configuration["Authentication:OAuth:ClientSecret"] ?? string.Empty;
 
     app.MapScalarApiReference("/scalar/v1", options =>
     {
@@ -234,8 +228,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapHealthChecks("/health");
-
-// Map API endpoints
 app.MapControllers();
 
 await app.RunAsync();
