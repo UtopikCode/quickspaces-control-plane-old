@@ -177,28 +177,26 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline
-// app.UseForwardedHeaders();
 app.UseRouting();
-// app.UseCors("DefaultCors");
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseSwagger(options =>
+{
+    options.RouteTemplate = "openapi/{documentName}.json";
+});
 
 if (app.Environment.IsDevelopment())
 {
     var oauthClientId = app.Configuration["Authentication:OAuth:ClientId"] ?? "empty";
     var oauthClientSecret = app.Configuration["Authentication:OAuth:ClientSecret"] ?? "";
 
-    app.UseSwagger(options =>
-    {
-        options.RouteTemplate = "openapi/{documentName}.json";
-    });
-
     app.MapScalarApiReference("/scalar/v1", options =>
     {
         options.WithTitle("Quickspaces Control Plane API");
         options.WithOpenApiRoutePattern("/openapi/{documentName}.json");
-        options.AddDocument("v1", "Control Plane API", "/openapi/v1.json", true, "control-plane");
+        options.AddDocument("v1", "Control Plane API V1", "/openapi/v1.json", true);
 
         var isOAuthConfigured = !string.IsNullOrWhiteSpace(oauthClientId) && !string.IsNullOrWhiteSpace(oauthClientSecret);
         if (isOAuthConfigured)
