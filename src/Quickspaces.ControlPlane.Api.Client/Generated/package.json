@@ -2,11 +2,15 @@
   "name": "@utopikcode/quickspaces-control-plane-api-client",
   "version": "0.0.0",
   "description": "Generated TypeScript client for the Quickspaces Control Plane API.",
-  "main": "src/index.ts",
-  "types": "src/index.d.ts",
+  "main": "quickspacesControlPlaneClient.ts",
+  "types": "quickspacesControlPlaneClient.ts",
   "files": [
-    "src",
-    "README.md"
+    "api",
+    "models",
+    "quickspacesControlPlaneClient.ts",
+    "README.md",
+    "tsconfig.json",
+    "kiota-lock.json"
   ],
   "license": "MIT",
   "repository": {

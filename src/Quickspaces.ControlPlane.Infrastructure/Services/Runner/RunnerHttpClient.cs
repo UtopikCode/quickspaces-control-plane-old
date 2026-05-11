@@ -14,7 +14,7 @@ using Microsoft.Kiota.Abstractions;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Microsoft.Kiota.Serialization.Json;
 using RunnerApiClient = Quickspaces.Runner.Api.Client;
-using Quickspaces.Runner.Api.Client.Models;
+using Quickspaces.Runner.Api.Client.Generated.Models;
 using Quickspaces.ControlPlane.Core.Dtos.Runner;
 using Quickspaces.ControlPlane.Core.Services.Runner;
 
@@ -168,20 +168,20 @@ public class RunnerHttpClient : IRunnerClient
     }
 
 
-    private static RunnerApiClient.Models.LifecycleRequest BuildLifecycleRequest(RunnerWorkspaceActionRequest request)
+    private static LifecycleRequest BuildLifecycleRequest(RunnerWorkspaceActionRequest request)
     {
-        var lifecycleRequest = new RunnerApiClient.Models.LifecycleRequest
+        // ExecutionProfile is opaque intent for the runner. Do not serialize it into
+        // the generated lifecycle request string property; forward it unchanged as
+        // a structured object through Parameters.AdditionalData.
+        var lifecycleRequest = new LifecycleRequest
         {
-            ExecutionProfile = request.ExecutionProfile is not null
-                ? JsonSerializer.Serialize(request.ExecutionProfile)
-                : null,
-            AdapterSettings = new RunnerApiClient.Models.LifecycleRequest_adapterSettings
+            AdapterSettings = new LifecycleRequest_adapterSettings
             {
                 AdditionalData = request.RuntimeConfig is not null
                     ? new Dictionary<string, object>(request.RuntimeConfig)
                     : new Dictionary<string, object>()
             },
-            Parameters = new RunnerApiClient.Models.LifecycleRequest_parameters
+            Parameters = new LifecycleRequest_parameters
             {
                 AdditionalData = new Dictionary<string, object>()
             }

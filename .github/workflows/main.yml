@@ -51,11 +51,4 @@ jobs:
       package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
       package-version: 0.0.0-main
       publish-overwrite: true
-
-  publish_openapi:
-    uses: UtopikCode/github-actions/.github/workflows/openapi-publish.yml@main
-    with:
-      openapi-dll: 'src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll'
-      openapi-output: 'openapi.json'
-      openapi-upload-artifact: true
-      openapi-upload-artifact-name: 'openapi-0.0.0-main'
+      publish-tag: latest

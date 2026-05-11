@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Quickspaces.ControlPlane.Core.Dtos.Runner;
 using Quickspaces.ControlPlane.Core.Dtos.Workspace;
 using Quickspaces.ControlPlane.Infrastructure.Services.Runner;
-using Quickspaces.Runner.Api.Client.Models;
+using RunnerModels = Quickspaces.Runner.Api.Client.Generated.Models;
 using Xunit;
 
 namespace Quickspaces.ControlPlane.Tests;
@@ -74,16 +74,20 @@ public class RunnerHttpClientTests
         parametersAdditionalData!["executionProfile"].Should().NotBeNull();
 
         var executionProfile = executionProfileProperty!.GetValue(lifecycleRequest);
-        executionProfile.Should().BeOfType<string>();
-        executionProfile!.ToString().Should().Contain("provider1");
-        executionProfile.ToString().Should().Contain("backend1");
-        executionProfile.ToString().Should().Contain("profileKey");
+        executionProfile.Should().BeNull();
+
+        parametersAdditionalData["executionProfile"].Should().BeOfType<ExecutionProfile>();
+        var returnedProfile = (ExecutionProfile)parametersAdditionalData["executionProfile"];
+        returnedProfile.Provider.Should().Be("provider1");
+        returnedProfile.Backend.Should().Be("backend1");
+        returnedProfile.RuntimeConfig.Should().ContainKey("profileKey");
+        returnedProfile.RuntimeConfig!["profileKey"].Should().Be("profileValue");
     }
 
     [Fact]
     public void ConvertLifecycleResponse_MapsExternalLifecycleResponse_ToRunnerWorkspaceResponse()
     {
-        var lifecycleResponse = new LifecycleResponse
+        var lifecycleResponse = new RunnerModels.LifecycleResponse
         {
             Success = true,
             Errors = new List<string>(),
