@@ -2,219 +2,45 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "dotnet: build",
-      "command": "dotnet",
+      "label": "go: build",
       "type": "shell",
-      "args": [
-        "build",
-        "Quickspaces.ControlPlane.sln",
-        "--configuration",
-        "Debug"
-      ],
+      "command": "go build -o bin/controlplane ./main.go",
       "group": {
         "kind": "build",
         "isDefault": true
       },
+      "problemMatcher": ["$go"],
       "presentation": {
-        "echo": true,
-        "reveal": "silent",
-        "focus": false,
-        "panel": "shared"
-      },
-      "problemMatcher": "$msCompile"
+        "reveal": "silent"
+      }
     },
     {
-      "label": "dotnet: watch build",
-      "command": "dotnet",
+      "label": "go: run",
       "type": "shell",
-      "args": [
-        "watch",
-        "build",
-        "Quickspaces.ControlPlane.sln",
-        "--configuration",
-        "Debug"
-      ],
-      "options": {
-        "env": {
-          "DOTNET_USE_POLLING_FILE_WATCHER": "1"
-        }
-      },
-      "isBackground": true,
+      "command": "go run ./main.go",
+      "problemMatcher": ["$go"],
       "presentation": {
-        "echo": true,
-        "reveal": "silent",
-        "focus": false,
-        "panel": "shared"
-      },
-      "problemMatcher": "$msCompile"
+        "reveal": "silent"
+      }
     },
     {
-      "label": "dotnet: watch api",
-      "command": "dotnet",
+      "label": "go: test",
       "type": "shell",
-      "args": [
-        "watch",
-        "run",
-        "--project",
-        "src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj",
-        "--configuration",
-        "Debug"
-      ],
-      "options": {
-        "env": {
-          "DOTNET_USE_POLLING_FILE_WATCHER": "1"
-        }
-      },
-      "isBackground": true,
-      "presentation": {
-        "echo": true,
-        "reveal": "silent",
-        "focus": false,
-        "panel": "shared"
-      },
-      "problemMatcher": "$msCompile"
-    },
-    {
-      "label": "dotnet: build release",
-      "command": "dotnet",
-      "type": "shell",
-      "args": [
-        "build",
-        "Quickspaces.ControlPlane.sln",
-        "--configuration",
-        "Release"
-      ],
-      "problemMatcher": "$msCompile"
-    },
-    {
-      "label": "dotnet: test unit",
-      "command": "dotnet",
-      "type": "shell",
-      "args": [
-        "test",
-        "tests/Quickspaces.ControlPlane.Tests/Quickspaces.ControlPlane.Tests.csproj",
-        "--configuration",
-        "Debug",
-        "--verbosity",
-        "normal"
-      ],
+      "command": "go test ./...",
       "group": {
-        "kind": "test"
+        "kind": "test",
+        "isDefault": true
       },
+      "problemMatcher": ["$go"],
       "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": true,
-        "panel": "new"
-      },
-      "problemMatcher": "$msCompile"
-    },
-    {
-      "label": "dotnet: test integration",
-      "command": "dotnet",
-      "type": "shell",
-      "args": [
-        "test",
-        "tests/Quickspaces.ControlPlane.Integration.Tests/Quickspaces.ControlPlane.Integration.Tests.csproj",
-        "--configuration",
-        "Debug",
-        "--verbosity",
-        "normal"
-      ],
-      "group": {
-        "kind": "test"
-      },
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": true,
-        "panel": "new"
+        "reveal": "silent"
       }
     },
     {
-      "label": "dotnet: test coverage",
-      "command": "dotnet",
+      "label": "go: vet",
       "type": "shell",
-      "args": [
-        "test",
-        "Quickspaces.ControlPlane.sln",
-        "--configuration",
-        "Debug",
-        "--collect:XPlat Code Coverage"
-      ],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": true,
-        "panel": "new"
-      }
-    },
-    {
-      "label": "dotnet: format",
-      "command": "dotnet",
-      "type": "shell",
-      "args": [
-        "format",
-        "Quickspaces.ControlPlane.sln"
-      ],
-      "presentation": {
-        "echo": true,
-        "reveal": "silent",
-        "focus": false,
-        "panel": "shared"
-      }
-    },
-    {
-      "label": "dotnet: lint",
-      "command": "dotnet",
-      "type": "shell",
-      "args": [
-        "build",
-        "Quickspaces.ControlPlane.sln",
-        "--configuration",
-        "Release",
-        "/p:EnableNETAnalyzers=true",
-        "/p:AnalysisModeAll=AllRules"
-      ],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": true,
-        "panel": "new"
-      }
-    },
-    {
-      "label": "dotnet: run api",
-      "command": "dotnet",
-      "type": "shell",
-      "args": [
-        "run",
-        "--project",
-        "src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj",
-        "--configuration",
-        "Debug"
-      ],
-      "isBackground": true,
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": true,
-        "panel": "shared"
-      },
-      "problemMatcher": {
-        "pattern": {
-          "regexp": "^.*$",
-          "file": 1,
-          "location": 2,
-          "message": 3
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "^.*Now listening on:",
-          "endsPattern": "^.*Application started"
-        }
-      }
+      "command": "go vet ./...",
+      "problemMatcher": ["$go"]
     }
   ]
 }
-

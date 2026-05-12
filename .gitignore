@@ -1,97 +1,36 @@
-# Secrets & Environment
+# Environment files
 .env
 .env.local
 
-# Build outputs
+# Go build outputs
 bin/
-obj/
-dist/
-publish/
 *.exe
-*.dll
-*.pdb
+*.out
+*.test
 
-# .NET
-.NET/
-.net/
-.vs/
-.vscode/
-*.user
-*.userprefs
-*.resharper
-*.user
-*.orig
-.idea/
+# Go cache
+pkg/
 
-# NuGet
-*.nupkg
-*.snupkg
-packages/
-.nuget/
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-ENV/
-.venv
-
-# Rust
-target/
-Cargo.lock
-
-# IDE
-.idea/
+# Editor files
 *.swp
 *.swo
 *~
-.DS_Store
-
-# Test coverage
-coverage/
-coverage.out
-coverage.html
-*.coverprofile
-.coverage/
-TestResults/
-coverage.cobertura.xml
-
-# Logs
-*.log
-logs/
-
-# Temporary
-*.tmp
-*.temp
-.tmp/
-
-# Dependencies
-node_modules/
-vendor/
+.vscode/
+.idea/
 
 # macOS
 .DS_Store
-.AppleDouble
-.LSOverride
 
-# Windows
-Thumbs.db
-*.lnk
+# Logs
+*.log
 
-# Entity Framework
+# Coverage
+coverage.out
 
-# OS
-.DS_Store
-Thumbs.db
+# Docker
+docker-compose.override.yml
 
-# Secrets (never commit)
-.env
-.env.local
+# Secrets
 *.pem
 *.key
 secrets/
-.devcontainer/devcontainer.env

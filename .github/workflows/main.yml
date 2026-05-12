@@ -6,49 +6,27 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  dotnet-build:
-    uses: UtopikCode/github-actions/.github/workflows/dotnet-build.yml@main
-    with:
-      solution: Quickspaces.ControlPlane.sln
-      dotnet-version: '10.0'  
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v4
+        with:
+          check-latest: true
+          go-version: '1.24'
+      - name: Download dependencies
+        run: go mod download
+      - name: Run tests
+        run: go test ./...
+      - name: Run vet
+        run: go vet ./...
 
-  publish-docker:
-    needs: dotnet-build
-    uses: UtopikCode/github-actions/.github/workflows/docker-publish.yml@main
-    with:
-      docker-tags: |
-        ghcr.io/utopikcode/quickspaces-control-plane:0.0.0-main
-
-  publish-nuget:
-    needs: dotnet-build
-    uses: UtopikCode/github-actions/.github/workflows/nuget-publish.yml@main
-    with:
-      kiota-class-name: QuickspacesControlPlaneClient
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
-      openapi-output: openapi-main.json
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-version: v1
-      package-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
-      package-version: 0.0.0-main
-      publish-overwrite: true
-      
-  publish-npm:
-    needs: dotnet-build
-    uses: UtopikCode/github-actions/.github/workflows/npm-publish.yml@main
-    with:
-      kiota-class-name: QuickspacesControlPlaneClient
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
-      openapi-output: openapi-main.json
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-version: v1
-      package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
-      package-version: 0.0.0-main
-      publish-overwrite: true
-      publish-tag: latest
+  docker-build:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t ghcr.io/utopikcode/quickspaces-control-plane:0.0.0-main .

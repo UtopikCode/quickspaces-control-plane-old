@@ -1,33 +1,19 @@
 # Build stage
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS builder
+FROM golang:1.24-alpine AS builder
 
 WORKDIR /src
-
-COPY Quickspaces.ControlPlane.sln ./
-COPY nuget.config ./
-COPY src/ src/
-COPY tests/ tests/
-
-RUN --mount=type=secret,id=github_token,env=PAT \
-    dotnet restore Quickspaces.ControlPlane.sln \
-        --configfile nuget.config
-
-RUN dotnet publish src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj \
-        -c Release \
-        -o /app/publish \
-        --no-restore \
-        /p:UseAppHost=false
+COPY go.mod .
+COPY go.sum .
+RUN go mod download
+COPY . .
+RUN go build -o /app/controlplane ./main.go
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
-
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates
 WORKDIR /app
+COPY --from=builder /app/controlplane .
 
-COPY --from=builder /app/publish .
-
-EXPOSE 80
-
-ENV ASPNETCORE_URLS=http://+:80
-ENV ASPNETCORE_ENVIRONMENT=Production
-
-ENTRYPOINT ["dotnet", "Quickspaces.ControlPlane.Api.dll"]
+EXPOSE 8080
+ENV APP_PORT=8080
+ENTRYPOINT ["/app/controlplane"]

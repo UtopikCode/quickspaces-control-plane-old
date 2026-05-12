@@ -14,5 +14,3 @@ jobs:
     uses: UtopikCode/github-actions/.github/workflows/cleanup-preview-artifacts.yml@main
     with:
       docker-package: quickspaces-control-plane
-      npm-package: '@utopikcode/quickspaces-control-plane-api-client'
-      nuget-package: Quickspaces.ControlPlane.Api.Client

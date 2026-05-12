@@ -17,20 +17,20 @@ services:
       retries: 5
 
   devcontainer:
-    image: mcr.microsoft.com/devcontainers/dotnet:10.0-noble
+    image: mcr.microsoft.com/devcontainers/go:1.24
     volumes:
       - ..:/workspaces/quickspaces-control-plane:cached
     working_dir: /workspaces/quickspaces-control-plane
     command: sleep infinity
     environment:
-      - ConnectionStrings__DefaultConnection=Host=localhost;Port=5432;Database=quickspaces;Username=postgres;Password=postgres;
-    env_file: devcontainer.env
+      - DATABASE_URL=postgres://postgres:postgres@localhost:5432/quickspaces?sslmode=disable
+      - APP_PORT=8080
     network_mode: host
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
-        
+
 volumes:
   postgres_data:

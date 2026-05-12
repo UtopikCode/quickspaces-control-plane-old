@@ -6,61 +6,19 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  security-events: write
 
 jobs:
-  dotnet-codeql:
-    uses: UtopikCode/github-actions/.github/workflows/dotnet-codeql.yml@main
-    with:
-      solution: Quickspaces.ControlPlane.sln
-      dotnet-version: '10.0'
-      run-codeql: false
-
-  dotnet-build:
-    needs: dotnet-codeql
-    uses: UtopikCode/github-actions/.github/workflows/dotnet-build.yml@main
-    with:
-      solution: Quickspaces.ControlPlane.sln
-      dotnet-version: '10.0'
-
-  publish-docker:
-    needs: dotnet-build
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    uses: UtopikCode/github-actions/.github/workflows/docker-publish.yml@main
-    with:
-      docker-tags: |
-        ghcr.io/utopikcode/quickspaces-control-plane:0.0.0-alpha.${{ github.event.pull_request.number }}
-
-  publish-nuget:
-    uses: UtopikCode/github-actions/.github/workflows/nuget-publish.yml@main
-    needs: dotnet-build
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    with:
-      kiota-class-name: QuickspacesControlPlaneClient
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
-      openapi-output: openapi.json
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-version: v1
-      package-project: src/Quickspaces.ControlPlane.Api.Client/Quickspaces.ControlPlane.Api.Client.csproj
-      package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
-      publish-overwrite: true
-  
-  publish-npm:
-    uses: UtopikCode/github-actions/.github/workflows/npm-publish.yml@main
-    needs: dotnet-build
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-    with:
-      kiota-class-name: QuickspacesControlPlaneClient
-      kiota-namespace: Quickspaces.ControlPlane.Api.Client.Generated
-      kiota-output: src/Quickspaces.ControlPlane.Api.Client/Generated
-      openapi-dll: src/Quickspaces.ControlPlane.Api/bin/Release/net10.0/Quickspaces.ControlPlane.Api.dll
-      openapi-output: openapi.json
-      openapi-project: src/Quickspaces.ControlPlane.Api/Quickspaces.ControlPlane.Api.csproj
-      openapi-version: v1
-      package-dir: src/Quickspaces.ControlPlane.Api.Client/Generated
-      package-name: '@utopikcode/quickspaces-control-plane-client'
-      package-version: 0.0.0-alpha.${{ github.event.pull_request.number }}
-      publish-overwrite: true
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v4
+        with:
+          check-latest: true
+          go-version: '1.24'
+      - name: Download dependencies
+        run: go mod download
+      - name: Run tests
+        run: go test ./...
+      - name: Run vet
+        run: go vet ./...

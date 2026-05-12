@@ -1,45 +1,37 @@
 {
-    "name": "Quickspaces Control Plane",
-    "dockerComposeFile": "docker-compose.yml",
-    "service": "devcontainer",
-    "workspaceFolder": "/workspaces/quickspaces-control-plane",
-    "postCreateCommand": "bash -lc 'dotnet tool install --global dotnet-ef --version 10.0.5'",
-    "remoteUser": "vscode",
-    "customizations": {
-        "vscode": {
-            "extensions": [
-                "GitHub.Copilot",
-                "ms-azuretools.vscode-docker",
-                "ms-dotnettools.csharp",
-                "ms-dotnettools.vscode-dotnet-runtime",
-                "ms-ossdata.vscode-pgsql",
-                "ms-vscode.makefile-tools",
-                "github.vscode-github-actions"
-            ],
-            "settings": {
-                "dotnet.defaultSolutionOrFolder": "${workspaceFolder}/Quickspaces.ControlPlane.sln",
-                "omnisharp.enableEditorConfigSupport": true,
-                "omnisharp.enableRoslynAnalyzers": true,
-                "editor.formatOnSave": true,
-                "editor.defaultFormatter": "ms-dotnettools.csharp",
-                "[csharp]": {
-                    "editor.codeActionsOnSave": {
-                        "source.organizeImports": "explicit"
-                    }
-                },
-                "extensions.ignoreRecommendations": true,
-                "pgsql.connections": [
-                    {
-                        "profileName": "Quickspaces Local",
-                        "server": "postgres",
-                        "database": "quickspaces",
-                        "user": "postgres",
-                        "password": "postgres",
-                        "port": "5432",
-                        "sslmode": "disable"
-                    }
-                ]
-            }
-        }
+  "name": "Quickspaces Control Plane",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "devcontainer",
+  "workspaceFolder": "/workspaces/quickspaces-control-plane",
+  "postCreateCommand": "bash -lc 'go install github.com/go-delve/delve/cmd/dlv@latest'",
+  "remoteUser": "vscode",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "GitHub.Copilot",
+        "golang.go",
+        "ms-azuretools.vscode-docker",
+        "ms-ossdata.vscode-pgsql",
+        "github.vscode-github-actions"
+      ],
+      "settings": {
+        "go.toolsManagement.autoUpdate": true,
+        "go.useLanguageServer": true,
+        "go.formatTool": "gofmt",
+        "editor.formatOnSave": true,
+        "extensions.ignoreRecommendations": true,
+        "pgsql.connections": [
+          {
+            "profileName": "Quickspaces Local",
+            "server": "postgres",
+            "database": "quickspaces",
+            "user": "postgres",
+            "password": "postgres",
+            "port": "5432",
+            "sslmode": "disable"
+          }
+        ]
+      }
     }
+  }
 }
